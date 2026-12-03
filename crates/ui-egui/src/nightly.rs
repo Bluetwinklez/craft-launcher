@@ -2867,7 +2867,7 @@ mod polish_tests {
         let check = harness.get_by_label("Check for updates");
         assert!(check.accesskit_node().is_disabled());
         assert!(check.rect().bottom() < summary.rect().top());
-        assert!(summary.rect().right() <= harness.get_by_label("Website").rect().left(), "footer status leaves room for links");
+        assert!(summary.rect().right() <= harness.get_by_label("Visit Craft Hub on GitHub").rect().left(), "footer status leaves room for links");
         assert!(!harness.get_by_label("Install").accesskit_node().is_disabled());
         assert!(harness.query_by_label("Offline fixture").is_none());
         harness.get_by_role_and_label(egui::accesskit::Role::DisclosureTriangle, "Check details").focus();
@@ -2961,7 +2961,7 @@ mod polish_tests {
         let card = harness.get_by_label("Open").rect();
         let trigger = harness.get_by_role_and_label(Role::DisclosureTriangle, "Check details");
         let anchor = trigger.rect();
-        assert!(anchor.right() < harness.get_by_label("Website").rect().left());
+        assert!(anchor.right() < harness.get_by_label("Visit Craft Hub on GitHub").rect().left());
         assert!(anchor.top() > card.bottom());
         assert_eq!(trigger.accesskit_node().data().is_expanded(), Some(false));
         trigger.focus();
@@ -3043,7 +3043,7 @@ mod polish_tests {
         harness.run_steps(4);
         assert!(harness.query_by_label(&diagnostic).is_none());
         assert!(harness.query_by_label("Check details").is_none());
-        harness.get_by_label("Website");
+        harness.get_by_label("Visit Craft Hub on GitHub");
         harness.state_mut().as_mut().unwrap().nightly.active = true;
         harness.run_steps(4);
         assert!(harness.query_by_label(&diagnostic).is_none());

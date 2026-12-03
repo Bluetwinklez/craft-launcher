@@ -273,7 +273,7 @@ pub enum Origin {
 impl Origin {
     pub fn label(self) -> &'static str {
         match self {
-            Self::ArtCraftApi => "ArtCraft API",
+            Self::ArtCraftApi => "Craft Hub catalog",
             Self::GitHub => "GitHub",
         }
     }

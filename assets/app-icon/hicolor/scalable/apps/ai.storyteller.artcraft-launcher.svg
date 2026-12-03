@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -19.42 136.34 136.34" role="img" aria-label="ArtCraft">
-  <title>ArtCraft</title>
-  <path fill="#4e7bfb" d="M104.28,49.49L81.55,0h-31.23l-3.17,4.76L14.75,53.63,0,75.85l21.55,21.55,63.79-36.94,16.99,37.04,14.01-21.74-12.06-26.27ZM32.89,65.66l32.42-48.87,10.91,23.77-43.32,25.09Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Craft Hub">
+  <title>Craft Hub</title>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0F766E"/>
+  <g stroke="#FFFFFF" stroke-width="8"><line x1="64" y1="64" x2="36" y2="36"/><line x1="64" y1="64" x2="92" y2="36"/><line x1="64" y1="64" x2="36" y2="92"/><line x1="64" y1="64" x2="92" y2="92"/></g>
+  <g fill="#FFFFFF"><circle cx="64" cy="64" r="18"/><rect x="26" y="26" width="20" height="20"/><rect x="82" y="26" width="20" height="20"/><rect x="26" y="82" width="20" height="20"/><rect x="82" y="82" width="20" height="20"/></g>
 </svg>

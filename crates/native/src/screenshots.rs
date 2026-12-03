@@ -74,8 +74,10 @@ pub fn fetch_all(http: Option<&Http>, paths: &Paths, details: &AppDetails, mut e
             emit(shot.key, Err(why.clone()));
             continue;
         }
-        let result = match (http, details.screenshot_url(shot.key)) {
-            (Some(http), Some(url)) => download_with_fallback(http, &url, details.screenshot_fallback_url(shot.key).as_deref(), &saved),
+        // Craft Hub never asks the official website: it reads the pictures from their GitHub host
+        // (the upstream fallback) only.
+        let result = match (http, details.screenshot_fallback_url(shot.key)) {
+            (Some(http), Some(url)) => download_with_fallback(http, &url, None, &saved),
             (None, _) => Err(Failure::Network("HTTPS isn't available".into())),
             (_, None) => Err(Failure::Picture("this page has no such picture".into())),
         };
