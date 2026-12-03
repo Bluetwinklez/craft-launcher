@@ -694,7 +694,7 @@ repo = "storytold/photocraft"
     }
 
     fn app(id: &str) -> &'static CraftApp {
-        CraftApp::by_id(id).unwrap()
+        crate::test_catalog::app(id).unwrap()
     }
 
     #[test]

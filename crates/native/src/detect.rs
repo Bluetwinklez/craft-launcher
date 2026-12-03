@@ -37,7 +37,9 @@ impl Snapshot {
 /// What's installed of `app`, best source first.
 pub fn detect(app: &CraftApp, manifest: &Manifest, snapshot: &Snapshot) -> Option<Installed> {
     let _ = snapshot;
-    if let Some(found) = from_manifest(app, manifest) {
+    if artcraft_launcher_core::hosted_catalog::community_install(app.id).is_none()
+        && let Some(found) = from_manifest(app, manifest)
+    {
         return Some(found);
     }
     #[cfg(target_os = "macos")]
@@ -309,10 +311,26 @@ pub mod windows {
         if hive == HKEY_CURRENT_USER { crate::install::MsiScope::PerUser } else { crate::install::MsiScope::PerMachine }
     }
 
+    fn community_products(app: &CraftApp) -> Option<Vec<String>> {
+        artcraft_launcher_core::hosted_catalog::community_install(app.id).map(|identity| {
+            crate::install::community_msi::related_products(identity).unwrap_or_else(|e| {
+                log::warn!("could not resolve community MSI registration: {e}");
+                Vec::new()
+            })
+        })
+    }
+
+    fn matching_upgrade(codes: Option<&[String]>, code: &str) -> bool {
+        codes.is_none_or(|codes| codes.iter().any(|candidate| candidate.eq_ignore_ascii_case(code)))
+    }
+
     /// The context every uninstall record of `product_code` places it in, when Windows Installer cannot be
     /// asked. All records are read, not the deduplicated list, so a copy registered both per-user and
     /// per-machine gives no answer and the update stops.
     pub fn record_scope(app: &CraftApp, product_code: &str) -> Option<crate::install::MsiScope> {
+        if !matching_upgrade(community_products(app).as_deref(), product_code) {
+            return None;
+        }
         let scopes = UNINSTALL_ROOTS.into_iter().filter_map(|(hive, flags)| {
             let root = RegKey::predef(hive).open_subkey_with_flags(UNINSTALL, KEY_READ | flags).ok()?;
             let key = root.open_subkey_with_flags(product_code, KEY_READ | flags).ok()?;
@@ -338,12 +356,13 @@ pub mod windows {
 
     /// Every Windows Installer entry for `app`, newest first.
     pub fn msi_installs(app: &CraftApp) -> Vec<MsiInstall> {
+        let products = community_products(app);
         let mut out = Vec::new();
         for (hive, flags) in UNINSTALL_ROOTS {
             let Ok(root) = RegKey::predef(hive).open_subkey_with_flags(UNINSTALL, KEY_READ | flags) else { continue };
             for code in root.enum_keys().flatten() {
                 // App-authored uninstall rows are not MSI product identities.
-                if !crate::msi_context::valid_product_code(&code) {
+                if !crate::msi_context::valid_product_code(&code) || !matching_upgrade(products.as_deref(), &code) {
                     continue;
                 }
                 let Ok(key) = root.open_subkey_with_flags(&code, KEY_READ | flags) else { continue };
@@ -473,7 +492,15 @@ pub mod windows {
 
     pub fn detect(app: &CraftApp) -> Option<Installed> {
         let m = msi_installs(app).into_iter().next()?;
-        let location = m.exe.or_else(|| exe_in_any_scope(app, m.version.as_ref())).map_or_else(|| app.name.to_string(), |p| location_text(&p));
+        let location = m
+            .exe
+            .or_else(|| {
+                artcraft_launcher_core::hosted_catalog::community_install(app.id)
+                    .is_none()
+                    .then(|| exe_in_any_scope(app, m.version.as_ref()))
+                    .flatten()
+            })
+            .map_or_else(|| app.name.to_string(), |p| location_text(&p));
         Some(Installed {
             version: m.version,
             source: InstallSource::Msi,
@@ -1141,10 +1168,9 @@ mod tests {
     #[test]
     fn parse_cli_version_accepts_id_display_name_and_former_id() {
         let photo = CraftApp::by_id("photocraft").unwrap();
-        let sound = CraftApp::by_id("soundcraft").unwrap();
         let pdf = CraftApp::by_id("pdfcraft").unwrap();
         assert_eq!(parse_cli_version("photocraft 0.7.0 (dev build)", photo).unwrap().to_string(), "0.7.0");
-        assert_eq!(parse_cli_version("SoundCraft 0.5.0", sound).unwrap().to_string(), "0.5.0");
+        assert_eq!(parse_cli_version("PhotoCraft 0.5.0", photo).unwrap().to_string(), "0.5.0");
         assert_eq!(parse_cli_version("printcraft 0.2.1", pdf).unwrap().to_string(), "0.2.1");
         assert_eq!(parse_cli_version("PdfCraft 0.6.0", pdf).unwrap().to_string(), "0.6.0");
         assert!(strip_cli_prefix("photocraft-cli 1.0.0", "photocraft").is_none());
@@ -1205,11 +1231,12 @@ mod tests {
     }
 
     #[test]
-    fn solidcraft_matches_its_own_installer_publisher_only() {
-        let sc = CraftApp::by_id("solidcraft").unwrap();
-        assert!(is_installer_entry(sc, "SolidCraft", "SolidCraft contributors"));
-        assert!(!is_installer_entry(sc, "SolidCraft", LEARNING_MACHINES));
-        assert!(!is_installer_entry(CraftApp::by_id("cadcraft").unwrap(), "CADCraft", "SolidCraft contributors"));
+    fn community_msi_matches_its_catalog_publisher_only() {
+        let official = CraftApp::by_id("pdfcraft").unwrap();
+        let app = CraftApp { name: "ExampleCraft", msi_publisher: Some("Example Publisher"), former_names: &[], ..*official };
+        assert!(is_installer_entry(&app, "ExampleCraft", "Example Publisher"));
+        assert!(!is_installer_entry(&app, "ExampleCraft", LEARNING_MACHINES));
+        assert!(!is_installer_entry(official, official.name, "Example Publisher"));
     }
 
     #[test]

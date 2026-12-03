@@ -86,7 +86,7 @@ impl LauncherUi {
     /// Asks the backend for the pictures of `app`'s page that we don't have. Pictures that failed
     /// earlier are asked for again: opening the page is the "try again".
     fn request_pictures(&mut self, app: &str) {
-        let Some(details) = AppDetails::by_id(app) else { return };
+        let Some(details) = self.backend.catalog_details(app) else { return };
         let mut missing = false;
         for shot in details.shots {
             let key = (details.id.to_string(), shot.key.to_string());
@@ -137,7 +137,7 @@ impl LauncherUi {
         let slide = if self.reduce_motion { 0.0 } else { SLIDE_SECS };
         let k = ctx.animate_bool_with_time_and_easing(Id::unique("details-slide"), open, slide, easing::cubic_out);
         let Some(id) = self.detail_shown.clone() else { return };
-        let Some(details) = AppDetails::by_id(&id) else {
+        let Some(details) = self.backend.catalog_details(&id) else {
             self.detail = None;
             self.detail_catalog_navigation = false;
             self.detail_shown = None;
@@ -441,11 +441,11 @@ impl LauncherUi {
     /// The apps before and after `id` in the order the grid shows them (wrapping round), among
     /// those that have a page.
     fn neighbour_apps(&self, id: &str) -> (Option<String>, Option<String>) {
-        let ids: Vec<&str> = self.visible_ids().into_iter().filter(|i| AppDetails::by_id(i).is_some()).collect();
+        let ids: Vec<&str> = self.visible_ids().into_iter().filter(|i| self.backend.catalog_details(i).is_some()).collect();
         if self.detail_catalog_navigation || !ids.contains(&id) {
             // The open app keeps its place in the catalog even when a filter now hides it (Hide
             // App while the drawer is open); only the apps offered as neighbours must be searchable.
-            let catalog: Vec<&AppEntry> = self.entries.iter().filter(|e| AppDetails::by_id(e.app.id).is_some()).collect();
+            let catalog: Vec<&AppEntry> = self.entries.iter().filter(|e| self.backend.catalog_details(e.app.id).is_some()).collect();
             let Some(at) = catalog.iter().position(|e| e.app.id == id) else { return (None, None) };
             let n = catalog.len();
             let eligible = catalog.iter().filter(|e| self.searchable(e)).count() + usize::from(!self.searchable(catalog[at]));
@@ -705,7 +705,7 @@ impl LauncherUi {
             .fixed_pos(full.min)
             .constrain(false)
             .role(egui::Role::Dialog)
-            .accessible_name(format!("{}: {}", tl!("Enlarge picture"), CraftApp::by_id(details.id).map_or("", |app| app.name)))
+            .accessible_name(format!("{}: {}", tl!("Enlarge picture"), self.entry(details.id).map_or("", |entry| entry.app.name)))
             .show(ctx, |ui| {
                 ui.set_clip_rect(ui.clip_rect().intersect(full));
                 let (rect, backdrop) = ui.allocate_exact_size(full.size(), Sense::click());

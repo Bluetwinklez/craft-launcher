@@ -314,17 +314,17 @@ mod tests {
     #[test]
     fn waiting_downloads_go_in_suite_order_without_a_screen_order() {
         let queue = Downloads::new();
-        let mut in_suite = ["soundcraft", "wordcraft", "lightcraft"];
+        let mut in_suite = ["figcraft", "wordcraft", "deckcraft"];
         in_suite.sort_by_key(|app| SUITE.iter().position(|a| a.id == *app));
-        assert_eq!(finishing_order(&queue, &["soundcraft", "wordcraft", "lightcraft"], || {}), in_suite);
+        assert_eq!(finishing_order(&queue, &["figcraft", "wordcraft", "deckcraft"], || {}), in_suite);
     }
 
     /// Waiting downloads go in the order their apps are on screen.
     #[test]
     fn waiting_downloads_go_in_screen_order() {
         let queue = Downloads::new();
-        queue.set_order(vec!["wordcraft".into(), "soundcraft".into(), "lightcraft".into()]);
-        assert_eq!(finishing_order(&queue, &["lightcraft", "soundcraft", "wordcraft"], || {}), ["wordcraft", "soundcraft", "lightcraft"]);
+        queue.set_order(vec!["wordcraft".into(), "figcraft".into(), "deckcraft".into()]);
+        assert_eq!(finishing_order(&queue, &["deckcraft", "figcraft", "wordcraft"], || {}), ["wordcraft", "figcraft", "deckcraft"]);
     }
 
     /// Apps missing from the screen order (hidden by a filter or search) go after the listed ones,
@@ -333,17 +333,17 @@ mod tests {
     fn waiting_downloads_not_on_screen_go_last_in_suite_order() {
         let queue = Downloads::new();
         queue.set_order(vec!["wordcraft".into(), "photocraft".into()]);
-        let apps = ["soundcraft", "wordcraft", "lightcraft", "photocraft"];
-        assert_eq!(finishing_order(&queue, &apps, || {}), ["wordcraft", "photocraft", "lightcraft", "soundcraft"]);
+        let apps = ["figcraft", "wordcraft", "deckcraft", "photocraft"];
+        assert_eq!(finishing_order(&queue, &apps, || {}), ["wordcraft", "photocraft", "deckcraft", "figcraft"]);
     }
 
     /// Sending a new screen order changes who goes next among the waiting downloads.
     #[test]
     fn resorting_the_screen_reorders_the_waiting_downloads() {
         let queue = Downloads::new();
-        queue.set_order(vec!["wordcraft".into(), "soundcraft".into(), "lightcraft".into()]);
-        let resort = || queue.set_order(vec!["lightcraft".into(), "soundcraft".into(), "wordcraft".into()]);
-        assert_eq!(finishing_order(&queue, &["wordcraft", "soundcraft", "lightcraft"], resort), ["lightcraft", "soundcraft", "wordcraft"]);
+        queue.set_order(vec!["wordcraft".into(), "figcraft".into(), "deckcraft".into()]);
+        let resort = || queue.set_order(vec!["deckcraft".into(), "figcraft".into(), "wordcraft".into()]);
+        assert_eq!(finishing_order(&queue, &["wordcraft", "figcraft", "deckcraft"], resort), ["deckcraft", "figcraft", "wordcraft"]);
     }
 
     /// A stopped job leaves the line while the running download carries on, and the line works
@@ -357,7 +357,7 @@ mod tests {
             let (turned, turns) = mpsc::channel();
             let (queue, cancel) = (&queue, &cancel);
             let stop = move || if cancel.load(Ordering::SeqCst) { Err("cancelled".to_string()) } else { Ok(()) };
-            let leaving = scope.spawn(move || queue.turn("lightcraft", &stop, &mut || turned.send(()).unwrap()).map(drop));
+            let leaving = scope.spawn(move || queue.turn("deckcraft", &stop, &mut || turned.send(()).unwrap()).map(drop));
             turns.recv().unwrap();
             cancel.store(true, Ordering::SeqCst);
             // It leaves while the other download is still running.
@@ -373,12 +373,12 @@ mod tests {
     #[test]
     fn a_job_higher_on_screen_goes_first_even_when_it_reaches_its_download_later() {
         let queue = Downloads::new();
-        queue.set_order(vec!["wordcraft".into(), "lightcraft".into()]);
+        queue.set_order(vec!["wordcraft".into(), "deckcraft".into()]);
         let word = queue.join("wordcraft");
         std::thread::scope(|scope| {
             let (turned, turns) = mpsc::channel();
             let queue = &queue;
-            let light = scope.spawn(move || queue.turn("lightcraft", &GO, &mut || turned.send(()).unwrap()).map(drop));
+            let light = scope.spawn(move || queue.turn("deckcraft", &GO, &mut || turned.send(()).unwrap()).map(drop));
             // Nothing is downloading, yet LightCraft waits for WordCraft, which is above it.
             turns.recv().unwrap();
             drop(word.turn(&GO, &mut || panic!("WordCraft is first in line")).unwrap());
@@ -391,12 +391,12 @@ mod tests {
     #[test]
     fn a_place_given_up_before_its_turn_frees_the_line() {
         let queue = Downloads::new();
-        queue.set_order(vec!["wordcraft".into(), "lightcraft".into()]);
+        queue.set_order(vec!["wordcraft".into(), "deckcraft".into()]);
         let word = queue.join("wordcraft");
         std::thread::scope(|scope| {
             let (turned, turns) = mpsc::channel();
             let queue = &queue;
-            let light = scope.spawn(move || queue.turn("lightcraft", &GO, &mut || turned.send(()).unwrap()).map(drop));
+            let light = scope.spawn(move || queue.turn("deckcraft", &GO, &mut || turned.send(()).unwrap()).map(drop));
             turns.recv().unwrap();
             // WordCraft's job failed, or found its download already done.
             drop(word);

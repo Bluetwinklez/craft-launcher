@@ -7,8 +7,8 @@ fn adapter(app: &str, os: Os, arch: Arch) -> Adapter {
     crate::nightly_profile::for_app(CraftApp::by_id(app).unwrap(), Platform { os, arch }).unwrap()
 }
 
-fn cadcraft_linux() -> Adapter {
-    adapter("cadcraft", Os::Linux, Arch::X64)
+fn designcraft_linux() -> Adapter {
+    adapter("designcraft", Os::Linux, Arch::X64)
 }
 fn same_directory(path: &Path, identity: &std::fs::Metadata) -> bool {
     std::fs::symlink_metadata(path)
@@ -604,35 +604,35 @@ fn mac_nightly_requires_the_pinned_team_its_own_identifier_and_notarization() {
     assert!(refused.unwrap_err().contains("not notarized"));
 }
 
-/// cadcraft's Linux flavor is its launcher script, the program beside it, its badge and notices:
+/// designcraft's Linux flavor is its launcher script, the program beside it, its badge and notices:
 /// every required file is required, nothing else may join them, and PhotoCraft's badge is not its own.
 #[test]
-fn cadcraft_linux_layout_requires_its_script_and_binary_and_refuses_other_content() {
-    let cadcraft = cadcraft_linux();
+fn designcraft_linux_layout_requires_its_script_and_binary_and_refuses_other_content() {
+    let designcraft = designcraft_linux();
     let files = |extra: &[&str]| {
-        let mut files = vec![PathBuf::from("cadcraft"), PathBuf::from("cadcraft-bin")];
-        files.extend(cadcraft.badge());
+        let mut files = vec![PathBuf::from("designcraft"), PathBuf::from("designcraft-bin")];
+        files.extend(designcraft.badge());
         files.push(PathBuf::from("LICENSE"));
         files.extend(extra.iter().map(PathBuf::from));
         files
     };
-    assert_eq!(validate_layout(cadcraft, &files(&[])), Ok(()));
+    assert_eq!(validate_layout(designcraft, &files(&[])), Ok(()));
     let missing = |drop: &str| {
         let kept: Vec<PathBuf> = files(&[]).into_iter().filter(|file| file != Path::new(drop)).collect();
-        validate_layout(cadcraft, &kept)
+        validate_layout(designcraft, &kept)
     };
-    assert!(missing("cadcraft-bin").is_err(), "missing the program the launcher script starts");
-    assert!(missing("cadcraft").is_err(), "missing the entrypoint the Launcher opens");
-    if let Some(badge) = cadcraft.badge() {
+    assert!(missing("designcraft-bin").is_err(), "missing the program the launcher script starts");
+    assert!(missing("designcraft").is_err(), "missing the entrypoint the Launcher opens");
+    if let Some(badge) = designcraft.badge() {
         assert!(files(&[]).iter().any(|file| file == &badge));
         assert!(missing(badge.to_str().unwrap()).is_err(), "missing the declared badge");
     }
-    for unwanted in ["helper", "sub/cadcraft", "photocraft-nightly.png", "portable.txt"] {
+    for unwanted in ["helper", "sub/designcraft", "photocraft-nightly.png", "portable.txt"] {
         assert!(!files(&[]).iter().any(|file| file == Path::new(unwanted)), "{unwanted} is not this row's own content");
-        assert!(validate_layout(cadcraft, &files(&[unwanted])).is_err(), "{unwanted}");
+        assert!(validate_layout(designcraft, &files(&[unwanted])).is_err(), "{unwanted}");
     }
     assert!(
-        layout(cadcraft, &files(&[]), &[PathBuf::from("bin"), PathBuf::from("bin/cadcraft")]).is_err(),
+        layout(designcraft, &files(&[]), &[PathBuf::from("bin"), PathBuf::from("bin/designcraft")]).is_err(),
         "a nested directory entry is not this flat flavor"
     );
     // PhotoCraft keeps its own badge, and the Windows row is still not a Unix flavor.
@@ -643,56 +643,56 @@ fn cadcraft_linux_layout_requires_its_script_and_binary_and_refuses_other_conten
 
 /// Only the entrypoint and the row's binary may be executable in another app's program folder.
 #[test]
-fn cadcraft_linux_content_refuses_a_second_executable() {
+fn designcraft_linux_content_refuses_a_second_executable() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
-    let cadcraft = cadcraft_linux();
-    for (name, mode) in [("cadcraft", 0o755), ("cadcraft-bin", 0o755), ("cadcraft-nightly.png", 0o644), ("LICENSE", 0o644)] {
+    let designcraft = designcraft_linux();
+    for (name, mode) in [("designcraft", 0o755), ("designcraft-bin", 0o755), ("designcraft-nightly.png", 0o644), ("LICENSE", 0o644)] {
         std::fs::write(root.join(name), b"fixture").unwrap();
         std::fs::set_permissions(root.join(name), std::fs::Permissions::from_mode(mode)).unwrap();
     }
-    let files: Vec<PathBuf> = ["cadcraft", "cadcraft-bin", "cadcraft-nightly.png", "LICENSE"].iter().map(PathBuf::from).collect();
-    assert_eq!(verify_content(cadcraft, &root, &files), Ok(()));
+    let files: Vec<PathBuf> = ["designcraft", "designcraft-bin", "designcraft-nightly.png", "LICENSE"].iter().map(PathBuf::from).collect();
+    assert_eq!(verify_content(designcraft, &root, &files), Ok(()));
     std::fs::set_permissions(root.join("LICENSE"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(verify_content(cadcraft, &root, &files).is_err());
+    assert!(verify_content(designcraft, &root, &files).is_err());
 }
 
 /// A row with its own binary ships a launcher script: it starts the x86_64 ELF beside it and is
 /// itself an ELF or a `#!` program. Anything else refuses, and PhotoCraft still needs its ELF.
 #[test]
-fn cadcraft_linux_structure_accepts_a_shebang_script_beside_its_elf_and_refuses_anything_else() {
+fn designcraft_linux_structure_accepts_a_shebang_script_beside_its_elf_and_refuses_anything_else() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
-    let cadcraft = cadcraft_linux();
-    let script = root.join("cadcraft");
-    let binary = root.join("cadcraft-bin");
+    let designcraft = designcraft_linux();
+    let script = root.join("designcraft");
+    let binary = root.join("designcraft-bin");
     let elf = |path: &Path| {
         std::fs::write(path, program()).unwrap();
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     };
     elf(&binary);
-    std::fs::write(&script, b"exec ./cadcraft-bin \"$@\"\n").unwrap();
+    std::fs::write(&script, b"exec ./designcraft-bin \"$@\"\n").unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(verify_linux_structure(cadcraft, &root, &script).is_err(), "a launcher script without a shebang");
-    std::fs::write(&script, b"#!/bin/sh\nexec \"$(dirname \"$0\")/cadcraft-bin\" \"$@\"\n").unwrap();
-    assert_eq!(verify_linux_structure(cadcraft, &root, &script), Ok(()));
+    assert!(verify_linux_structure(designcraft, &root, &script).is_err(), "a launcher script without a shebang");
+    std::fs::write(&script, b"#!/bin/sh\nexec \"$(dirname \"$0\")/designcraft-bin\" \"$@\"\n").unwrap();
+    assert_eq!(verify_linux_structure(designcraft, &root, &script), Ok(()));
     elf(&script);
-    assert_eq!(verify_linux_structure(cadcraft, &root, &script), Ok(()), "an ELF entrypoint is also a launcher");
+    assert_eq!(verify_linux_structure(designcraft, &root, &script), Ok(()), "an ELF entrypoint is also a launcher");
     std::fs::write(&binary, b"#!/bin/sh\n").unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(verify_linux_structure(cadcraft, &root, &script).is_err(), "the binary must be an x86_64 ELF");
+    assert!(verify_linux_structure(designcraft, &root, &script).is_err(), "the binary must be an x86_64 ELF");
     elf(&binary);
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o644)).unwrap();
-    assert!(verify_linux_structure(cadcraft, &root, &script).is_err(), "a non-executable binary");
+    assert!(verify_linux_structure(designcraft, &root, &script).is_err(), "a non-executable binary");
     std::fs::remove_file(&binary).unwrap();
-    assert!(verify_linux_structure(cadcraft, &root, &script).is_err(), "a missing binary");
+    assert!(verify_linux_structure(designcraft, &root, &script).is_err(), "a missing binary");
 }
 
-/// The os() dispatch keeps PhotoCraft's Linux entrypoint an ELF and routes cadcraft's script row
+/// The os() dispatch keeps PhotoCraft's Linux entrypoint an ELF and routes designcraft's script row
 /// to the same Linux check on this platform.
 #[cfg(target_os = "linux")]
 #[test]
-fn linux_dispatch_keeps_photocrafts_elf_entrypoint_and_accepts_cadcrafts_script_row() {
+fn linux_dispatch_keeps_photocrafts_elf_entrypoint_and_accepts_designcrafts_script_row() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let entrypoint = root.join("photocraft");
@@ -701,12 +701,12 @@ fn linux_dispatch_keeps_photocrafts_elf_entrypoint_and_accepts_cadcrafts_script_
     assert!(verify_structure(Adapter::PhotoCraftLinuxV1, &root, VERSION).is_err(), "PhotoCraft has no script in between");
     std::fs::write(&entrypoint, program()).unwrap();
     assert_eq!(verify_structure(Adapter::PhotoCraftLinuxV1, &root, VERSION), Ok(()));
-    let cadcraft = cadcraft_linux();
-    std::fs::write(root.join("cadcraft"), b"#!/bin/sh\n").unwrap();
-    std::fs::set_permissions(root.join("cadcraft"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::write(root.join("cadcraft-bin"), program()).unwrap();
-    std::fs::set_permissions(root.join("cadcraft-bin"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(verify_structure(cadcraft, &root, VERSION), Ok(()));
+    let designcraft = designcraft_linux();
+    std::fs::write(root.join("designcraft"), b"#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(root.join("designcraft"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(root.join("designcraft-bin"), program()).unwrap();
+    std::fs::set_permissions(root.join("designcraft-bin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(verify_structure(designcraft, &root, VERSION), Ok(()));
 }
 
 /// The Linux fence names the row's own app: the XDG roots and system install paths for it, so a
@@ -715,18 +715,20 @@ fn linux_dispatch_keeps_photocrafts_elf_entrypoint_and_accepts_cadcrafts_script_
 fn linux_stable_fence_uses_the_rows_app_and_refuses_overlapping_nightly_data() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path().canonicalize().unwrap();
-    let cadcraft = cadcraft_linux();
+    let designcraft = designcraft_linux();
     let config = home.join("config");
-    std::fs::create_dir_all(config.join("cadcraft")).unwrap();
-    let protected = linux_stable_paths(cadcraft, &home, [Some(config.clone().into_os_string()), None, None, None]).unwrap();
-    for expected in [config.join("cadcraft"), home.join(".local/share/cadcraft"), home.join(".cache/cadcraft"), home.join(".local/state/cadcraft")] {
+    std::fs::create_dir_all(config.join("designcraft")).unwrap();
+    let protected = linux_stable_paths(designcraft, &home, [Some(config.clone().into_os_string()), None, None, None]).unwrap();
+    for expected in
+        [config.join("designcraft"), home.join(".local/share/designcraft"), home.join(".cache/designcraft"), home.join(".local/state/designcraft")]
+    {
         assert!(protected.contains(&expected), "{expected:?}");
     }
-    for system in ["/usr/bin/cadcraft", "/usr/local/bin/cadcraft", "/opt/cadcraft"] {
+    for system in ["/usr/bin/designcraft", "/usr/local/bin/designcraft", "/opt/designcraft"] {
         assert!(protected.contains(&PathBuf::from(system)), "{system}");
     }
     assert!(!protected.iter().any(|path| path.to_string_lossy().contains("photocraft")));
-    let inside = config.join("cadcraft/nightly");
+    let inside = config.join("designcraft/nightly");
     std::fs::create_dir_all(&inside).unwrap();
     assert!(disjoint(std::slice::from_ref(&inside), &protected).is_err());
     let elsewhere = home.join(".local/share/artcraft-launcher/pre-release/v1/data");
@@ -735,7 +737,7 @@ fn linux_stable_fence_uses_the_rows_app_and_refuses_overlapping_nightly_data() {
 }
 
 /// The macOS fence keeps every path main already protected for PhotoCraft, and another app's
-/// names come from its own row (`CADCraft`, `Cadcraft`, `ai.storyteller.cadcraft`), never borrowed.
+/// names come from its own row (`DesignCraft`, `Cadcraft`, `ai.storyteller.designcraft`), never borrowed.
 #[test]
 fn mac_stable_fence_keeps_photo_crafts_old_list_and_uses_each_apps_own_names() {
     let home = Path::new("/Users/someone");
@@ -756,29 +758,33 @@ fn mac_stable_fence_keeps_photo_crafts_old_list_and_uses_each_apps_own_names() {
         assert!(photo.contains(&home.join(old)), "{old}");
     }
     assert!(photo.contains(&PathBuf::from("/Applications/PhotoCraft.app")));
-    let cadcraft = mac_stable_paths_for("cadcraft", "CADCraft", "ai.storyteller.cadcraft", home);
+    let designcraft = mac_stable_paths_for("designcraft", "DesignCraft", "ai.storyteller.designcraft", home);
     for expected in [
-        "Library/Application Support/CADCraft",
+        "Library/Application Support/DesignCraft",
         "Library/Application Support/Cadcraft",
         "Library/Caches/Cadcraft",
-        "Library/Caches/ai.storyteller.cadcraft",
+        "Library/Caches/ai.storyteller.designcraft",
         "Library/Preferences/Cadcraft",
-        "Library/Preferences/ai.storyteller.cadcraft.plist",
-        "Library/Saved Application State/ai.storyteller.cadcraft.savedState",
-        "Library/WebKit/ai.storyteller.cadcraft",
-        "Library/HTTPStorages/ai.storyteller.cadcraft",
-        "Applications/CADCraft.app",
+        "Library/Preferences/ai.storyteller.designcraft.plist",
+        "Library/Saved Application State/ai.storyteller.designcraft.savedState",
+        "Library/WebKit/ai.storyteller.designcraft",
+        "Library/HTTPStorages/ai.storyteller.designcraft",
+        "Applications/DesignCraft.app",
     ] {
-        assert!(cadcraft.contains(&home.join(expected)), "{expected}");
+        assert!(designcraft.contains(&home.join(expected)), "{expected}");
     }
-    assert!(cadcraft.contains(&PathBuf::from("/Applications/CADCraft.app")));
-    assert!(!cadcraft.iter().any(|path| path.to_string_lossy().contains("hotocraft")));
+    assert!(designcraft.contains(&PathBuf::from("/Applications/DesignCraft.app")));
+    assert!(!designcraft.iter().any(|path| path.to_string_lossy().contains("hotocraft")));
     // Its own row admits it on macOS, under its own bundle and display name, and the plist key
     // stays derived from that name rather than guessed per app.
-    let cad = crate::nightly_profile::for_app(CraftApp::by_id("cadcraft").unwrap(), Platform { os: Os::MacOs, arch: Arch::Arm64 }).unwrap();
-    assert_eq!(cad.bundle(), Some(("CADCraft Nightly.app".into(), "ai.storyteller.cadcraft.nightly".into())));
+    let cad = crate::nightly_profile::for_app(
+        artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap(),
+        Platform { os: Os::MacOs, arch: Arch::Arm64 },
+    )
+    .unwrap();
+    assert_eq!(cad.bundle(), Some(("DesignCraft Nightly.app".into(), "ai.storyteller.designcraft.nightly".into())));
     assert_eq!(mac_version_key("PhotoCraft"), "PhotoCraftVersion");
-    assert_eq!(mac_version_key("CADCraft"), "CADCraftVersion");
+    assert_eq!(mac_version_key("DesignCraft"), "DesignCraftVersion");
 }
 
 #[test]

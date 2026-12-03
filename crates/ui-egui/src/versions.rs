@@ -49,7 +49,7 @@ impl LauncherUi {
     pub(crate) fn unlock_version_dialog(&mut self, ui: &mut Ui, id: &str, tag: &str) -> bool {
         let app = if id == LAUNCHER_ID {
             &LAUNCHER
-        } else if let Some(app) = CraftApp::by_id(id) {
+        } else if let Some(app) = self.entry(id).map(|entry| entry.app) {
             app
         } else {
             return true;
@@ -78,7 +78,7 @@ impl LauncherUi {
 
     /// The per-app selector stays in its dialog. The launcher's selector is drawn in Settings.
     pub(crate) fn version_dialog(&mut self, ui: &mut Ui, id: &str) -> bool {
-        let Some(app) = CraftApp::by_id(id) else {
+        let Some(app) = self.entry(id).map(|entry| entry.app) else {
             return true;
         };
         let t = Tokens::get(ui.ctx());
@@ -555,14 +555,14 @@ mod tests {
                         let mut settings = crate::settings::Settings { language: "en".into(), notify: false, ..Default::default() };
                         settings.versions.insert(id.into(), saved.clone());
                         let mut launcher = LauncherUi::new(ui.ctx(), Box::new(recorder.clone()), settings);
-                        let app = CraftApp::by_id(id).unwrap();
+                        let app = artcraft_launcher_core::test_catalog::app(id).unwrap();
                         launcher
                             .version_lists
                             .insert(id.into(), Ok(vec![picker_release(app, "v1.0.0-dev.nightly.1", true), picker_release(app, "v0.9.0", false)]));
                         launcher
                     });
                     let label = ui.label("Version").id;
-                    launcher.version_combo(ui, id, CraftApp::by_id(id).unwrap(), 500.0, label);
+                    launcher.version_combo(ui, id, artcraft_launcher_core::test_catalog::app(id).unwrap(), 500.0, label);
                 },
                 None,
             );
@@ -574,7 +574,10 @@ mod tests {
         use egui_kittest::kittest::Queryable;
         // Apps without their own Nightly channel keep main's ordinary picker behaviour.
         for id in ["solidcraft", "mailcraft"] {
-            assert!(!CraftApp::by_id(id).unwrap().has_separate_nightly_channel(), "{id} must stay an app without its own Nightly channel");
+            assert!(
+                !artcraft_launcher_core::test_catalog::app(id).unwrap().has_separate_nightly_channel(),
+                "{id} must stay an app without its own Nightly channel"
+            );
             let (mut harness, sent) = picker(id, VersionTrack::Stable);
             harness.get_by_value("v0.9.0 (latest release)").click();
             harness.run_steps(3);

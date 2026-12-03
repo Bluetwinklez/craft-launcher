@@ -6,7 +6,8 @@ use std::rc::Rc;
 use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, Source};
 use artcraft_launcher_core::release::{Asset, Release};
 use artcraft_launcher_core::status::InstallSource;
-use artcraft_launcher_core::{Arch, Installed, Os, Platform, SUITE, version};
+use artcraft_launcher_core::test_catalog::SUITE;
+use artcraft_launcher_core::{Arch, Installed, Os, Platform, version};
 use artcraft_launcher_ui_egui::settings::ViewMode;
 use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings};
 use egui_kittest::Harness;
@@ -20,6 +21,13 @@ struct Fake {
 }
 
 impl Backend for Fake {
+    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
+        &artcraft_launcher_core::test_catalog::SUITE
+    }
+    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
+        artcraft_launcher_core::test_catalog::details(id)
+    }
+
     fn send(&mut self, _command: Command) {}
     fn poll(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)

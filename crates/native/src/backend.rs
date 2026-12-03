@@ -4195,7 +4195,7 @@ mod tests {
     /// channel, and not for one without it (SolidCraft).
     #[test]
     fn a_nightly_is_never_a_stable_track_release_for_an_app_without_a_separate_channel() {
-        let app = CraftApp::by_id("solidcraft").unwrap();
+        let app = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
         assert!(!app.has_separate_nightly_channel(), "the community app is the non-roster example");
         let mut nightly = Release { tag: "v0.9.0-nightly.20261028".into(), version: version::parse("v0.9.0-nightly.20261028"), ..Default::default() };
         nightly.prerelease = true;
@@ -4308,7 +4308,7 @@ mod tests {
             _ => panic!("unexpected URL {url}"),
         })
         .unwrap();
-        assert!(!feed.apps.is_empty());
+        assert_eq!(feed.answer(CraftApp::by_id("photocraft").unwrap(), NOW), FeedAnswer::AskGitHub);
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
         crate::paths::write_atomic(&paths.feed_cache(), &serde_json::to_vec(&saved).unwrap()).unwrap();

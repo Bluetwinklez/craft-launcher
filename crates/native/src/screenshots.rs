@@ -193,12 +193,21 @@ mod tests {
     #[test]
     fn saved_pictures_need_no_network_and_a_failure_ends_the_run() {
         let paths = Paths::under(tempfile::tempdir().unwrap().path());
-        let page = AppDetails::by_id("photocraft").unwrap();
+        use artcraft_launcher_core::details::Shot;
+        let page = AppDetails {
+            shots: &[
+                Shot { key: "first", caption: "first" },
+                Shot { key: "second", caption: "second" },
+                Shot { key: "third", caption: "third" },
+                Shot { key: "fourth", caption: "fourth" },
+            ],
+            ..*AppDetails::by_id("photocraft").unwrap()
+        };
         // The second picture is saved already; the first and the others need the network, which is not there.
         let second = paths.screenshot(page.id, page.shots[1].key);
         write_atomic(&second, &jpeg()).unwrap();
         let mut seen = Vec::new();
-        fetch_all(None, &paths, page, |key, result| seen.push((key, result)));
+        fetch_all(None, &paths, &page, |key, result| seen.push((key, result)));
         let keys: Vec<_> = seen.iter().map(|(k, _)| *k).collect();
         assert_eq!(keys, page.shots.iter().map(|s| s.key).collect::<Vec<_>>(), "every picture is answered, in order");
         assert!(seen[0].1.is_err() && seen[2].1.is_err() && seen[3].1.is_err());

@@ -2,7 +2,6 @@
 //! getartcraft.com: hairline cells, mono labels and square controls.
 
 use artcraft_launcher_core::catalog::AppKind;
-use artcraft_launcher_core::details::AppDetails;
 use artcraft_launcher_core::platform::pick_asset;
 use artcraft_launcher_core::protocol::{Command, JobPhase};
 use artcraft_launcher_core::status::AppStatus;
@@ -1134,7 +1133,7 @@ impl LauncherUi {
         let status = entry.status(self.platform, self.caps.manage_apps);
         self.pin_drop_target(ui, id, rect, ui.clip_rect(), PinDropAxis::Horizontal);
         let mut focused = false;
-        if AppDetails::by_id(id).is_some() {
+        if self.backend.catalog_details(id).is_some() {
             let open = ui.interact(rect, ui.scope_id().with(("card-open", id)), Sense::click());
             focused = open.has_focus();
             open.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, fmt(tl!("{name} details"), &[("name", app.name)])));
@@ -1707,7 +1706,7 @@ impl LauncherUi {
         // Full-row target (covers the grip column too); only this target reorders in the table.
         self.pin_drop_target(ui, id, Rect::from_x_y_ranges(span, row_rect.y_range()), clip, PinDropAxis::Vertical);
         // Clicking the app's cell opens its page (the content is added after, so it wins any hit).
-        if AppDetails::by_id(id).is_some() {
+        if self.backend.catalog_details(id).is_some() {
             let open = ui.interact(row_rect, ui.scope_id().with(("row-open", id)), Sense::click());
             open.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, fmt(tl!("{name} details"), &[("name", entry.app.name)])));
             if open.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {

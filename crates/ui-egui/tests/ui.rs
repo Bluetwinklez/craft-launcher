@@ -7,13 +7,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
-use artcraft_launcher_core::details::AppDetails;
 use artcraft_launcher_core::protocol::{
     Backend, CANCELLED, Capabilities, Command, Event, INSTALL_CANCELLED, JobPhase, LatestRelease, Origin, PausedDownload, Source,
 };
 use artcraft_launcher_core::release::{Asset, Release};
 use artcraft_launcher_core::status::InstallSource;
-use artcraft_launcher_core::{Arch, Installed, Os, Platform, SUITE, version};
+use artcraft_launcher_core::test_catalog::SUITE;
+use artcraft_launcher_core::{Arch, Installed, Os, Platform, version};
 use artcraft_launcher_ui_egui::settings::ViewMode;
 use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings};
 use egui_kittest::Harness;
@@ -60,6 +60,13 @@ struct Fake {
 }
 
 impl Backend for Fake {
+    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
+        &artcraft_launcher_core::test_catalog::SUITE
+    }
+    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
+        artcraft_launcher_core::test_catalog::details(id)
+    }
+
     fn send(&mut self, command: Command) {
         if let Command::FetchScreenshots { app } = &command {
             self.asked.push(app.clone());
@@ -69,7 +76,7 @@ impl Backend for Fake {
     fn poll(&mut self) -> Vec<Event> {
         for event in &self.events {
             if let Event::Latest { app, latest: LatestRelease::Found(release), .. } = event
-                && let Some(def) = artcraft_launcher_core::CraftApp::by_id(app)
+                && let Some(def) = artcraft_launcher_core::test_catalog::app(app)
             {
                 let platform = self.platform().unwrap();
                 let stems: Vec<_> = def.stems().collect();
@@ -81,7 +88,7 @@ impl Backend for Fake {
         let mut out = std::mem::take(&mut self.events);
         if self.pictures.get() != Pictures::Silent {
             for app in std::mem::take(&mut self.asked) {
-                let Some(page) = AppDetails::by_id(&app) else { continue };
+                let Some(page) = artcraft_launcher_core::test_catalog::details(&app) else { continue };
                 for (i, shot) in page.shots.iter().enumerate() {
                     let result = match self.pictures.get() {
                         Pictures::Offline => Err("couldn't reach raw.githubusercontent.com (no connection)".to_string()),
@@ -113,6 +120,13 @@ struct PlatformFake {
     platform: Platform,
 }
 impl Backend for PlatformFake {
+    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
+        &artcraft_launcher_core::test_catalog::SUITE
+    }
+    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
+        artcraft_launcher_core::test_catalog::details(id)
+    }
+
     fn send(&mut self, command: Command) {
         self.inner.send(command);
     }
@@ -464,6 +478,13 @@ struct VersionsFake {
 }
 
 impl Backend for VersionsFake {
+    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
+        &artcraft_launcher_core::test_catalog::SUITE
+    }
+    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
+        artcraft_launcher_core::test_catalog::details(id)
+    }
+
     fn send(&mut self, command: Command) {
         if let Command::ListVersions { app } = &command {
             self.events.borrow_mut().push(Event::Versions { app: app.clone(), result: Ok(self.answer.clone()) });
@@ -2468,10 +2489,8 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> = artcraft_launcher_core::hosted_catalog::apps()
-            .iter()
-            .filter(|app| all.contains(&app.id) && AppDetails::by_id(app.id).is_some())
-            .collect();
+        let apps: Vec<_> =
+            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
         let (outside, inside) = apps
             .iter()
             .zip(apps.iter().cycle().skip(1))
@@ -2496,8 +2515,8 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, &format!("App details: {}", outside.name));
     h.get_by_label("Close (Esc)").click();
     h.run_steps(30);
-    let first = artcraft_launcher_core::CraftApp::by_id(visible[0]).unwrap();
-    let second = artcraft_launcher_core::CraftApp::by_id(visible[1]).unwrap();
+    let first = artcraft_launcher_core::test_catalog::app(visible[0]).unwrap();
+    let second = artcraft_launcher_core::test_catalog::app(visible[1]).unwrap();
     h.get_by_label(&format!("{} details", first.name)).click();
     h.run_steps(12);
     h.get_by_label("Next app").click();
@@ -2516,10 +2535,8 @@ fn search_popup_drawer_keeps_neighbours_after_hiding_its_app() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> = artcraft_launcher_core::hosted_catalog::apps()
-            .iter()
-            .filter(|app| all.contains(&app.id) && AppDetails::by_id(app.id).is_some())
-            .collect();
+        let apps: Vec<_> =
+            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
         apps.iter()
             .zip(apps.iter().cycle().skip(1))
             .find(|(a, b)| !visible.contains(&a.id) && visible.contains(&b.id))
@@ -4353,7 +4370,7 @@ fn every_page_opens_and_pages_through_its_pictures() {
     // Tall enough to show all cards at once.
     h.set_size(egui::vec2(1180.0, 3000.0));
     h.run_steps(8);
-    for d in &artcraft_launcher_core::details::DETAILS {
+    for d in &artcraft_launcher_core::test_catalog::DETAILS {
         let name = SUITE.iter().find(|a| a.id == d.id).map(|a| a.name).unwrap_or(d.id);
         h.get_by_label(&format!("{name} details")).scroll_to_me();
         h.run_steps(3);
@@ -5141,7 +5158,7 @@ fn available_apps_keep_their_brand_icon_before_and_after_hover() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.set_size(egui::vec2(1180.0, 1100.0));
     h.run_steps(8);
-    let icon = h.get_by_label("CADCraft icon").rect();
+    let icon = h.get_by_label("PhotoCraft icon").rect();
     // The most colourful pixel in the icon: how far apart its red, green and blue are.
     let colour = |h: &mut Harness<'_, Option<LauncherUi>>| {
         let image = h.render().unwrap();
@@ -5207,10 +5224,9 @@ fn opening_an_app_counts_and_frequently_used_puts_the_most_opened_first() {
 
 #[test]
 fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes_from_outside() {
-    use artcraft_launcher_core::details::AppDetails;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    let headline = |id: &str| AppDetails::by_id(id).unwrap().headline;
+    let headline = |id: &str| artcraft_launcher_core::test_catalog::details(id).unwrap().headline;
     let showing = |h: &Harness<'_, Option<LauncherUi>>, id: &str| h.query_all_by_label_contains(headline(id)).count() == 1;
     h.get_by_label("PhotoCraft details").click();
     h.run_steps(12);
