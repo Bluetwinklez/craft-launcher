@@ -279,6 +279,34 @@ mod tests {
     }
 
     #[test]
+    fn published_test_catalog_persists_and_cannot_be_rolled_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("catalog.json");
+        let published = SignedPair {
+            catalog: include_str!("../../core/tests/fixtures/hosted-catalog.toml").into(),
+            signature: include_str!("../../core/tests/fixtures/hosted-catalog.toml.sig").into(),
+        };
+        let accepted = select_and_cache(&cache, Some(Ok(published))).unwrap();
+        if CHANNEL == "stable" {
+            assert_eq!(accepted.icons().count(), 9);
+            assert!(!cache.exists());
+            return;
+        }
+        assert_eq!(accepted.icons().count(), 10);
+        assert_eq!(select_and_cache(&cache, None).unwrap().digest(), accepted.digest());
+
+        let original_cache = std::fs::read(&cache).unwrap();
+        let older = SignedPair {
+            catalog: std::str::from_utf8(BUILD_CATALOG_TOML).unwrap().into(),
+            signature: std::str::from_utf8(BUILD_CATALOG_SIG).unwrap().into(),
+        };
+        assert!(older.verify().unwrap().sequence() < accepted.sequence());
+        let after_rollback = select_and_cache(&cache, Some(Ok(older))).unwrap();
+        assert_eq!(after_rollback.digest(), accepted.digest());
+        assert_eq!(std::fs::read(&cache).unwrap(), original_cache);
+    }
+
+    #[test]
     fn cached_icons_must_match_the_signed_digest() {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("catalog.json");
