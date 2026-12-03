@@ -83,7 +83,7 @@ impl LauncherUi {
         };
         let t = Tokens::get(ui.ctx());
         ui.set_width(480.0f32.min((ui.ctx().content_rect().width() - 80.0).max(240.0)));
-        ui.heading(format!("{} Â· {}", app.name, tl!("Choose version")));
+        ui.heading(format!("{} · {}", app.name, tl!("Choose version")));
         ui.add_space(8.0);
         let label = ui.label(tl!("Version"));
         // A choice keeps the dialog open: the Install button below follows it.
@@ -156,7 +156,7 @@ impl LauncherUi {
         let tag = match self.chosen_tag(entry) {
             Some(tag) => tag,
             None if self.settings.versions.get(id) == Some(&VersionTrack::Nightly) && self.checking => {
-                return Some((tl!("Checkingâ€¦").to_string(), false, None));
+                return Some((tl!("Checking…").to_string(), false, None));
             }
             None => return None,
         };
@@ -298,7 +298,7 @@ impl LauncherUi {
                 match &list {
                     None => {
                         ui.spinner();
-                        ui.label(tl!("Checkingâ€¦"));
+                        ui.label(tl!("Checking…"));
                     }
                     Some(Err(why)) => {
                         ui.label(RichText::new(why).color(t.bad));
@@ -461,11 +461,11 @@ impl LauncherUi {
     }
 }
 
-/// "Oct 8, 2026 Â· 150 MB": what a version row says beside its tag, from the release's date and its
+/// "Oct 8, 2026 · 150 MB": what a version row says beside its tag, from the release's date and its
 /// download's published size. A size of zero means none was published, not an empty file.
 fn version_facts(date: Option<String>, size: Option<u64>) -> String {
     let size = size.filter(|bytes| *bytes > 0).map(widgets::human_bytes);
-    [date, size].into_iter().flatten().collect::<Vec<_>>().join(" Â· ")
+    [date, size].into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
 
 /// The newest stable release in `releases`, when `track` keeps an exact version and that release is
@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn a_version_row_names_only_what_the_release_publishes() {
         let date = || Some("Oct 8, 2026".to_string());
-        assert_eq!(version_facts(date(), Some(150 << 20)), "Oct 8, 2026 Â· 150 MB");
+        assert_eq!(version_facts(date(), Some(150 << 20)), "Oct 8, 2026 · 150 MB");
         assert_eq!(version_facts(date(), None), "Oct 8, 2026");
         assert_eq!(version_facts(date(), Some(0)), "Oct 8, 2026", "an unpublished size is not 1 KB");
         assert_eq!(version_facts(None, Some(3 << 30)), "3.0 GB");
