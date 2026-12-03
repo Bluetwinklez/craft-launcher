@@ -146,9 +146,9 @@ pub(crate) fn platform(name: &str) -> Option<ImageSource<'static>> {
     })
 }
 
-/// The ArtCraft "A" mark in blue, as supplied: the launcher's app icon and getartcraft.com's favicon.
-pub fn artcraft_mark() -> ImageSource<'static> {
-    egui::include_image!("../../../docs/brand/artcraft-mark.svg")
+/// The Craft Hub mark.
+pub fn hub_mark() -> ImageSource<'static> {
+    egui::include_image!("../../../assets/brand/craft-hub-mark.svg")
 }
 
 fn nightly_icon_revision(id: &str) -> &'static str {

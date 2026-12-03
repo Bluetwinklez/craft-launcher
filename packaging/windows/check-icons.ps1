@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Check MSI icon references without building or installing ArtCraft Launcher.
+  Check MSI icon references without building or installing Craft Hub.
 
 .DESCRIPTION
   Windows Installer caches each <Icon> under %APPDATA%\Microsoft\Installer\{ProductCode}, which
@@ -14,7 +14,7 @@ param(
   [string] $WxsPath = (Join-Path $PSScriptRoot 'artcraft-launcher.wxs')
 )
 $ErrorActionPreference = 'Stop'
-$AppId = 'ai.storyteller.artcraft-launcher'
+$AppId = 'com.bluetwinklez.crafthub'
 [xml] $Wxs = Get-Content -LiteralPath $WxsPath -Raw
 $Ns = [Xml.XmlNamespaceManager]::new($Wxs.NameTable)
 $Ns.AddNamespace('w', 'http://wixtoolset.org/schemas/v4/wxs')

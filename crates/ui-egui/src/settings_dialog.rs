@@ -114,15 +114,9 @@ impl LauncherUi {
         let size = sheet::size(ui.ctx(), vec2(1000.0, 820.0));
         ui.set_width(size.x);
         ui.set_max_height(size.y);
-        let hero_h = sheet::hero(
-            ui,
-            Some(crate::icons::artcraft_mark()),
-            tl!("Settings"),
-            &format!("ArtCraft Launcher {}", env!("CARGO_PKG_VERSION")),
-            |_| {},
-        );
+        let hero_h = sheet::hero(ui, Some(crate::icons::hub_mark()), tl!("Settings"), &format!("Craft Hub {}", env!("CARGO_PKG_VERSION")), |_| {});
 
-        let quit_width = widgets::button_width(ui, tl!("Quit ArtCraft Launcher"), 0.0);
+        let quit_width = widgets::button_width(ui, tl!("Quit Craft Hub"), 0.0);
         let done_width = widgets::button_width(ui, tl!("Done"), 90.0);
         let stack_actions = self.caps.manage_apps && quit_width + done_width + ui.spacing().item_spacing.x + 48.0 > size.x;
         let footer_h = if stack_actions { 2.0 * theme::CONTROL_H + ui.spacing().item_spacing.y } else { theme::CONTROL_H } + 32.0;
@@ -144,7 +138,7 @@ impl LauncherUi {
         egui::Frame::new().inner_margin(egui::Margin::symmetric(theme::PAD as i8, 16)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let quit = |ui: &mut Ui, host: &mut dyn Host| {
-                if self.caps.manage_apps && widgets::button(ui, tl!("Quit ArtCraft Launcher"), Kind::Secondary, 0.0).clicked() {
+                if self.caps.manage_apps && widgets::button(ui, tl!("Quit Craft Hub"), Kind::Secondary, 0.0).clicked() {
                     host.quit();
                 }
             };
@@ -323,7 +317,7 @@ impl LauncherUi {
                     if self.settings_category == Appearance {
                         context_card(ui, "ThemeCraft", 272.0, |ui| {
                             let t = Tokens::get(ui.ctx());
-                            ui.label("ArtCraft");
+                            ui.label("Craft Hub");
                             ui.horizontal(|ui| {
                                 for fill in [t.bg, t.surface, t.control, t.line, t.accent, t.ink] {
                                     let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
@@ -338,12 +332,12 @@ impl LauncherUi {
                         });
                         return;
                     }
-                    context_card(ui, tl!("ArtCraft Launcher"), 0.0, |ui| {
+                    context_card(ui, tl!("Craft Hub"), 0.0, |ui| {
                         ui.label(format!("{} {}", tl!("Version"), env!("CARGO_PKG_VERSION")));
                         if let Some(platform) = self.platform {
                             ui.label(platform.label());
                         }
-                        if self.caps.manage_apps && widgets::button(ui, tl!("Quit ArtCraft Launcher"), Kind::Secondary, 0.0).clicked() {
+                        if self.caps.manage_apps && widgets::button(ui, tl!("Quit Craft Hub"), Kind::Secondary, 0.0).clicked() {
                             host.quit();
                         }
                     });
@@ -661,11 +655,11 @@ impl LauncherUi {
                     "When on, opening the launcher from the menu bar brings its window to the desktop you're on. When off, macOS switches you to the desktop the window was on."
                 ));
                 ui.add_enabled_ui(host.has_tray() && self.settings.close_to_tray, |ui| {
-                    ui.checkbox(&mut self.settings.hide_from_dock_when_hidden, tl!("Hide ArtCraft Launcher from the Dock while in the background"));
+                    ui.checkbox(&mut self.settings.hide_from_dock_when_hidden, tl!("Hide Craft Hub from the Dock while in the background"));
                 });
             }
             if let Some(mut on) = host.login_item()
-                && ui.checkbox(&mut on, tl!("Start ArtCraft Launcher when I log in")).changed()
+                && ui.checkbox(&mut on, tl!("Start Craft Hub when I log in")).changed()
                 && let Err(e) = host.set_login_item(on)
             {
                 self.toast_from_ui(fmt(tl!("Couldn't change the login item: {e}"), &[("e", &e)]), true);
@@ -678,24 +672,13 @@ impl LauncherUi {
     fn settings_community(&mut self, ui: &mut Ui) {
         let t = Tokens::get(ui.ctx());
         sheet::panel(ui, tl!("Community"), |ui| {
-            ui.label(RichText::new(tl!("Questions, ideas and news from the ArtCraft team")).color(t.muted));
+            ui.label(RichText::new(tl!("Questions, ideas and news from Craft Hub")).color(t.muted));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                use artcraft_launcher_core::catalog::{GITHUB_URL, WEBSITE_URL};
-                if widgets::button(ui, tl!("Join the Discord"), Kind::Primary, 0.0).on_hover_text(self.discord_url).clicked() {
-                    widgets::open_external_link(ui.ctx(), self.discord_url);
-                }
-                if widgets::button(ui, tl!("Website"), Kind::Secondary, 0.0).on_hover_text(WEBSITE_URL).clicked() {
-                    widgets::open_external_link(ui.ctx(), WEBSITE_URL);
-                }
-                if widgets::button(ui, tl!("GitHub"), Kind::Secondary, 0.0).on_hover_text(GITHUB_URL).clicked() {
+                const GITHUB_URL: &str = "https://github.com/Bluetwinklez/craft-launcher";
+                if widgets::button(ui, tl!("Visit Craft Hub on GitHub"), Kind::Primary, 0.0).on_hover_text(GITHUB_URL).clicked() {
                     widgets::open_external_link(ui.ctx(), GITHUB_URL);
                 }
-                // Wrap the social links as a group so their icons stay together.
-                let width = widgets::icon_links_width(artcraft_launcher_core::catalog::SOCIAL.len(), 16.0);
-                ui.allocate_ui_with_layout(vec2(width, theme::CONTROL_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    widgets::social_icons(ui, 16.0);
-                });
             });
         });
     }
@@ -761,7 +744,7 @@ impl LauncherUi {
                     widgets::cells(ui, &mut theme_choice, &modes);
                 });
                 appearance_row(ui, tl!("Theme"), tl!("Launcher color palette."), |ui, _| {
-                    ui.label("ArtCraft");
+                    ui.label("Craft Hub");
                 });
                 appearance_row(ui, tl!("Density"), tl!("Comfortable gives controls more room."), |ui, _| {
                     widgets::cells(
