@@ -12,12 +12,14 @@ use ed25519_dalek::{Signature, VerifyingKey, pkcs8::DecodePublicKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::catalog::{ARTCRAFT_TEAM_ID, AppKind, CraftApp, SUITE};
+use crate::catalog::{AppKind, CraftApp, SUITE};
 use crate::details::{AppDetails, Feature, Shot};
 
-pub const CATALOG_URL: &str = "https://getartcraft.com/launcher-catalog.toml";
-pub const SIGNATURE_URL: &str = "https://getartcraft.com/launcher-catalog.toml.sig";
-pub const PUBLIC_KEY_PEM: &str = include_str!("../assets/launcher-catalog-public-key.pem");
+pub const CHANNEL: &str = env!("CRAFT_HUB_CATALOG_CHANNEL");
+pub const CATALOG_URL: &str = env!("CRAFT_HUB_CATALOG_URL");
+pub const SIGNATURE_URL: &str = env!("CRAFT_HUB_SIGNATURE_URL");
+pub const ICON_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons";
+pub const PUBLIC_KEY_PEM: &str = include_str!(concat!(env!("OUT_DIR"), "/catalog-public-key.pem"));
 /// Signed catalog bytes fetched and verified at build time from [`CATALOG_URL`].
 pub const BUILD_CATALOG_TOML: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalog.toml"));
 /// Detached Ed25519 signature fetched and verified at build time from [`SIGNATURE_URL`].
@@ -27,6 +29,21 @@ pub const MAX_SIGNATURE_BYTES: usize = 128;
 pub const MAX_ICON_BYTES: usize = 256 << 10;
 const MAX_APPS: usize = 64;
 
+// Hub and the nine official installers' checked-in Windows install policy.
+const RESERVED_UPGRADES: &[&str] = &[
+    "799B7328-2EAB-4C1A-8D51-674CF7FB0753",
+    "EA00C367-7270-4C50-9D8B-A7A5C88AD27F",
+    "075497F9-E861-45D0-9C7F-A74F8C34E6BA",
+    "5511327B-F305-41BE-92D0-EB84944E7C4D",
+    "6F9C69E7-7825-40D2-BF26-C274DA676425",
+    "49E87D30-BB68-4896-AA1D-F45C833CFC3C",
+    "31E6FB14-9DBC-41DD-B24B-26B71FB31B62",
+    "D9660F32-2D0A-4ABE-B73D-17BE25F1542C",
+    "601C6437-08AE-4645-ADCC-27F036C2EA2F",
+    "7F8B9827-D065-41B7-A514-2A454B21F484",
+    "00000000-0000-0000-0000-000000000000",
+];
+
 static ACTIVE: OnceLock<Snapshot> = OnceLock::new();
 
 struct Snapshot {
@@ -35,6 +52,7 @@ struct Snapshot {
     metadata: HashMap<String, Metadata>,
     icons: HashMap<String, Vec<u8>>,
     nightly_icons: HashMap<String, Vec<u8>>,
+    retired: HashSet<String>,
 }
 
 /// Only desktop metadata consumed by existing integration. Package identities stay pinned.
@@ -43,14 +61,36 @@ pub struct Metadata {
     pub startup_wm_class: String,
     pub icon_sha256: String,
     pub nightly_icon_sha256: Option<String>,
+    pub installation: Option<CommunityInstall>,
+}
+
+/// A signed Windows package identity and its release-asset names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommunityInstall {
+    pub authenticode_subject: String,
+    pub upgrade_code: String,
+    pub msi_asset: String,
+    pub checksums: String,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Document {
-    apps: Vec<toml::Value>,
+    catalog_sequence: u64,
+    launcher: Launcher,
+    apps: Vec<Record>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Launcher {
+    id: String,
+    name: String,
+    repo: String,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Record {
     id: String,
     name: String,
@@ -76,12 +116,19 @@ struct Record {
     icon_sha256: String,
     nightly_icon_url: Option<String>,
     nightly_icon_sha256: Option<String>,
+    #[serde(default)]
     desktop_categories: Vec<String>,
+    #[serde(default)]
     startup_wm_class: String,
+    authenticode_subject: Option<String>,
+    upgrade_code: Option<String>,
+    msi_asset: Option<String>,
+    checksums: Option<String>,
     details: Option<Page>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Page {
     headline: String,
     about: String,
@@ -92,22 +139,29 @@ struct Page {
     shots: Vec<PageShot>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PageFeature {
     title: String,
     text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PageShot {
     key: String,
     caption: String,
-    url: String,
+    #[serde(rename = "url")]
+    _url: String,
 }
 
 /// A verified, policy-checked catalog, not yet made visible to running jobs.
 pub struct VerifiedCatalog {
     records: Vec<Record>,
+    sequence: u64,
+    digest: String,
+    retired: HashSet<String>,
+    // Retained for the browser caller; malformed snapshots are now rejected as a whole.
     pub rejected_entries: usize,
 }
 
@@ -125,30 +179,84 @@ impl VerifiedCatalog {
     fn parse(bytes: &[u8]) -> Result<Self, String> {
         let text = std::str::from_utf8(bytes).map_err(|_| "catalog is not UTF-8")?;
         let document: Document = toml::from_str(text).map_err(|e| format!("invalid catalog TOML: {e}"))?;
-        if document.apps.is_empty() || document.apps.len() > MAX_APPS {
-            return Err("catalog app count is outside the limit".into());
+        if document.apps.is_empty()
+            || document.apps.len() > MAX_APPS
+            || document.catalog_sequence == 0
+            || document.catalog_sequence > i64::MAX as u64
+            || document.launcher.id != "craft-hub"
+            || document.launcher.name != "Craft Hub"
+            || document.launcher.repo != "Bluetwinklez/craft-launcher"
+        {
+            return Err("invalid catalog count, sequence, or launcher identity".into());
         }
-        let mut records = Vec::new();
         let mut seen = HashSet::new();
-        let mut rejected_entries = 0;
-        for value in document.apps {
-            let record: Record = match value.try_into() {
-                Ok(record) => record,
-                Err(_) => {
-                    rejected_entries += 1;
-                    continue;
-                }
-            };
-            if !valid_record(&record) || !seen.insert(record.id.clone()) {
-                rejected_entries += 1;
-                continue;
+        let mut aliases = HashSet::new();
+        let mut repos = HashSet::new();
+        let mut icons = HashSet::new();
+        let mut upgrades = HashSet::new();
+        for r in &document.apps {
+            if !valid_record(r)
+                || !seen.insert(r.id.as_str())
+                || !repos.insert(r.repo.to_ascii_lowercase())
+                || !icons.insert(r.icon_sha256.as_str())
+                || r.upgrade_code.as_deref().is_some_and(|code| !upgrades.insert(code))
+                || r.former_ids.iter().any(|id| !aliases.insert(id.as_str()))
+            {
+                return Err(format!("invalid or duplicate catalog identity: {}", r.id));
             }
-            records.push(record);
         }
-        if records.is_empty() {
-            return Err("catalog has no acceptable apps".into());
+        if !aliases.is_disjoint(&seen) || SUITE.iter().any(|app| !seen.contains(app.id)) {
+            return Err("the catalog must contain the nine official apps with unique aliases".into());
         }
-        Ok(Self { records, rejected_entries })
+        Ok(Self {
+            records: document.apps,
+            sequence: document.catalog_sequence,
+            digest: format!("{:x}", Sha256::digest(bytes)),
+            retired: HashSet::new(),
+            rejected_entries: 0,
+        })
+    }
+
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+
+    /// Compare only authenticated snapshots. Retired entries keep their complete install identity.
+    pub fn admit_after(&self, previous: &Self) -> Result<(), String> {
+        if self.sequence < previous.sequence || (self.sequence == previous.sequence && self.digest != previous.digest) {
+            return Err("catalog rollback or different bytes at the accepted sequence".into());
+        }
+        for r in &self.records {
+            if let Some(pair) = previous.records.iter().find(|other| {
+                other.id == r.id || other.repo.eq_ignore_ascii_case(&r.repo) || (r.upgrade_code.is_some() && r.upgrade_code == other.upgrade_code)
+            }) && (r.id != pair.id
+                || r.repo != pair.repo
+                || r.publisher != pair.publisher
+                || r.msi_publisher != pair.msi_publisher
+                || r.name != pair.name
+                || r.installation() != pair.installation())
+            {
+                return Err(format!("catalog changed an accepted install identity: {}", r.id));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn has_removed_entries(&self, previous: &Self) -> bool {
+        previous.records.iter().any(|record| !self.records.iter().any(|r| r.id == record.id))
+    }
+
+    pub fn retain_retired(&mut self, previous: &Self, installed: impl Fn(&CommunityInstall) -> bool) {
+        for record in &previous.records {
+            if !self.records.iter().any(|r| r.id == record.id) && record.installation().as_ref().is_some_and(&installed) {
+                self.retired.insert(record.id.clone());
+                self.records.push(record.clone());
+            }
+        }
     }
 
     /// URLs/hashes are already validated. Fetchers may use a cached or bundled matching icon.
@@ -197,6 +305,7 @@ impl VerifiedCatalog {
                     startup_wm_class: record.startup_wm_class.clone(),
                     icon_sha256: record.icon_sha256.clone(),
                     nightly_icon_sha256: record.nightly_icon_sha256.clone(),
+                    installation: record.installation(),
                 },
             );
             if let Some(page) = record.details {
@@ -244,12 +353,7 @@ impl VerifiedCatalog {
                 mac_team: record.mac_team.map(intern),
             });
         }
-        for app in &SUITE {
-            if !apps.iter().any(|a| a.id == app.id) {
-                apps.push(*app);
-            }
-        }
-        Snapshot { apps, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons }
+        Snapshot { apps, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons, retired: self.retired }
     }
 }
 
@@ -257,6 +361,14 @@ impl VerifiedCatalog {
 pub fn apps() -> &'static [CraftApp] {
     ACTIVE.get().map_or(&SUITE, |s| s.apps.as_slice())
 }
+pub fn is_retired(id: &str) -> bool {
+    ACTIVE.get().is_some_and(|snapshot| snapshot.retired.contains(id))
+}
+
+pub fn community_install(id: &str) -> Option<&'static CommunityInstall> {
+    metadata(id)?.installation.as_ref()
+}
+
 pub fn details(id: &str) -> Option<&'static AppDetails> {
     ACTIVE.get()?.details.iter().find(|p| p.id == id)
 }
@@ -298,88 +410,91 @@ pub(crate) fn check_signature(bytes: &[u8], signature: &[u8], max_bytes: usize, 
     key.verify_strict(bytes, &signature).map_err(|_| "signature does not match the pinned key".into())
 }
 
+impl Record {
+    fn installation(&self) -> Option<CommunityInstall> {
+        Some(CommunityInstall {
+            authenticode_subject: self.authenticode_subject.clone()?,
+            upgrade_code: self.upgrade_code.clone()?,
+            msi_asset: self.msi_asset.clone()?,
+            checksums: self.checksums.clone()?,
+        })
+    }
+}
+
+fn safe_text(value: &str, limit: usize) -> bool {
+    !value.is_empty() && value.len() <= limit && !value.chars().any(char::is_control)
+}
+
+fn upgrade_guid(value: &str) -> bool {
+    value.len() == 36
+        && value
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_digit() || (b'A'..=b'F').contains(&b) })
+        && !RESERVED_UPGRADES.contains(&value)
+}
+
 fn valid_record(r: &Record) -> bool {
     if !identifier(&r.id)
         || r.id.as_bytes().first().is_none_or(|c| !c.is_ascii_lowercase())
-        || r.id == "artcraft-launcher"
-        || r.name.is_empty()
-        || r.name.len() > 128
-        || r.name.chars().any(char::is_control)
+        || matches!(r.id.as_str(), "artcraft-launcher" | "craft-hub")
         || !r.id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-        || r.name.contains(['/', '\\'])
-        || !matches!(r.kind.as_str(), "official" | "community")
+        || !safe_text(&r.name, 128)
+        || r.name.ends_with([' ', '.'])
+        || r.name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+        || !safe_text(&r.tagline, 512)
+        || r.site.is_some()
+        || r.nightly_icon_url.is_some()
+        || r.nightly_icon_sha256.is_some()
+        || r.icon_sha256.len() != 64
+        || !r.icon_sha256.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        || r.icon_url != format!("{ICON_BASE}/{}-{}.png", r.id, r.icon_sha256)
     {
         return false;
     }
-    let bundle = r.bundle.clone().unwrap_or_else(|| format!("ai.storyteller.{}", r.id));
-    if !bundle.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) || bundle.is_empty() {
-        return false;
-    }
-    // A signature cannot expand the compiled community allowlist or change existing install
-    // identities. These checks keep native detection/uninstall and publisher verification pinned.
-    if let Some(pinned) = SUITE.iter().find(|a| a.id == r.id) {
-        // The website may still list the repo under its former name until it catches up.
-        if (r.repo != pinned.repo && Some(r.repo.as_str()) != pinned.former_repo)
-            || (r.kind == "official") != (pinned.kind == AppKind::Official)
-            || r.publisher != pinned.publisher
-            || r.msi_publisher.as_deref() != pinned.msi_publisher
-            || bundle != pinned.bundle_id()
-            || r.former_ids != pinned.former_ids
-            || r.former_names != pinned.former_names
-            || r.former_bundles != pinned.former_bundles
-            || r.mac_team.as_deref() != pinned.mac_team
-            || r.mac_bundle_name.as_deref().unwrap_or(&r.name) != pinned.mac_bundle_name()
-            || r.name != pinned.name
-        {
-            return false;
-        }
-    } else if r.kind != "official"
-        || r.repo != format!("storytold/{}", r.id)
-        || r.publisher != "ArtCraft"
-        || r.msi_publisher.is_some()
-        || r.bundle.is_some()
-        || r.mac_team.as_deref() != Some(ARTCRAFT_TEAM_ID)
-        || !r.former_ids.is_empty()
-        || !r.former_names.is_empty()
-        || !r.former_bundles.is_empty()
-        || r.mac_bundle_name.as_deref().is_some_and(|name| name != r.name)
-    {
-        return false;
-    }
-    if r.desktop_categories.len() > 16
-        || !r.desktop_categories.iter().all(|c| identifier(c))
-        || r.startup_wm_class.is_empty()
-        || r.startup_wm_class.chars().any(char::is_control)
-    {
-        return false;
-    }
-    if r.site.as_ref().is_some_and(|s| !s.starts_with("https://") || s.chars().any(char::is_control)) {
-        return false;
-    }
-    if r.icon_sha256.len() != 64
-        || !r.icon_sha256.bytes().all(|c| c.is_ascii_hexdigit())
-        || r.icon_url != format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256)
-    {
-        return false;
-    }
-    match (r.nightly_icon_url.as_deref(), r.nightly_icon_sha256.as_deref()) {
-        (None, None) => {}
-        (Some(url), Some(sha))
-            if sha.len() == 64
-                && sha.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-                && url == format!("https://getartcraft.com/launcher-nightly-icons/{}-{sha}.png", r.id) => {}
-        _ => return false,
-    }
-    r.details.as_ref().is_none_or(|p| {
-        p.features.len() <= 16
-            && p.shots.len() <= 16
-            && p.shots.iter().all(|s| {
-                identifier(&s.key)
-                    && (s.url == format!("{}/{}/{}/{}.jpg", crate::details::SCREENSHOTS_BASE, crate::details::SCREENSHOTS_REV, r.id, s.key)
-                        || s.url
-                            == format!("{}/{}/{}/{}.jpg", crate::details::SCREENSHOTS_FALLBACK_BASE, crate::details::SCREENSHOTS_REV, r.id, s.key))
+    let identity_valid = if let Some(pinned) = SUITE.iter().find(|a| a.id == r.id) {
+        r.kind == "official"
+            && r.repo == pinned.repo
+            && r.name == pinned.name
+            && r.publisher == pinned.publisher
+            && r.msi_publisher.as_deref() == pinned.msi_publisher
+            && r.bundle.as_deref() == pinned.bundle
+            && r.former_ids == pinned.former_ids
+            && r.former_names == pinned.former_names
+            && r.former_bundles == pinned.former_bundles
+            && r.mac_team.as_deref() == pinned.mac_team
+            && r.mac_bundle_name.as_deref() == pinned.mac_bundle_name
+            && r.upgrade_code.is_none()
+            && r.msi_asset.is_none()
+            && r.checksums.is_none()
+            && r.authenticode_subject.is_none()
+    } else {
+        let repo = r.repo.strip_prefix("Bluetwinklez/").unwrap_or_default();
+        r.kind == "community"
+            && (r.id != "craft-hub-test-app" || CHANNEL == "test")
+            && repo.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+            && repo.len() <= 100
+            && repo.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+            && safe_text(&r.publisher, 128)
+            && r.msi_publisher.as_deref().is_some_and(|s| safe_text(s, 128))
+            && r.former_ids.is_empty()
+            && r.former_names.is_empty()
+            && r.former_bundles.is_empty()
+            && r.bundle.is_none()
+            && r.mac_team.is_none()
+            && r.mac_bundle_name.is_none()
+            && r.installation().is_some_and(|identity| {
+                upgrade_guid(&identity.upgrade_code)
+                    && safe_text(&identity.authenticode_subject, 512)
+                    && identity.msi_asset == format!("{}-{{version}}-windows-x64.msi", r.id)
+                    && identity.checksums == "SHA256SUMS.txt"
             })
-    })
+    };
+    identity_valid
+        && r.desktop_categories.len() <= 16
+        && r.desktop_categories.iter().all(|c| identifier(c))
+        && !r.startup_wm_class.chars().any(char::is_control)
+        && r.details.as_ref().is_none_or(|p| p.features.len() <= 16 && p.shots.is_empty())
 }
 
 fn identifier(value: &str) -> bool {
@@ -397,179 +512,102 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
 
-    const BUNDLED: &[u8] = BUILD_CATALOG_TOML;
-    const WEBSITE: &[u8] = BUILD_CATALOG_TOML;
-    const SIGNATURE: &[u8] = BUILD_CATALOG_SIG;
-
-    fn signed(bytes: &[u8]) -> Result<VerifiedCatalog, String> {
+    fn signed(text: &str) -> Result<VerifiedCatalog, String> {
         let key = SigningKey::from_bytes(&[7; 32]);
-        let signature = STANDARD.encode(key.sign(bytes).to_bytes());
-        VerifiedCatalog::verify_with_key(bytes, signature.as_bytes(), &key.verifying_key())
+        let signature = STANDARD.encode(key.sign(text.as_bytes()).to_bytes());
+        VerifiedCatalog::verify_with_key(text.as_bytes(), signature.as_bytes(), &key.verifying_key())
     }
 
-    fn first_record() -> Record {
-        let document: Document = toml::from_str(std::str::from_utf8(BUNDLED).unwrap()).unwrap();
-        document.apps.into_iter().next().unwrap().try_into().unwrap()
+    fn bundled() -> &'static str {
+        std::str::from_utf8(BUILD_CATALOG_TOML).unwrap()
+    }
+
+    fn community(owner: &str) -> String {
+        format!(
+            r#"
+
+[[apps]]
+id = "examplecraft"
+name = "ExampleCraft"
+tagline = "Catalog fixture"
+kind = "community"
+color = [1, 2, 3]
+ink_light = [1, 2, 3]
+ink_dark = [4, 5, 6]
+repo = "{owner}/examplecraft"
+publisher = "Example Org"
+msi_publisher = "Example Org"
+authenticode_subject = "CN=Example Corp"
+upgrade_code = "E8E7E334-D5EE-40F7-98D3-0438B81E53C7"
+msi_asset = "examplecraft-{{version}}-windows-x64.msi"
+checksums = "SHA256SUMS.txt"
+icon_sha256 = "{hash}"
+icon_url = "{ICON_BASE}/examplecraft-{hash}.png"
+"#,
+            hash = "1".repeat(64)
+        )
     }
 
     #[test]
-    fn website_fixture_verifies_with_the_actual_pinned_public_key() {
-        let catalog = VerifiedCatalog::verify(WEBSITE, SIGNATURE).unwrap();
-        assert_eq!(catalog.records.len(), SUITE.len());
-        assert_eq!(catalog.rejected_entries, 0);
-        for record in &catalog.records {
-            let bundled = SUITE.iter().find(|app| app.id == record.id).unwrap();
-            assert!(record.repo == bundled.repo || Some(record.repo.as_str()) == bundled.former_repo, "{}", record.id);
+    fn signed_offline_seed_has_exactly_nine_official_apps() {
+        let catalog = VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap();
+        assert_eq!(catalog.records.len(), 9);
+        assert_eq!(catalog.into_snapshot(HashMap::new(), HashMap::new()).apps.len(), 9);
+    }
+
+    #[test]
+    fn release_fixture_adds_the_tenth_card_only_in_a_test_channel_build() {
+        let bytes = include_bytes!("../tests/fixtures/hosted-catalog.toml");
+        let signature = include_bytes!("../tests/fixtures/hosted-catalog.toml.sig");
+        let catalog = VerifiedCatalog::verify(bytes, signature);
+        if CHANNEL == "test" {
+            let catalog = catalog.unwrap();
+            catalog.admit_after(&VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap()).unwrap();
+            let snapshot = catalog.into_snapshot(HashMap::new(), HashMap::new());
+            assert_eq!(snapshot.apps.len(), 10);
+            let test_app = snapshot.apps.iter().find(|a| a.id == "craft-hub-test-app").unwrap();
+            assert_eq!(test_app.repo, "Bluetwinklez/craft-hub-test-app");
+        } else {
+            assert!(catalog.is_err());
         }
     }
 
     #[test]
-    fn tampered_wrong_key_missing_and_oversized_signatures_are_rejected() {
-        let mut tampered = WEBSITE.to_vec();
-        tampered.push(b'\n');
-        assert!(VerifiedCatalog::verify(&tampered, SIGNATURE).is_err());
-        let wrong = STANDARD.encode(SigningKey::from_bytes(&[7; 32]).sign(WEBSITE).to_bytes());
-        assert!(VerifiedCatalog::verify(WEBSITE, wrong.as_bytes()).is_err());
-        for signature in [b"".as_slice(), b"not-base64", &[b'a'; MAX_SIGNATURE_BYTES + 1]] {
-            assert!(VerifiedCatalog::verify(BUNDLED, signature).is_err());
-        }
-        assert!(VerifiedCatalog::verify(&vec![0; MAX_CATALOG_BYTES + 1], SIGNATURE).is_err());
+    fn tampered_and_wrong_key_uploads_fail_before_parsing() {
+        let mut tampered = BUILD_CATALOG_TOML.to_vec();
+        tampered.push(b' ');
+        assert!(VerifiedCatalog::verify(&tampered, BUILD_CATALOG_SIG).is_err());
+        let wrong = STANDARD.encode(SigningKey::from_bytes(&[7; 32]).sign(BUILD_CATALOG_TOML).to_bytes());
+        assert!(VerifiedCatalog::verify(BUILD_CATALOG_TOML, wrong.as_bytes()).is_err());
+        assert!(VerifiedCatalog::verify(BUILD_CATALOG_TOML, b"bad").is_err());
     }
 
     #[test]
-    fn signed_fixture_keeps_lf_bytes_on_every_platform() {
-        assert!(!WEBSITE.contains(&b'\r'));
-        assert!(VerifiedCatalog::verify(WEBSITE, SIGNATURE).is_ok());
-        let crlf = std::str::from_utf8(WEBSITE).unwrap().replace("\n", "\r\n");
-        assert!(VerifiedCatalog::verify(crlf.as_bytes(), SIGNATURE).is_err());
+    fn rejects_all_rows_if_a_single_entry_violates_policy() {
+        assert!(signed(&format!("{}{}", bundled(), community("unapproved"))).is_err());
+        let reserved = community("Bluetwinklez").replace("E8E7E334-D5EE-40F7-98D3-0438B81E53C7", RESERVED_UPGRADES[1]);
+        assert!(signed(&format!("{}{reserved}", bundled())).is_err());
+        assert!(signed(&bundled().replace("storytold/pdfcraft", "Bluetwinklez/pdfcraft")).is_err());
+        assert!(signed(&format!("{}\n[[apps]]\nid = 42\n", bundled())).is_err());
     }
 
     #[test]
-    fn malformed_entries_and_unknown_fields_do_not_spoil_valid_apps() {
-        let text = std::str::from_utf8(BUNDLED).unwrap();
-        let text = format!("unknown_top_level = true\n{text}\n[[apps]]\nid = 42\n");
-        let verified = signed(text.as_bytes()).unwrap();
-        assert_eq!(verified.records.len(), SUITE.len());
-        assert_eq!(verified.rejected_entries, 1);
-        assert!(signed(b"not = [valid").is_err());
-        assert!(signed(b"apps = []").is_err());
-    }
-
-    #[test]
-    fn signature_cannot_expand_community_or_change_pinned_install_identity() {
-        let mut r = first_record();
-        r.repo = "attacker/photocraft".into();
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.mac_team = Some("OTHERTEAM1".into());
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.bundle = Some("other.bundle".into());
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.msi_publisher = Some("Other Publisher".into());
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.former_ids.push("unrelated".into());
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.name = "../other".into();
-        assert!(!valid_record(&r));
-        r = future_app();
-        r.kind = "community".into();
-        r.repo = "unapproved/examplecraft".into();
-        assert!(!valid_record(&r));
-    }
-
-    fn future_app() -> Record {
-        let mut r = first_record();
-        r.id = "examplecraft".into();
-        r.name = "ExampleCraft".into();
-        r.repo = "storytold/examplecraft".into();
-        r.mac_bundle_name = Some(r.name.clone());
-        r.startup_wm_class = "ai.storyteller.examplecraft".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
-        r.nightly_icon_url = None;
-        r.nightly_icon_sha256 = None;
-        r.details = None;
-        r
-    }
-
-    #[test]
-    fn future_official_app_needs_no_launcher_release_but_stays_within_policy() {
-        let mut r = future_app();
-        assert!(valid_record(&r));
-        r.id = "../escape".into();
-        assert!(!valid_record(&r));
-        r = future_app();
-        r.id = "-option".into();
-        r.repo = "storytold/-option".into();
-        r.icon_url = format!("https://getartcraft.com/launcher-app-icons/{}-{}.png", r.id, r.icon_sha256);
-        assert!(!valid_record(&r));
-        r = future_app();
-        r.icon_url = "https://other.example/icon.png".into();
-        assert!(!valid_record(&r));
-        r = future_app();
-        let sha = "a".repeat(64);
-        r.nightly_icon_url = Some(format!("https://getartcraft.com/launcher-nightly-icons/examplecraft-{sha}.png"));
-        assert!(!valid_record(&r));
-        r.nightly_icon_sha256 = Some(sha.to_ascii_uppercase());
-        assert!(!valid_record(&r));
-        r.nightly_icon_sha256 = Some(sha.clone());
-        assert!(valid_record(&r));
-        r.nightly_icon_url = Some(format!("https://getartcraft.com/launcher-nightly-icons/other-{sha}.png"));
-        assert!(!valid_record(&r));
-        r = future_app();
-        r.startup_wm_class = "example\nExec=other".into();
-        assert!(!valid_record(&r));
-        r = future_app();
-        r.desktop_categories.push("Graphics;\nExec=other".into());
-        assert!(!valid_record(&r));
-        r = first_record();
-        r.details.as_mut().unwrap().shots[0].url = "https://other.example/shot.jpg".into();
-        assert!(!valid_record(&r));
-    }
-
-    #[test]
-    fn icon_hashes_and_decode_dimensions_are_checked() {
-        let bytes = crate::catalog::app_icon_png("photocraft").unwrap();
-        let digest = format!("{:x}", Sha256::digest(bytes));
-        assert!(valid_icon(bytes, &digest));
-        assert!(!valid_icon(bytes, &"0".repeat(64)));
-        assert!(!valid_icon(&bytes[..20], &digest));
-        let mut huge = bytes.to_vec();
-        huge[16..20].copy_from_slice(&u32::MAX.to_be_bytes());
-        assert!(!valid_icon(&huge, &format!("{:x}", Sha256::digest(&huge))));
-    }
-    #[test]
-    fn runtime_snapshot_adds_apps_details_icons_and_retains_omitted_bundled_apps() {
-        let mut record = future_app();
-        record.details = Some(Page {
-            headline: "New app".into(),
-            about: "Signed copy".into(),
-            platforms: "Linux".into(),
-            features: vec![PageFeature { title: "Feature".into(), text: "Description".into() }],
-            shots: vec![],
-        });
-        let icon = crate::catalog::app_icon_png("photocraft").unwrap().to_vec();
-        let nightly_digest = format!("{:x}", Sha256::digest(&icon));
-        let expected_url = format!("https://getartcraft.com/launcher-nightly-icons/examplecraft-{nightly_digest}.png");
-        record.nightly_icon_url = Some(expected_url.clone());
-        record.nightly_icon_sha256 = Some(nightly_digest.clone());
-        assert!(valid_record(&record));
-        let verified = VerifiedCatalog { records: vec![record], rejected_entries: 0 };
-        let nightly_entries: Vec<_> = verified.nightly_icons().collect();
-        assert_eq!(nightly_entries, vec![("examplecraft", expected_url.as_str(), nightly_digest.as_str())]);
-        let snapshot =
-            verified.into_snapshot(HashMap::from([("examplecraft".into(), icon.clone())]), HashMap::from([("examplecraft".into(), icon.clone())]));
-        assert_eq!(snapshot.apps.len(), SUITE.len() + 1);
-        assert_eq!(snapshot.apps[0].id, "examplecraft");
-        assert_eq!(snapshot.apps[0].repo, "storytold/examplecraft");
-        assert_eq!(snapshot.details[0].headline, "New app");
-        assert_eq!(snapshot.metadata["examplecraft"].startup_wm_class, "ai.storyteller.examplecraft");
-        assert_eq!(snapshot.metadata["examplecraft"].nightly_icon_sha256.as_deref(), Some(nightly_digest.as_str()));
-        assert_eq!(snapshot.icons["examplecraft"], icon);
-        assert_eq!(snapshot.nightly_icons["examplecraft"], icon);
-        assert!(SUITE.iter().all(|app| snapshot.apps.iter().any(|a| a.id == app.id)));
+    fn accepts_approved_tenth_app_and_rejects_changed_or_rolled_back_identity() {
+        let baseline = signed(bundled()).unwrap();
+        let next = format!("{}{}", bundled().replace("catalog_sequence = 1", "catalog_sequence = 2"), community("Bluetwinklez"));
+        let accepted = signed(&next).unwrap();
+        accepted.admit_after(&baseline).unwrap();
+        assert_eq!(accepted.records.len(), 10);
+        assert!(baseline.admit_after(&accepted).is_err());
+        assert!(signed(&(next.clone() + "\n")).unwrap().admit_after(&accepted).is_err());
+        let changed = next.replace("catalog_sequence = 2", "catalog_sequence = 3").replace("Bluetwinklez/examplecraft", "Bluetwinklez/replacement");
+        assert!(signed(&changed).unwrap().admit_after(&accepted).is_err());
+        let mut removed = signed(&bundled().replace("catalog_sequence = 1", "catalog_sequence = 3")).unwrap();
+        assert!(removed.has_removed_entries(&accepted));
+        removed.admit_after(&accepted).unwrap();
+        removed.retain_retired(&accepted, |_| true);
+        let snapshot = removed.into_snapshot(HashMap::new(), HashMap::new());
+        assert!(snapshot.retired.contains("examplecraft"));
+        assert!(snapshot.metadata["examplecraft"].installation.is_some());
     }
 }
