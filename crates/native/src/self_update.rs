@@ -1,6 +1,9 @@
-//! ArtCraft Launcher updating itself.
+//! Craft Hub updating itself.
 //!
-//! Delegated to [`craft_update::self_update`].
+//! Delegated to [`craft_update::self_update`], but switched off ([`SELF_UPDATE_ENABLED`]): the
+//! publisher fix it needs (storytold/craft-libs#5199) is not released yet, and craft-update's
+//! built-in launcher identity points at the official ArtCraft Launcher. Until then Craft Hub never
+//! asks that source, and the user downloads a new Craft Hub from [`RELEASES_URL`] by hand.
 
 use std::ffi::OsString;
 
@@ -15,6 +18,12 @@ use crate::paths::Paths;
 
 pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
+/// Whether Craft Hub replaces itself. Off until it can update from its own repository.
+pub const SELF_UPDATE_ENABLED: bool = false;
+
+/// Where a new Craft Hub is downloaded by hand while [`SELF_UPDATE_ENABLED`] is off.
+pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/craft-launcher/releases";
+
 /// The version this launcher counts as (see [`PRETEND_VAR`]).
 pub fn current_version() -> Option<Version> {
     craft_update::self_update::current_version(&craft_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
@@ -22,12 +31,15 @@ pub fn current_version() -> Option<Version> {
 
 /// How this copy is installed, if it's one the launcher knows how to replace.
 pub fn current() -> Option<Install> {
+    if !SELF_UPDATE_ENABLED {
+        return None;
+    }
     craft_update::self_update::current(&craft_update::suite::LAUNCHER)
 }
 
 /// Whether this copy can update itself: [`current`] finds it and, on Windows, it is signed.
 pub fn is_self_updating() -> bool {
-    craft_update::self_update::is_self_updating(&craft_update::suite::LAUNCHER)
+    SELF_UPDATE_ENABLED && craft_update::self_update::is_self_updating(&craft_update::suite::LAUNCHER)
 }
 
 fn to_update_paths(paths: &Paths) -> craft_update::Paths {
@@ -100,10 +112,28 @@ pub fn update(
     phase: &mut dyn FnMut(JobPhase),
     last: &dyn Fn() -> Result<(), String>,
 ) -> Result<(), String> {
+    if !SELF_UPDATE_ENABLED {
+        return Err(format!("Craft Hub doesn't update itself yet. Download the new version from {RELEASES_URL}"));
+    }
+    run_update(install, release, repo, platform, paths, stop, phase, last)
+}
+
+/// [`update`] without the [`SELF_UPDATE_ENABLED`] switch.
+#[allow(clippy::too_many_arguments)]
+fn run_update(
+    install: &Install,
+    release: &Release,
+    repo: &str,
+    platform: Platform,
+    paths: &Paths,
+    stop: &Stop,
+    phase: &mut dyn FnMut(JobPhase),
+    last: &dyn Fn() -> Result<(), String>,
+) -> Result<(), String> {
     let update_release = to_update_release(release, repo);
     let update_platform = to_update_platform(platform);
     let update_paths = to_update_paths(paths);
-    let update_http = craft_update::Http::new("ArtCraft-Launcher/SelfUpdate")?;
+    let update_http = craft_update::Http::new("Craft-Hub/SelfUpdate")?;
     let mut update_phase = |p: craft_update::JobPhase| {
         phase(match p {
             craft_update::JobPhase::Downloading { done, total } => JobPhase::Downloading { done, total },
@@ -173,6 +203,15 @@ pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Craft Hub must not find a copy to replace, nor report itself as self-updating, while the
+    /// official launcher's update identity is the only one craft-update knows.
+    #[test]
+    fn craft_hub_never_replaces_itself_from_the_official_source() {
+        assert!(current().is_none());
+        assert!(!is_self_updating());
+        assert!(!RELEASES_URL.contains("storytold"));
+    }
 
     /// craft-update downloads only links in the repository the release was read from: a release
     /// read from the repository the feed renamed the launcher's to passes when it carries that
@@ -322,7 +361,6 @@ mod tests {
         // empty release shows which format craft-update picks for each kind of copy.
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths { data: dir.path().join("data"), cache: dir.path().join("cache") };
-        let http = Http::new().unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let mut installs = vec![
             Install::MacApp(PathBuf::new()),
@@ -338,7 +376,7 @@ mod tests {
             installs.push(Install::Package(kind, PathBuf::new()));
         }
         for install in installs {
-            let error = update(&install, &Release::default(), "", platform, &http, &paths, &Stop::default(), &mut |_| {}, &|| Ok(())).unwrap_err();
+            let error = run_update(&install, &Release::default(), "", platform, &paths, &Stop::default(), &mut |_| {}, &|| Ok(())).unwrap_err();
             let looked_for = format!(" has no {} for ", update_kind(&install).label());
             assert!(error.contains(&looked_for), "{install:?}: {error}");
         }

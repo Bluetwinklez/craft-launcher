@@ -1,13 +1,17 @@
 [package]
 name = "artcraft-launcher"
-description = "ArtCraft Launcher: install, update and open the Craft App Suite"
+description = "Craft Hub: install, update and open Craft apps"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-default-run = "artcraft-launcher"
+default-run = "craft-hub"
 build = "build.rs"
 publish = false
+
+[[bin]]
+name = "craft-hub"
+path = "src/main.rs"
 
 [lints]
 workspace = true

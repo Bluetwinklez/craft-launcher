@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-const USER_AGENT: &str = concat!("ArtCraftLauncher/", env!("CARGO_PKG_VERSION"));
+/// Where Craft Hub's signed catalog and its icons are published (Bluetwinklez/craft-updater).
+pub const CATALOG_HOST: &str = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/";
+
+const USER_AGENT: &str = concat!("CraftHub/", env!("CARGO_PKG_VERSION"));
 /// Largest JSON or text answer we read.
 const MAX_SMALL: u64 = 4 << 20;
 /// Largest GitHub API answer we read: 100 releases of an app with 49 assets are about 10 MB.
@@ -525,7 +528,7 @@ impl Http {
         Ok(page)
     }
 
-    /// Catalog resources remain on the pinned HTTPS website; redirect responses are refused.
+    /// Catalog resources remain on the pinned HTTPS host ([`CATALOG_HOST`]); redirect responses are refused.
     pub fn get_catalog_bytes(&self, url: &str, max: usize) -> Result<Option<Vec<u8>>, String> {
         self.get_catalog_feed_bytes(url, max).map_err(|e| e.why)
     }
@@ -536,8 +539,8 @@ impl Http {
             transport.requests.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(url.into());
             return (transport.get)(url, max);
         }
-        if !url.starts_with("https://getartcraft.com/") {
-            return Err(FeedError::failed("catalog resources must use the pinned HTTPS website"));
+        if !url.starts_with(CATALOG_HOST) {
+            return Err(FeedError::failed("catalog resources must use the pinned HTTPS host"));
         }
         Self::get_bytes_with(&self.no_redirect, url, max)
     }

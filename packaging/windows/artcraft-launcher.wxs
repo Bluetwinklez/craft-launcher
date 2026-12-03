@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ArtCraft Launcher MSI (WiX Toolset v5: `dotnet tool install -g wix`, plus the UI and Util
+  Craft Hub MSI (WiX Toolset v5: `dotnet tool install -g wix`, plus the UI and Util
   extensions: `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`).
   Built by package.ps1:
 
@@ -8,14 +8,14 @@
       -culture en-US -loc artcraft-launcher.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
       -d BinDir=... -d IconPath=... -d BannerBmp=... -d DialogBmp=... -o out.msi
 
-  Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\ArtCraft\Launcher, so
+  Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\Bluetwinklez\Craft Hub, so
   the launcher can update itself without elevation, plus a Start Menu shortcut. The shortcut
-  carries the AppUserModelID ai.storyteller.artcraft-launcher, which Windows needs to show toast
+  carries the AppUserModelID com.bluetwinklez.crafthub, which Windows needs to show toast
   notifications from an unpackaged app and to group the taskbar button. No file associations.
 
   Double-clicked, it opens a setup wizard that names the version: Welcome; a folder page to pick
   where it goes, with a "Create a desktop shortcut" box; Ready; a progress page; and a Finish page
-  with a ticked "Launch ArtCraft Launcher" box. There is no licence page (the code is MIT OR
+  with a ticked "Launch Craft Hub" box. There is no licence page (the code is MIT OR
   Apache-2.0; nothing to accept). The install folder and the desktop-shortcut choice are recorded
   under HKCU and reused by later versions, so an update (the launcher's own self-update runs this
   with /passive, which skips the wizard) lands in the same folder and keeps the user's choice; the
@@ -27,18 +27,18 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package
-      Name="ArtCraft Launcher"
-      Manufacturer="Learning Machines LLC"
+      Name="Craft Hub"
+      Manufacturer="Bluetwinklez"
       Version="$(var.Version)"
-      UpgradeCode="1AC08DBF-D4CF-4BA4-A81E-CAA5C1004974"
+      UpgradeCode="799B7328-2EAB-4C1A-8D51-674CF7FB0753"
       Scope="perUser"
       Compressed="yes"
       Language="1033">
-    <SummaryInformation Description="ArtCraft Launcher: install and update the Craft App Suite" Manufacturer="Learning Machines LLC" />
+    <SummaryInformation Description="Craft Hub: install and update Craft apps" Manufacturer="Bluetwinklez" />
     <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
          (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
-        DowngradeErrorMessage="A newer version of ArtCraft Launcher is already installed." />
+        DowngradeErrorMessage="A newer version of Craft Hub is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- The Apps & features icon only. MSI caches it under %APPDATA%\Microsoft\Installer\{ProductCode},
@@ -49,14 +49,14 @@
          (build.rs embeds it), at a path every update keeps. -->
     <Icon Id="ArtCraftLauncherIcon.exe" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="ArtCraftLauncherIcon.exe" />
-    <Property Id="ARPURLINFOABOUT" Value="https://getartcraft.com/apps" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/storytold/craft-launcher/releases" />
-    <Property Id="ARPHELPLINK" Value="https://discord.gg/artcraft" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Bluetwinklez/craft-launcher" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Bluetwinklez/craft-launcher/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Bluetwinklez/craft-launcher/issues" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="LocalProgramsFolder" Name="Programs">
-        <Directory Id="CraftSuiteFolder" Name="ArtCraft">
-          <Directory Id="INSTALLFOLDER" Name="Launcher" />
+        <Directory Id="CraftSuiteFolder" Name="Bluetwinklez">
+          <Directory Id="INSTALLFOLDER" Name="Craft Hub" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -67,7 +67,7 @@
          ArtCraftLauncherApp below; every version since 0.1.0 records it). -->
     <Property Id="INSTALLFOLDER" Secure="yes" />
     <Property Id="PREVIOUSINSTALLFOLDER" Secure="yes">
-      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="InstallDir" Type="raw" />
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="InstallDir" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLFOLDER" Action="CraftRestoreLauncherFolder" Value="[PREVIOUSINSTALLFOLDER]"
         Before="CostInitialize" Sequence="both" Condition="PREVIOUSINSTALLFOLDER AND NOT INSTALLFOLDER" />
@@ -77,7 +77,7 @@
          from a version that never asked (0.1.0, 0.1.1) adds none. A value given on the command
          line (msiexec ... INSTALLDESKTOPSHORTCUT=0 or 1) wins. -->
     <Property Id="PREVIOUSDESKTOPSHORTCUT">
-      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="DesktopShortcutChoice" Type="raw" />
+      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcutChoice" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLDESKTOPSHORTCUT" Value="1" After="AppSearch" Sequence="first"
         Condition="NOT INSTALLDESKTOPSHORTCUT AND ((NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT PREVIOUSDESKTOPSHORTCUT) OR PREVIOUSDESKTOPSHORTCUT = &quot;1&quot;)" />
@@ -87,7 +87,7 @@
     <SetProperty Id="DESKTOPSHORTCUTCHOICE" Action="RememberDesktopShortcut" Value="1" Before="InstallInitialize" Sequence="execute"
         Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;" />
 
-    <Feature Id="Main" Title="ArtCraft Launcher" Level="1">
+    <Feature Id="Main" Title="Craft Hub" Level="1">
       <ComponentGroupRef Id="ArtCraftLauncherFiles" />
     </Feature>
 
@@ -142,8 +142,8 @@
     <Property Id="ArtCraftLauncherVersion" Value="$(var.DisplayVersion)" />
 
     <!-- Finish page: say where to find the launcher, and offer to start it (ticked by default). -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="ArtCraft Launcher $(var.DisplayVersion) is installed. Start it any time from the Start menu to install and update the Craft App Suite." />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch ArtCraft Launcher" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Craft Hub $(var.DisplayVersion) is installed. Start it any time from the Start menu to install and update Craft apps." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Craft Hub" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#ArtCraftLauncherExe]" />
     <!-- Runs in the wizard's own process, so the launcher starts as the user. -->
@@ -152,40 +152,40 @@
 
   <Fragment>
     <ComponentGroup Id="ArtCraftLauncherFiles">
-      <Component Id="ArtCraftLauncherApp" Directory="INSTALLFOLDER" Guid="55DCC431-EBEF-4C11-BABB-6D78CE0ECF4E">
+      <Component Id="ArtCraftLauncherApp" Directory="INSTALLFOLDER" Guid="3525C5E1-B35E-45F0-96C5-D6B39E10B260">
         <File Id="ArtCraftLauncherNotice" Source="$(var.BinDir)\NOTICE" KeyPath="no" />
-        <File Id="ArtCraftLauncherExe" Source="$(var.BinDir)\artcraft-launcher.exe" KeyPath="no" />
+        <File Id="ArtCraftLauncherExe" Source="$(var.BinDir)\craft-hub.exe" KeyPath="no" />
         <!-- The craft-ai-mcp gateway the launcher ships (Settings › AI agents). Every upgrade is a major
              upgrade, so a file added to this component is installed and removed with it. -->
         <File Id="ArtCraftLauncherMcpGatewayExe" Source="$(var.BinDir)\craft-ai-mcp.exe" KeyPath="no" />
         <!-- Read back by the next version's installer and by the launcher (self_update.rs). -->
-        <RegistryValue Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
-        <RegistryValue Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="DesktopShortcutChoice" Value="[DESKTOPSHORTCUTCHOICE]" Type="string" />
-        <!-- Win+R "artcraft-launcher". -->
-        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\artcraft-launcher.exe" Value="[#ArtCraftLauncherExe]" Type="string" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcutChoice" Value="[DESKTOPSHORTCUTCHOICE]" Type="string" />
+        <!-- Win+R "craft-hub". -->
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\craft-hub.exe" Value="[#ArtCraftLauncherExe]" Type="string" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveSuiteFolder" Directory="CraftSuiteFolder" On="uninstall" />
         <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
       </Component>
 
-      <Component Id="ArtCraftLauncherShortcut" Directory="ProgramMenuFolder" Guid="870F3DFA-BC0F-497F-85D5-A361B04826AF">
-        <Shortcut Id="StartMenuShortcut" Name="ArtCraft Launcher"
-            Description="Install and update the Craft App Suite"
+      <Component Id="ArtCraftLauncherShortcut" Directory="ProgramMenuFolder" Guid="533AA6EF-1429-4B97-AC90-769627F0D359">
+        <Shortcut Id="StartMenuShortcut" Name="Craft Hub"
+            Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="ai.storyteller.artcraft-launcher" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />
         </Shortcut>
-        <RegistryValue Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
 
       <!-- Only when the folder page's box is ticked; removed on uninstall like everything else. -->
-      <Component Id="ArtCraftLauncherDesktopShortcut" Directory="DesktopFolder" Guid="CF06DCF3-BE5A-4A2B-B3BF-F553CC6E5D60"
+      <Component Id="ArtCraftLauncherDesktopShortcut" Directory="DesktopFolder" Guid="ABDB4EE1-EC83-4C4A-B46B-48B353DD94A8"
           Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;">
-        <Shortcut Id="DesktopShortcut" Name="ArtCraft Launcher"
-            Description="Install and update the Craft App Suite"
+        <Shortcut Id="DesktopShortcut" Name="Craft Hub"
+            Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="ai.storyteller.artcraft-launcher" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />
         </Shortcut>
-        <RegistryValue Root="HKCU" Key="Software\Learning Machines LLC\ArtCraft Launcher" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

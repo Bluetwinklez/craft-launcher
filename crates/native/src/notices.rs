@@ -1,4 +1,5 @@
-//! The signed notices file from getartcraft.com: fetched at launch and at most every
+//! The signed notices file. Craft Hub publishes none yet, so [`FETCH_NOTICES`] is off and nothing
+//! is asked of the official website; with it on, the file is fetched at launch and at most every
 //! [`REFRESH`] after. The latest verified copy is kept in memory and on disk, and verified again,
 //! with its dates read afresh, every time it is served.
 use std::path::{Path, PathBuf};
@@ -14,6 +15,9 @@ use crate::paths::{Paths, write_atomic};
 
 /// Fewer requests tell the website less: a launcher left in the tray asks four times a day.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
+
+/// Craft Hub has no notices source of its own yet, and must not ask the official website.
+const FETCH_NOTICES: bool = false;
 
 static LAST_FETCH: Mutex<Option<Instant>> = Mutex::new(None);
 /// The newest file this process accepted. Served before the disk copy, so a cache write that
@@ -32,7 +36,7 @@ pub fn load(http: Option<&Http>, paths: &Paths, now: i64) -> Option<Notices> {
     // Unit tests never reach the website: a slow answer would push the backend tests past
     // their deadlines.
     let fetched = http
-        .filter(|_| !cfg!(test) && due(Instant::now()))
+        .filter(|_| FETCH_NOTICES && !cfg!(test) && due(Instant::now()))
         .and_then(|http| fetch(http).map_err(|why| log::warn!("signed notices unavailable: {why}; using the verified copy")).ok());
     serve(&LATEST, fetched, &cache_path(paths), now, verify)
 }

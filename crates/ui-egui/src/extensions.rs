@@ -114,7 +114,7 @@ impl Extensions {
         }
         ui.label(tl!("Publisher"));
         ui.horizontal(|ui| {
-            for (value, label) in [(None, tl!("All")), (Some(true), tl!("ArtCraft")), (Some(false), tl!("Community"))] {
+            for (value, label) in [(None, tl!("All")), (Some(true), tl!("Craft Hub")), (Some(false), tl!("Community"))] {
                 ui.selectable_value(&mut self.publisher, value, label);
             }
         });
@@ -196,7 +196,7 @@ impl Extensions {
                     }
                 }
                 if let Some(official) = self.publisher
-                    && ui.button(format!("{} ×", if official { tl!("ArtCraft") } else { tl!("Community") })).clicked()
+                    && ui.button(format!("{} ×", if official { tl!("Craft Hub") } else { tl!("Community") })).clicked()
                 {
                     self.publisher = None;
                 }

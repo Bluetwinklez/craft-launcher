@@ -1,30 +1,19 @@
-# ArtCraft Launcher app icon
+# Craft Hub app icon
 
-The app icon is the **ArtCraft "A" mark in blue** (getartcraft.com's favicon), exactly as supplied in
-[`docs/brand/artcraft-mark.svg`](../../docs/brand/artcraft-mark.svg). Every file in this
-directory is rendered from it by `packaging/icons.sh`.
-
-**These files are an ArtCraft trademark. They are not open source and not covered by ArtCraft
-Launcher's MIT or Apache-2.0 license.** Their terms are in
-[`docs/brand/LICENSE-brand.txt`](../../docs/brand/LICENSE-brand.txt): use them only as part of
-ArtCraft Launcher, never redraw, recolor or crop them, and remove them from forks and modified
-versions.
+The app icon is the **Craft Hub mark**: a teal rounded square with a white hub and four spokes.
+It is our own work, drawn for this fork. Source: [`assets/brand/craft-hub-mark.svg`](../brand/craft-hub-mark.svg).
+It replaces the ArtCraft "A" mark, which forks must remove (`docs/brand/LICENSE-brand.txt`).
 
 ## Files
 
-- `artcraft-launcher.svg`: a copy of `docs/brand/artcraft-mark.svg`; also the hicolor scalable icon.
-- `artcraft-launcher-1024.png`: 1024 px render, with extra transparent margin for Apple's icon grid.
-- `artcraft-launcher.icns`: macOS bundle icon (`CFBundleIconFile`), with legacy RGB and masks
-  for 16 and 32 px non-Retina slots. The artwork and the other slots' PNGs are unchanged.
-- `artcraft-launcher.ico`: Windows icon, 16–256 px, embedded in the `.exe` by
-  `apps/artcraft-launcher/build.rs` and used by the MSI.
-- `hicolor/<size>/apps/ai.storyteller.artcraft-launcher.png` (16–512) and
-  `hicolor/scalable/apps/ai.storyteller.artcraft-launcher.svg`: Linux icon theme.
-- The tray / menu-bar icon is the same mark, rendered into `docs/brand/artcraft-mark-black-44.png`
-  (macOS template, 22 pt @2x) and `docs/brand/artcraft-mark-64.png` (blue; Windows, Linux, FreeBSD).
+- `artcraft-launcher.svg`: a copy of `assets/brand/craft-hub-mark.svg`; also the hicolor scalable icon.
+- `artcraft-launcher-1024.png`: 1024 px render with a transparent margin.
+- `artcraft-launcher.icns`: macOS bundle icon, packed by `cargo xtask icns`.
+- `artcraft-launcher.ico`: Windows icon, 16–256 px, packed by `cargo xtask ico`, embedded in
+  `craft-hub.exe` by `apps/artcraft-launcher/build.rs` and used by the MSI.
+- `hicolor/<size>/apps/ai.storyteller.artcraft-launcher.png` (16–512) and the scalable SVG.
+- The tray icon is the same mark: `assets/brand/craft-hub-mark-64.png` (colour) and
+  `assets/brand/craft-hub-mark-black-44.png` (black silhouette).
 
-## Regenerate
-
-Run `packaging/icons.sh` on any OS. It needs `resvg`; the `.ico` and `.icns` are packed by
-`cargo xtask ico` and `cargo xtask icns`. Never edit these files by hand: change the source only if the ArtCraft Team
-supplies a new mark in `docs/brand/`.
+The PNGs are drawn with System.Drawing to the same geometry as the SVG (128-unit grid). The file
+names keep the upstream stems so the build and packaging scripts stay unchanged.

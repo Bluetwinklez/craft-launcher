@@ -1,8 +1,8 @@
 {
-  "id": "artcraft-launcher",
-  "name": "ArtCraft Launcher",
+  "id": "craft-hub",
+  "name": "Craft Hub",
   "mode": "perUser",
-  "upgradeCode": "1AC08DBF-D4CF-4BA4-A81E-CAA5C1004974",
+  "upgradeCode": "799B7328-2EAB-4C1A-8D51-674CF7FB0753",
   "sources": [
     "artcraft-launcher.wxs"
   ],
@@ -16,37 +16,37 @@
   ],
   "payloads": [
     "NOTICE",
-    "artcraft-launcher.exe",
+    "craft-hub.exe",
     "craft-ai-mcp.exe"
   ],
   "registry": [
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Bluetwinklez\\Craft Hub",
       "InstallDir",
       "[INSTALLFOLDER]"
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Bluetwinklez\\Craft Hub",
       "DesktopShortcutChoice",
       "[DESKTOPSHORTCUTCHOICE]"
     ],
     [
       "1",
-      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\artcraft-launcher.exe",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\craft-hub.exe",
       "",
       "[#ArtCraftLauncherExe]"
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Bluetwinklez\\Craft Hub",
       "StartMenuShortcut",
       "#1"
     ],
     [
       "1",
-      "Software\\Learning Machines LLC\\ArtCraft Launcher",
+      "Software\\Bluetwinklez\\Craft Hub",
       "DesktopShortcut",
       "#1"
     ]
