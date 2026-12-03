@@ -57,8 +57,9 @@ fn cold_warm_manual_scheduled_and_failed_catalog_refresh_never_contact_github() 
     backend.shared.events.lock().unwrap().clear();
     backend.replay_cache();
     assert!(requests.lock().unwrap().is_empty(), "warm cache is rendered before any network work");
+    // The signed identity catalog lists apps but carries no release data.
     assert!(
-        backend
+        !backend
             .shared
             .events
             .lock()

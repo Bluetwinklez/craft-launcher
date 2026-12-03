@@ -674,7 +674,7 @@ mod tests {
     #[test]
     fn old_nightly_and_pinned_nightly_settings_cannot_redirect_separately_channelled_stable_updaters() {
         let photo = CraftApp::by_id("photocraft").unwrap();
-        let legacy = CraftApp::by_id("solidcraft").unwrap();
+        let legacy = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
         for track in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-nightly.20261120.1.1.gabcdefabcdef".into())] {
             assert!(!ordinary_track_allowed(photo, &track));
             assert!(ordinary_track_allowed(legacy, &track), "apps without a separate channel keep main's Nightly choices");
@@ -907,7 +907,7 @@ mod tests {
         use super::*;
         use artcraft_launcher_core::Arch;
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
-        let ca = nightly_profile::for_app(CraftApp::by_id("craft-anything").unwrap(), platform).unwrap();
+        let ca = nightly_profile::for_app(artcraft_launcher_core::test_catalog::app("craft-anything").unwrap(), platform).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
         let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);

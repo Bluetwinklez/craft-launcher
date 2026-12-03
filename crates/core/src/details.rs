@@ -20,10 +20,6 @@ pub struct Shot {
     pub caption: &'static str,
 }
 
-const fn shot(key: &'static str, caption: &'static str) -> Shot {
-    Shot { key, caption }
-}
-
 /// The editorial half of an app's page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppDetails {
@@ -185,7 +181,7 @@ mod tests {
 
     #[test]
     fn picture_addresses_come_only_from_the_pages_own_pictures() {
-        let page = AppDetails::by_id("photocraft").unwrap();
+        let page = AppDetails { shots: &[Shot { key: "demo", caption: "Demo" }], ..*AppDetails::by_id("photocraft").unwrap() };
         assert_eq!(page.screenshot_url("demo").as_deref(), Some("https://getartcraft.com/launcher-screenshots/v1/photocraft/demo.jpg"));
         assert_eq!(
             page.screenshot_fallback_url("demo").as_deref(),

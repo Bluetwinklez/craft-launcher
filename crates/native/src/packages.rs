@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn solidcraft_flatpak_is_found_under_its_older_ids_current_first() {
-        let sc = CraftApp::by_id("solidcraft").unwrap();
+        let sc = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
         let old = pkgs(InstallSource::Flatpak, parse_flatpak_list("ai.storyteller.solvecraft\t0.7.0\n"));
         assert_eq!(find(sc, &old, &[InstallSource::Flatpak]).map(|p| p.name.as_str()), Some("ai.storyteller.solvecraft"));
         let both = pkgs(InstallSource::Flatpak, parse_flatpak_list("ai.storyteller.solidcraft\t0.8.0\nio.tangencylabs.solidcraft\t0.25.1\n"));
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn a_user_flatpak_beats_a_system_one_under_any_id() {
-        let sc = CraftApp::by_id("solidcraft").unwrap();
+        let sc = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
         let mut installed = pkgs(InstallSource::Flatpak, parse_flatpak_list("io.tangencylabs.solidcraft\t0.25.1\n"));
         installed.push(Package {
             manager: InstallSource::Flatpak,

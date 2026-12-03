@@ -45,9 +45,9 @@ const FEED_ATTEMPTS: usize = 3;
 /// The longest a check waits on the [`FeedThrottle`] before carrying on without the feed.
 const MAX_THROTTLE_WAIT: i64 = 10;
 /// After everything has loaded, the feed counts as seriously failed (and GitHub takes over)
-/// only after this many checks in a row without an answer…
+/// only after this many checks in a row without an answerâ€¦
 const SERIOUS_FEED_FAILURES: u32 = 3;
-/// …and this long without a good answer.
+/// â€¦and this long without a good answer.
 const SERIOUS_FEED_OUTAGE: i64 = 60 * 60;
 /// Requests in flight at once during a check.
 const WORKERS: usize = 4;
@@ -698,7 +698,7 @@ impl NativeBackend {
                     }
                 }
                 if !publish_nightly_detection_result(app, &snapshot, found, &shared, platform) {
-                    // At most one re-evaluation. Continued churn keeps the worker’s newer result,
+                    // At most one re-evaluation. Continued churn keeps the workerâ€™s newer result,
                     // rather than publishing an obsolete None or spinning while mutations run.
                     let snapshot = nightly_detection_snapshot(&shared, app);
                     let found = nightly_detection_result(app, &snapshot, &paths, platform);
@@ -1413,7 +1413,7 @@ impl NativeBackend {
     }
 
     /// Starts one install per app, together (see [`Command::InstallAll`]): where the platform
-    /// needs a permission prompt, the batch shares one — each member waits for the others'
+    /// needs a permission prompt, the batch shares one â€” each member waits for the others'
     /// downloads before the system installer is asked once. Apps unknown or already running a
     /// job are left out; a batch of one installs the same as a single [`Command::Install`].
     fn install_all(&self, apps: &[String]) {
@@ -2344,7 +2344,7 @@ fn recorded_copy(manifest: &Manifest, app: &CraftApp, existing: Option<&Installe
 /// the registration that package is in now (the one product code, carrying the previous release's
 /// numbers, that the put-back is; see [`install::PutBack`]), and that release is recorded for
 /// exactly that registration. Nothing is read off the registry here, and a put-back after a
-/// removal that stopped partway reports nothing at all — a registration it left behind that
+/// removal that stopped partway reports nothing at all â€” a registration it left behind that
 /// happens to have the same numbers never gets the release, and the copy that was there before
 /// keeps its own.
 fn remember_put_back(app: &CraftApp, shared: &Shared, paths: &Paths, previous: &Release, put_back: &install::PutBack) {
@@ -3830,8 +3830,8 @@ mod tests {
         });
     }
 
-    /// A member of a batch that ends before it ever reaches the installer — its download failed,
-    /// or it turned out to need none of the batch's prompts — frees the rest of the batch at
+    /// A member of a batch that ends before it ever reaches the installer â€” its download failed,
+    /// or it turned out to need none of the batch's prompts â€” frees the rest of the batch at
     /// once, rather than holding them back until the batch's wait runs out.
     #[cfg(any(target_os = "linux", windows))]
     #[test]
@@ -4195,7 +4195,7 @@ mod tests {
     /// channel, and not for one without it (SolidCraft).
     #[test]
     fn a_nightly_is_never_a_stable_track_release_for_an_app_without_a_separate_channel() {
-        let app = CraftApp::by_id("solidcraft").unwrap();
+        let app = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
         assert!(!app.has_separate_nightly_channel(), "the community app is the non-roster example");
         let mut nightly = Release { tag: "v0.9.0-nightly.20261028".into(), version: version::parse("v0.9.0-nightly.20261028"), ..Default::default() };
         nightly.prerelease = true;
@@ -4308,7 +4308,7 @@ mod tests {
             _ => panic!("unexpected URL {url}"),
         })
         .unwrap();
-        assert!(!feed.apps.is_empty());
+        assert_eq!(feed.answer(CraftApp::by_id("photocraft").unwrap(), NOW), FeedAnswer::AskGitHub);
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
         crate::paths::write_atomic(&paths.feed_cache(), &serde_json::to_vec(&saved).unwrap()).unwrap();
@@ -4491,15 +4491,15 @@ mod tests {
         assert_eq!(used, Some(Source::Feed));
         assert_eq!(github.0.load(Ordering::SeqCst), 0);
 
-        // The feed doesn't list WordCraft: GitHub is asked once…
+        // The feed doesn't list WordCraft: GitHub is asked onceâ€¦
         let (_, _, used) = latest_for(word, Some(&feed), LOADED, &github, &shared, false, false, NOW);
         assert_eq!(used, Some(Source::GitHubApi));
         assert_eq!(github.0.load(Ordering::SeqCst), 1);
-        // …not again within the hour…
+        // â€¦not again within the hourâ€¦
         let (_, _, used) = latest_for(word, Some(&feed), LOADED, &github, &shared, false, false, NOW + 30 * 60);
         assert_eq!(used, None);
         assert_eq!(github.0.load(Ordering::SeqCst), 1);
-        // …but Refresh asks right away, and an hour later it's due again.
+        // â€¦but Refresh asks right away, and an hour later it's due again.
         latest_for(word, Some(&feed), LOADED, &github, &shared, false, true, NOW + 31 * 60);
         assert_eq!(github.0.load(Ordering::SeqCst), 2);
         latest_for(word, Some(&feed), LOADED, &github, &shared, false, false, NOW + 31 * 60 + GITHUB_FALLBACK_EVERY);
@@ -6294,7 +6294,7 @@ fn nightly_selection_impl(
     }
     if enforce_retry && state.record(&crate::nightly_lookup::key(app, platform)).verification_retry(&listing.release.tag, crate::now()).is_some() {
         return Err(
-            "Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait."
+            "Verification of this Developer Build is waiting for the serverâ€™s retry deadline. Refreshing the catalog does not bypass that wait."
                 .into(),
         );
     }

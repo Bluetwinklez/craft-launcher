@@ -337,16 +337,13 @@ impl LauncherUi {
         let platform = backend.platform();
         let mut settings = settings;
         settings.migrate();
-        let nightly = crate::nightly::NightlyState::new(backend.nightly_context(), platform);
+        let apps = backend.catalog_apps();
+        let nightly = crate::nightly::NightlyState::with_apps(backend.nightly_context(), platform, apps);
         Self {
             backend,
             settings,
             nightly,
-            entries: artcraft_launcher_core::hosted_catalog::apps()
-                .iter()
-                .filter(|a| platform.is_none_or(|p| a.runs_on(p.os)))
-                .map(AppEntry::new)
-                .collect(),
+            entries: apps.iter().filter(|a| platform.is_none_or(|p| a.runs_on(p.os))).map(AppEntry::new).collect(),
             mcp_agents: McpAgents::default(),
             mcp_requested: false,
             mcp_restart_offer: None,
@@ -835,14 +832,15 @@ impl LauncherUi {
     fn handle(&mut self, event: Event) -> bool {
         match event {
             Event::CatalogUpdated => {
-                for app in artcraft_launcher_core::hosted_catalog::apps().iter().filter(|a| self.platform.is_none_or(|p| a.runs_on(p.os))) {
+                let apps = self.backend.catalog_apps();
+                for app in apps.iter().filter(|a| self.platform.is_none_or(|p| a.runs_on(p.os))) {
                     if let Some(entry) = self.entries.iter_mut().find(|e| e.app.id == app.id) {
                         entry.app = app;
                     } else {
                         self.entries.push(AppEntry::new(app));
                     }
                 }
-                self.entries.sort_by_key(|entry| artcraft_launcher_core::hosted_catalog::apps().iter().position(|app| app.id == entry.app.id));
+                self.entries.sort_by_key(|entry| apps.iter().position(|app| app.id == entry.app.id));
                 self.backend.send(Command::Detect);
                 true
             }
@@ -1385,7 +1383,7 @@ impl LauncherUi {
             .filter(|e| self.searchable(e))
             .filter_map(|entry| {
                 let id = entry.app.id;
-                artcraft_launcher_core::details::AppDetails::by_id(id)?;
+                self.backend.catalog_details(id)?;
                 let rank = crate::views::search_rank(entry.app.name, query)?;
                 Some((std::cmp::Reverse(rank * 10 + u8::from(entry.installed.is_some())), entry.app.name, id))
             })
@@ -2148,8 +2146,8 @@ mod tests {
     /// "Coming soon".
     fn nightly_only_status_text_distinguishes_official_from_community() {
         set_current(crate::i18n::Lang::EN);
-        let official = AppEntry::new(artcraft_launcher_core::CraftApp::by_id("soundcraft").unwrap());
-        let community = AppEntry::new(artcraft_launcher_core::CraftApp::by_id("solidcraft").unwrap());
+        let official = AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap());
+        let community = AppEntry::new(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap());
         assert_eq!(crate::model::entry_status_text(&official, &AppStatus::NoRelease, true), ("Nightly only".into(), crate::model::Tone::Info));
         assert_eq!(crate::model::entry_status_text(&community, &AppStatus::NoRelease, true), ("Coming soon".into(), crate::model::Tone::Faint));
     }

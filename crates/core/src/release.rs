@@ -902,7 +902,7 @@ mod tests {
         // Authored representative metadata; not a claim about live SolidCraft releases.
         let json = r#"[{"tag_name":"v2.0.0-dev.nightly.1","prerelease":true},{"tag_name":"v1.0.0-beta.1","prerelease":true},{"tag_name":"v0.9.0","prerelease":false}]"#;
         for id in ["solidcraft", "filmcraft", "photocraft"] {
-            let repo = crate::CraftApp::by_id(id).unwrap().repo;
+            let repo = crate::test_catalog::app(id).unwrap().repo;
             assert_eq!(parse_github_release_list(json, repo, true).unwrap().unwrap().tag, "v1.0.0-beta.1", "{id}");
             assert_eq!(parse_github_release_list(json, repo, false).unwrap().unwrap().tag, "v0.9.0", "{id}");
         }

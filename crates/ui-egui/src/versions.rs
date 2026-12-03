@@ -49,7 +49,7 @@ impl LauncherUi {
     pub(crate) fn unlock_version_dialog(&mut self, ui: &mut Ui, id: &str, tag: &str) -> bool {
         let app = if id == LAUNCHER_ID {
             &LAUNCHER
-        } else if let Some(app) = CraftApp::by_id(id) {
+        } else if let Some(app) = self.entry(id).map(|entry| entry.app) {
             app
         } else {
             return true;
@@ -78,12 +78,12 @@ impl LauncherUi {
 
     /// The per-app selector stays in its dialog. The launcher's selector is drawn in Settings.
     pub(crate) fn version_dialog(&mut self, ui: &mut Ui, id: &str) -> bool {
-        let Some(app) = CraftApp::by_id(id) else {
+        let Some(app) = self.entry(id).map(|entry| entry.app) else {
             return true;
         };
         let t = Tokens::get(ui.ctx());
         ui.set_width(480.0f32.min((ui.ctx().content_rect().width() - 80.0).max(240.0)));
-        ui.heading(format!("{} · {}", app.name, tl!("Choose version")));
+        ui.heading(format!("{} Â· {}", app.name, tl!("Choose version")));
         ui.add_space(8.0);
         let label = ui.label(tl!("Version"));
         // A choice keeps the dialog open: the Install button below follows it.
@@ -156,7 +156,7 @@ impl LauncherUi {
         let tag = match self.chosen_tag(entry) {
             Some(tag) => tag,
             None if self.settings.versions.get(id) == Some(&VersionTrack::Nightly) && self.checking => {
-                return Some((tl!("Checking…").to_string(), false, None));
+                return Some((tl!("Checkingâ€¦").to_string(), false, None));
             }
             None => return None,
         };
@@ -298,7 +298,7 @@ impl LauncherUi {
                 match &list {
                     None => {
                         ui.spinner();
-                        ui.label(tl!("Checking…"));
+                        ui.label(tl!("Checkingâ€¦"));
                     }
                     Some(Err(why)) => {
                         ui.label(RichText::new(why).color(t.bad));
@@ -461,11 +461,11 @@ impl LauncherUi {
     }
 }
 
-/// "Oct 8, 2026 · 150 MB": what a version row says beside its tag, from the release's date and its
+/// "Oct 8, 2026 Â· 150 MB": what a version row says beside its tag, from the release's date and its
 /// download's published size. A size of zero means none was published, not an empty file.
 fn version_facts(date: Option<String>, size: Option<u64>) -> String {
     let size = size.filter(|bytes| *bytes > 0).map(widgets::human_bytes);
-    [date, size].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    [date, size].into_iter().flatten().collect::<Vec<_>>().join(" Â· ")
 }
 
 /// The newest stable release in `releases`, when `track` keeps an exact version and that release is
@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn a_version_row_names_only_what_the_release_publishes() {
         let date = || Some("Oct 8, 2026".to_string());
-        assert_eq!(version_facts(date(), Some(150 << 20)), "Oct 8, 2026 · 150 MB");
+        assert_eq!(version_facts(date(), Some(150 << 20)), "Oct 8, 2026 Â· 150 MB");
         assert_eq!(version_facts(date(), None), "Oct 8, 2026");
         assert_eq!(version_facts(date(), Some(0)), "Oct 8, 2026", "an unpublished size is not 1 KB");
         assert_eq!(version_facts(None, Some(3 << 30)), "3.0 GB");
@@ -555,14 +555,14 @@ mod tests {
                         let mut settings = crate::settings::Settings { language: "en".into(), notify: false, ..Default::default() };
                         settings.versions.insert(id.into(), saved.clone());
                         let mut launcher = LauncherUi::new(ui.ctx(), Box::new(recorder.clone()), settings);
-                        let app = CraftApp::by_id(id).unwrap();
+                        let app = artcraft_launcher_core::test_catalog::app(id).unwrap();
                         launcher
                             .version_lists
                             .insert(id.into(), Ok(vec![picker_release(app, "v1.0.0-dev.nightly.1", true), picker_release(app, "v0.9.0", false)]));
                         launcher
                     });
                     let label = ui.label("Version").id;
-                    launcher.version_combo(ui, id, CraftApp::by_id(id).unwrap(), 500.0, label);
+                    launcher.version_combo(ui, id, artcraft_launcher_core::test_catalog::app(id).unwrap(), 500.0, label);
                 },
                 None,
             );
@@ -574,7 +574,10 @@ mod tests {
         use egui_kittest::kittest::Queryable;
         // Apps without their own Nightly channel keep main's ordinary picker behaviour.
         for id in ["solidcraft", "mailcraft"] {
-            assert!(!CraftApp::by_id(id).unwrap().has_separate_nightly_channel(), "{id} must stay an app without its own Nightly channel");
+            assert!(
+                !artcraft_launcher_core::test_catalog::app(id).unwrap().has_separate_nightly_channel(),
+                "{id} must stay an app without its own Nightly channel"
+            );
             let (mut harness, sent) = picker(id, VersionTrack::Stable);
             harness.get_by_value("v0.9.0 (latest release)").click();
             harness.run_steps(3);

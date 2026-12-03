@@ -153,7 +153,7 @@ mod tests {
     use super::*;
 
     fn adapter(app: &str) -> Adapter {
-        let app = artcraft_launcher_core::CraftApp::by_id(app).unwrap();
+        let app = artcraft_launcher_core::test_catalog::app(app).unwrap();
         let platform = artcraft_launcher_core::Platform { os: artcraft_launcher_core::Os::Windows, arch: artcraft_launcher_core::Arch::X64 };
         crate::nightly_profile::for_app(app, platform).unwrap()
     }
@@ -179,10 +179,13 @@ mod tests {
         }
         assert_eq!(photo.len(), 5);
         // Another app is fenced by its own names, never PhotoCraft's.
-        let cad = windows_stable_paths(adapter("cadcraft"), appdata, local);
-        for expected in
-            [appdata.join("CADCraft"), appdata.join("cadcraft"), local.join("CADCraft"), local.join("Programs").join("ArtCraft").join("CADCraft")]
-        {
+        let cad = windows_stable_paths(adapter("designcraft"), appdata, local);
+        for expected in [
+            appdata.join("DesignCraft"),
+            appdata.join("designcraft"),
+            local.join("DesignCraft"),
+            local.join("Programs").join("ArtCraft").join("DesignCraft"),
+        ] {
             assert!(cad.contains(&expected), "{}", expected.display());
         }
         assert!(!cad.contains(&appdata.join("PhotoCraft")) && !cad.contains(&local.join("PhotoCraft")));
@@ -197,24 +200,24 @@ mod tests {
         let (appdata, local) = (root.join("Roaming"), root.join("Local"));
         std::fs::create_dir_all(&appdata).unwrap();
         std::fs::create_dir_all(&local).unwrap();
-        let protected = windows_stable_paths(adapter("cadcraft"), &appdata, &local);
+        let protected = windows_stable_paths(adapter("designcraft"), &appdata, &local);
         for nightly in [
-            appdata.join("cadcraft").join("pre-release"),
-            appdata.join("cadcraft"),
-            appdata.join("CADCraft").join("pre-release"),
-            local.join("Programs").join("ArtCraft").join("CADCraft").join("program"),
+            appdata.join("designcraft").join("pre-release"),
+            appdata.join("designcraft"),
+            appdata.join("DesignCraft").join("pre-release"),
+            local.join("Programs").join("ArtCraft").join("DesignCraft").join("program"),
             appdata.clone(),
         ] {
             assert!(disjoint(std::slice::from_ref(&nightly), &protected, true).is_err(), "{}", nightly.display());
         }
         for nightly in
-            [appdata.join("CADCraft Nightly"), local.join("ArtCraft").join("cadcraft-nightly"), local.join("Programs").join("ArtCraft Nightly")]
+            [appdata.join("DesignCraft Nightly"), local.join("ArtCraft").join("designcraft-nightly"), local.join("Programs").join("ArtCraft Nightly")]
         {
             assert!(disjoint(std::slice::from_ref(&nightly), &protected, true).is_ok(), "{}", nightly.display());
         }
         // The exact spelling refuses without any case fold too: the fence never depends on it.
-        assert!(disjoint(&[appdata.join("cadcraft").join("pre-release")], &protected, false).is_err());
-        assert!(disjoint(&[appdata.join("cadcraft-nightly")], &protected, false).is_ok());
+        assert!(disjoint(&[appdata.join("designcraft").join("pre-release")], &protected, false).is_err());
+        assert!(disjoint(&[appdata.join("designcraft-nightly")], &protected, false).is_ok());
     }
 
     /// Missing either stable root refuses rather than checking half a fence.

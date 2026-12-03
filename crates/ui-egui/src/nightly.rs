@@ -258,7 +258,16 @@ pub(crate) struct NightlyState {
 }
 
 impl NightlyState {
+    #[cfg(test)]
     pub fn new(backend: Option<Box<dyn Backend>>, platform: Option<Platform>) -> Self {
+        Self::with_apps(backend, platform, artcraft_launcher_core::hosted_catalog::apps())
+    }
+
+    pub(crate) fn with_apps(
+        backend: Option<Box<dyn Backend>>,
+        platform: Option<Platform>,
+        apps: &'static [artcraft_launcher_core::CraftApp],
+    ) -> Self {
         // Without a nightly context the page already says installation is unavailable.
         let available = backend.as_ref().is_none_or(|backend| backend.nightly_available());
         Self {
@@ -270,7 +279,7 @@ impl NightlyState {
             return_focus: None,
             return_settings: false,
             focus_tab: false,
-            entries: artcraft_launcher_core::hosted_catalog::apps()
+            entries: apps
                 .iter()
                 .filter(|app| app.has_separate_nightly_channel() && platform.is_none_or(|p| app.runs_on(p.os)))
                 .map(AppEntry::new)

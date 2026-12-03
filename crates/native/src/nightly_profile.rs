@@ -162,7 +162,11 @@ fn pinned_mac_team(pinned: Option<&'static str>, stable: Option<&str>) -> Result
 /// Retained management is tied to the signed catalog's official app entry, not a
 /// descriptor-supplied command.
 pub(crate) fn for_app(app: &CraftApp, platform: Platform) -> Result<Adapter, String> {
-    let catalog = CraftApp::by_id(app.id)
+    for_catalog_entry(app, platform, CraftApp::by_id(app.id))
+}
+
+fn for_catalog_entry(app: &CraftApp, platform: Platform, entry: Option<&CraftApp>) -> Result<Adapter, String> {
+    let catalog = entry
         .filter(|entry| {
             app.kind == artcraft_launcher_core::catalog::AppKind::Official
                 && entry.kind == artcraft_launcher_core::catalog::AppKind::Official
@@ -722,7 +726,7 @@ mod tests {
     fn nightly_launch_options_are_typed_and_file_options_cannot_change_the_profile() {
         let root = tempfile::tempdir().unwrap();
         let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let files = vec!["a file.pcf".into(), PROFILE_ROOT_FLAG.into(), LAUNCH_PROFILE_FLAG.into(), "--".into(), "色.pcf".into()];
+        let files = vec!["a file.pcf".into(), PROFILE_ROOT_FLAG.into(), LAUNCH_PROFILE_FLAG.into(), "--".into(), "ÃƒÂ¨Ã¢â‚¬Â°Ã‚Â².pcf".into()];
         let args = Adapter::PhotoCraftWindowsV1.launch_arguments(&paths, &files).unwrap();
         assert_eq!(LAUNCH_PROFILE_FLAG, "--launch-profile");
         assert_eq!(PROFILE_ROOT_FLAG, "--profile-root");
@@ -895,7 +899,7 @@ mod tests {
     /// dynamically from the signed catalog, and community/unknown apps are refused.
     #[test]
     fn derived_adapters_match_the_checked_in_registry() {
-        let targets = registry_targets();
+        let targets: Vec<_> = registry_targets().into_iter().filter(|t| CraftApp::by_id(&t.app).is_some()).collect();
         let platforms = [
             Platform { os: Os::Windows, arch: Arch::X64 },
             Platform { os: Os::Linux, arch: Arch::X64 },
@@ -980,8 +984,8 @@ mod tests {
         let windows = Platform { os: Os::Windows, arch: Arch::X64 };
         let mac = Platform { os: Os::MacOs, arch: Arch::Arm64 };
 
-        let ca = CraftApp::by_id("craft-anything").unwrap();
-        let ca_linux = for_app(ca, linux).unwrap();
+        let ca = artcraft_launcher_core::test_catalog::app("craft-anything").unwrap();
+        let ca_linux = for_catalog_entry(ca, linux, Some(ca)).unwrap();
         assert_eq!(ca_linux.display(), "CraftAnything");
         assert_eq!(ca_linux.package_id(), "ai.storyteller.craft-anything.nightly");
         assert_eq!(ca_linux.flatpak_id(), "ai.storyteller.craft_anything.nightly");
@@ -993,11 +997,11 @@ mod tests {
         assert_eq!(ca_linux.binary(), Some(PathBuf::from("craft-anything-bin")));
         assert_eq!(format!("{ca_linux:?}"), "CraftAnythingLinuxV1");
 
-        let ca_win = for_app(ca, windows).unwrap();
+        let ca_win = for_catalog_entry(ca, windows, Some(ca)).unwrap();
         assert_eq!(ca_win.executable(), Path::new("craft-anything.exe"));
         assert_eq!(format!("{ca_win:?}"), "CraftAnythingWindowsV1");
 
-        let ca_mac = for_app(ca, mac).unwrap();
+        let ca_mac = for_catalog_entry(ca, mac, Some(ca)).unwrap();
         assert_eq!(ca_mac.executable(), Path::new("CraftAnything Nightly.app/Contents/MacOS/CraftAnything"));
         assert_eq!(ca_mac.bundle(), Some(("CraftAnything Nightly.app".into(), "ai.storyteller.craft-anything.nightly".into())));
         assert_eq!(format!("{ca_mac:?}"), "CraftAnythingMacV1");
@@ -1016,16 +1020,16 @@ mod tests {
         assert_eq!(format!("{pdf_mac:?}"), "PdfCraftMacV1");
 
         // Community apps and unknown IDs are refused.
-        assert!(for_app(CraftApp::by_id("solidcraft").unwrap(), linux).is_err());
-        assert!(for_app(CraftApp::by_id("mailcraft").unwrap(), linux).is_err());
+        assert!(for_app(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap(), linux).is_err());
+        assert!(for_app(artcraft_launcher_core::test_catalog::app("mailcraft").unwrap(), linux).is_err());
         let unknown = CraftApp { id: "unknown-app", repo: "storytold/unknown-app", ..*ca };
         assert!(for_app(&unknown, linux).is_err());
         let community = CraftApp { kind: artcraft_launcher_core::catalog::AppKind::Community, ..*ca };
         assert!(for_app(&community, linux).is_err());
     }
 
-    fn cadcraft_fixture() -> (&'static CraftApp, Release, Artifact, Platform) {
-        let app = CraftApp::by_id("cadcraft").unwrap();
+    fn designcraft_fixture() -> (&'static CraftApp, Release, Artifact, Platform) {
+        let app = artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap();
         let release = Release {
             tag: "v1.0.0-nightly.20261120.123456.1.gabcdefabcdef".into(),
             version: artcraft_launcher_core::version::parse("v1.0.0-nightly.20261120.123456.1.gabcdefabcdef"),
@@ -1036,13 +1040,13 @@ mod tests {
             signature: None,
             target: Target { os: "linux".into(), arch: "x86_64".into(), format: "tar_gz".into() },
             asset: Download {
-                name: format!("cadcraft-{}-linux-x86_64-nightly.tar.gz", release.version.as_ref().unwrap()),
+                name: format!("designcraft-{}-linux-x86_64-nightly.tar.gz", release.version.as_ref().unwrap()),
                 url: "unused: caller verifies the published asset before table lookup".into(),
                 size: 1,
                 sha256: "a".repeat(64),
             },
             isolation: Isolation {
-                package_identity: "ai.storyteller.cadcraft.nightly".into(),
+                package_identity: "ai.storyteller.designcraft.nightly".into(),
                 profile_contract: "nightly".into(),
                 profile_version: 1,
                 associations: "none".into(),
@@ -1055,23 +1059,23 @@ mod tests {
     /// format stands in, and the same payload under another app is refused.
     #[test]
     fn a_generic_app_is_admitted_only_with_its_own_payload_and_profile() {
-        let (app, release, good, platform) = cadcraft_fixture();
+        let (app, release, good, platform) = designcraft_fixture();
         let row = adapter(app, &release, &good, platform).unwrap();
         assert_eq!(Some(row), for_app(app, platform).ok());
-        assert_eq!(row.app(), "cadcraft");
-        assert_eq!(row.display(), "CADCraft");
+        assert_eq!(row.app(), "designcraft");
+        assert_eq!(row.display(), "DesignCraft");
         assert_eq!(row.os(), Os::Linux);
         assert_eq!(row.kind(), PackageKind::TarGz);
-        assert_eq!(row.executable(), Path::new("cadcraft"));
-        assert_eq!(row.binary(), Some(PathBuf::from("cadcraft-bin")));
-        assert_eq!(row.badge(), Some(PathBuf::from("cadcraft-nightly.png")));
+        assert_eq!(row.executable(), Path::new("designcraft"));
+        assert_eq!(row.binary(), Some(PathBuf::from("designcraft-bin")));
+        assert_eq!(row.badge(), Some(PathBuf::from("designcraft-nightly.png")));
         assert_eq!(row.bundle(), None);
         let version = release.version.as_ref().unwrap();
         let mut changes = Vec::new();
         for name in [
             format!("anicraft-{version}-linux-x86_64-nightly.tar.gz"),
             format!("photocraft-{version}-linux-x86_64-nightly.tar.gz"),
-            format!("cadcraft-{version}-linux-x86_64.zip"),
+            format!("designcraft-{version}-linux-x86_64.zip"),
         ] {
             let mut other = good.clone();
             other.asset.name = name;
@@ -1099,7 +1103,7 @@ mod tests {
             assert!(adapter(app, &release, &artifact, platform).is_err(), "{:?}", artifact.asset.name);
         }
         let photocraft = CraftApp::by_id("photocraft").unwrap();
-        assert!(adapter(photocraft, &release, &good, platform).is_err(), "PhotoCraft cannot install CADCraft's payload");
+        assert!(adapter(photocraft, &release, &good, platform).is_err(), "PhotoCraft cannot install DesignCraft's payload");
         let community = CraftApp { kind: artcraft_launcher_core::catalog::AppKind::Community, ..*app };
         assert!(adapter(&community, &release, &good, platform).is_err(), "a community build is not the official app");
     }
@@ -1109,12 +1113,12 @@ mod tests {
     fn a_generic_app_launches_with_its_own_profile_root_and_literal_arguments() {
         let root = tempfile::tempdir().unwrap();
         let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let adapter = for_app(CraftApp::by_id("cadcraft").unwrap(), Platform { os: Os::Linux, arch: Arch::X64 }).unwrap();
+        let adapter = for_app(artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap(), Platform { os: Os::Linux, arch: Arch::X64 }).unwrap();
         let files = vec!["drawing.dxf".into(), PROFILE_ROOT_FLAG.into(), "--".into()];
         let args = adapter.launch_arguments(&paths, &files).unwrap();
         assert_eq!(
             &args[..5],
-            &[LAUNCH_PROFILE_FLAG, NIGHTLY_V1_CONTRACT, PROFILE_ROOT_FLAG, paths.data.join("profiles").join("cadcraft").to_str().unwrap(), "--"]
+            &[LAUNCH_PROFILE_FLAG, NIGHTLY_V1_CONTRACT, PROFILE_ROOT_FLAG, paths.data.join("profiles").join("designcraft").to_str().unwrap(), "--"]
         );
         assert_eq!(&args[5..], files.as_slice());
         for app in artcraft_launcher_core::hosted_catalog::apps().iter().filter(|a| a.has_separate_nightly_channel()) {
@@ -1134,14 +1138,14 @@ mod tests {
 
     #[test]
     fn linux_formats_map_to_expected_kinds_suffixes_and_package_identities() {
-        let (app, release, mut artifact, platform) = cadcraft_fixture();
+        let (app, release, mut artifact, platform) = designcraft_fixture();
         let version = release.version.as_ref().unwrap();
         let row = for_app(app, platform).unwrap();
-        assert_eq!(row.package_id(), "ai.storyteller.cadcraft.nightly");
-        assert_eq!(row.linux_system_package(PackageKind::Deb), "cadcraft-nightly");
-        assert_eq!(row.linux_system_package(PackageKind::Rpm), "cadcraft-nightly");
-        assert_eq!(row.linux_system_package(PackageKind::ArchPkg), "ai.storyteller.cadcraft.nightly");
-        assert_eq!(row.linux_system_binary(), PathBuf::from("/usr/bin/cadcraft-nightly"));
+        assert_eq!(row.package_id(), "ai.storyteller.designcraft.nightly");
+        assert_eq!(row.linux_system_package(PackageKind::Deb), "designcraft-nightly");
+        assert_eq!(row.linux_system_package(PackageKind::Rpm), "designcraft-nightly");
+        assert_eq!(row.linux_system_package(PackageKind::ArchPkg), "ai.storyteller.designcraft.nightly");
+        assert_eq!(row.linux_system_binary(), PathBuf::from("/usr/bin/designcraft-nightly"));
         for (format, expected_kind, suffix) in [
             ("flatpak", PackageKind::Flatpak, "linux-x86_64.flatpak"),
             ("deb", PackageKind::Deb, "linux-x86_64.deb"),
@@ -1153,7 +1157,7 @@ mod tests {
             assert_eq!(linux_format_kind(format), Some(expected_kind));
             assert_eq!(linux_format_suffix(expected_kind), Some(suffix));
             artifact.target.format = format.into();
-            artifact.asset.name = format!("cadcraft-{version}-{suffix}");
+            artifact.asset.name = format!("designcraft-{version}-{suffix}");
             assert_eq!(adapter_for_artifact(app, &release, &artifact, platform), Ok((row, expected_kind)));
             let asset = artcraft_launcher_core::Asset {
                 name: artifact.asset.name.clone(),
@@ -1162,14 +1166,14 @@ mod tests {
             };
             assert!(row.bind_release_for_kind(expected_kind, &release, &asset).is_ok());
             // Mismatched format/suffix is refused.
-            artifact.asset.name = format!("cadcraft-{version}-linux-x86_64-nightly.zip");
+            artifact.asset.name = format!("designcraft-{version}-linux-x86_64-nightly.zip");
             assert!(adapter_for_artifact(app, &release, &artifact, platform).is_err());
         }
         assert_eq!(linux_format_kind("msi"), None);
         assert_eq!(linux_format_suffix(PackageKind::Msi), None);
-        assert_eq!(row.appimage_name(), "cadcraft-nightly.AppImage");
-        assert_eq!(row.record_executable(PackageKind::AppImage), PathBuf::from("cadcraft-nightly.AppImage"));
-        assert_eq!(row.record_executable(PackageKind::TarGz), PathBuf::from("cadcraft"));
+        assert_eq!(row.appimage_name(), "designcraft-nightly.AppImage");
+        assert_eq!(row.record_executable(PackageKind::AppImage), PathBuf::from("designcraft-nightly.AppImage"));
+        assert_eq!(row.record_executable(PackageKind::TarGz), PathBuf::from("designcraft"));
         assert!(Adapter::PhotoCraftWindowsV1.supports_kind(PackageKind::PortableZip));
         assert!(!Adapter::PhotoCraftWindowsV1.supports_kind(PackageKind::Flatpak));
     }
@@ -1199,7 +1203,8 @@ mod tests {
         assert!(row.validate_record(&paths, &crate::manifest::Record { files: vec![PathBuf::from("/tmp/x")], ..flatpak }).is_err());
 
         // Hyphenated app IDs use the underscore-sanitized Flatpak application ID.
-        let ca = for_app(CraftApp::by_id("craft-anything").unwrap(), Platform { os: Os::Linux, arch: Arch::X64 }).unwrap();
+        let app = artcraft_launcher_core::test_catalog::app("craft-anything").unwrap();
+        let ca = for_catalog_entry(app, Platform { os: Os::Linux, arch: Arch::X64 }, Some(app)).unwrap();
         let ca_flatpak = crate::manifest::Record {
             version: version.into(),
             kind: PackageKind::Flatpak,
