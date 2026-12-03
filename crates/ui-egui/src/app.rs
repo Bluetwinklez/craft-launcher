@@ -2072,6 +2072,8 @@ mod tests {
     /// both while Developer Builds are off and after Developer Builds are enabled.
     fn nightly_only_app_is_hidden_from_stable_even_when_developer_builds_are_enabled() {
         let (mut ui, sent, _ctx) = launcher();
+        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap()));
+        assert!(ui.visible_ids().contains(&"soundcraft"));
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::None,
@@ -2095,6 +2097,8 @@ mod tests {
     /// or when they are community apps without a separate Nightly channel.
     fn nightly_only_app_stays_visible_when_unchecked_offline_installed_or_community() {
         let (mut ui, _sent, _ctx) = launcher();
+        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap()));
+        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap()));
         assert!(!ui.settings.nightly_enabled);
 
         // Unchecked (latest == None) stays visible.

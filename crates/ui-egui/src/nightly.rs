@@ -2957,6 +2957,12 @@ mod polish_tests {
         let mut harness = page(320.0, ThemeChoice::Dark, current(), Rc::default());
         harness.set_size(egui::vec2(320.0, 620.0));
         let state = &mut harness.state_mut().as_mut().unwrap().nightly;
+        let photo = state.entries.iter().find(|entry| entry.app.id == "photocraft").unwrap().clone();
+        state.entries = artcraft_launcher_core::test_catalog::SUITE
+            .iter()
+            .filter(|app| app.has_separate_nightly_channel())
+            .map(|app| if app.id == "photocraft" { photo.clone() } else { AppEntry::new(app) })
+            .collect();
         let reason =
             format!("{}\n{}", "The development release service could not be reached. ".repeat(4), "No fresh result is available. ".repeat(4));
         for (index, entry) in state.entries.iter_mut().enumerate() {
@@ -3305,10 +3311,11 @@ mod trust_gate_tests {
             Event::Installable { app: "photocraft".into(), installable: true },
         ]);
         state.logic(&settings);
-        assert!(state.entries[0].latest.is_none(), "no discovery is shown");
-        assert_eq!(state.entries[0].installable, Some(false));
         assert!(!state.destination_visible(true), "no Developer Builds page without a copy to manage");
-        state.entries[0].installed = Some(installed_copy());
+        let photo = state.entries.iter_mut().find(|entry| entry.app.id == "photocraft").unwrap();
+        assert!(photo.latest.is_none(), "no discovery is shown");
+        assert_eq!(photo.installable, Some(false));
+        photo.installed = Some(installed_copy());
         assert!(state.destination_visible(true) && state.destination_visible(false), "a retained copy keeps its page");
         sent.borrow_mut().clear();
         for command in [
@@ -3331,7 +3338,8 @@ mod trust_gate_tests {
         assert!(state.destination_visible(true));
         events.borrow_mut().push(Event::Installable { app: "photocraft".into(), installable: true });
         state.logic(&settings);
-        assert_eq!(state.entries[0].installable, Some(true));
+        let photo = state.entries.iter().find(|entry| entry.app.id == "photocraft").unwrap();
+        assert_eq!(photo.installable, Some(true));
         state.send(Command::Install { app: "photocraft".into() }, true);
         assert!(sent.borrow().iter().any(|c| matches!(c, Command::Install { .. })));
         // Consent is still needed where trust is configured.
