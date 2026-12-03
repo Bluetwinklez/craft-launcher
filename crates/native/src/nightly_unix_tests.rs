@@ -73,7 +73,7 @@ pub(crate) fn program() -> Vec<u8> {
 #[cfg(target_os = "linux")]
 pub(crate) fn package<'a>(file: &'a Path, paths: &'a Paths, previous: Option<&'a Record>) -> Package<'a> {
     // Low-level callback tests explicitly persist the supplied previous record, just as a
-    // production workerâ€™s strict snapshot does. Never overwrite existing or malformed metadata.
+    // production worker’s strict snapshot does. Never overwrite existing or malformed metadata.
     if let Some(record) = previous
         && !paths.manifest().exists()
     {

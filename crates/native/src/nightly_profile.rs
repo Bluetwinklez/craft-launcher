@@ -726,7 +726,7 @@ mod tests {
     fn nightly_launch_options_are_typed_and_file_options_cannot_change_the_profile() {
         let root = tempfile::tempdir().unwrap();
         let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let files = vec!["a file.pcf".into(), PROFILE_ROOT_FLAG.into(), LAUNCH_PROFILE_FLAG.into(), "--".into(), "ÃƒÂ¨Ã¢â‚¬Â°Ã‚Â².pcf".into()];
+        let files = vec!["a file.pcf".into(), PROFILE_ROOT_FLAG.into(), LAUNCH_PROFILE_FLAG.into(), "--".into(), "色.pcf".into()];
         let args = Adapter::PhotoCraftWindowsV1.launch_arguments(&paths, &files).unwrap();
         assert_eq!(LAUNCH_PROFILE_FLAG, "--launch-profile");
         assert_eq!(PROFILE_ROOT_FLAG, "--profile-root");
