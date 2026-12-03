@@ -222,6 +222,16 @@ fn install_at_with_profile(
     #[allow(unused_variables)] lease: Option<&crate::nightly_transaction::Lease>,
 ) -> Result<Option<Record>, String> {
     let InstallRequest { app, release, asset, kind, existing, previous, signature, still_selected } = request;
+    if artcraft_launcher_core::hosted_catalog::is_retired(app.id) {
+        return Err("This application was removed from the signed catalog. The existing copy can be opened or removed.".into());
+    }
+    let community = artcraft_launcher_core::hosted_catalog::community_install(app.id);
+    if let Some(identity) = community {
+        if !cfg!(all(windows, target_arch = "x86_64")) || kind != PackageKind::Msi {
+            return Err("Community applications require a Windows x64 MSI.".into());
+        }
+        admit_community_release(app, identity, release, asset)?;
+    }
     if let Some(profile) = profile {
         // A typed caller cannot accidentally inherit stable destinations, package batches or
         // unrecorded-file replacement permission. Refuse before download or filesystem writes.
@@ -307,6 +317,9 @@ fn install_at_with_profile(
         // The package to put back comes first: without it, nothing is removed.
         let rollback = match job.downgrade {
             Some(Downgrade::Reinstall { previous, asset }) => {
+                if let Some(identity) = community {
+                    admit_community_release(app, identity, previous, asset)?;
+                }
                 let (file, sha256) = download(previous, asset, job)?;
                 Some((file, sha256, previous.version_label()))
             }
@@ -316,6 +329,14 @@ fn install_at_with_profile(
         let (file, sha256) = download(release, asset, job)?;
         (rollback, file, sha256)
     };
+    #[cfg(windows)]
+    let community_guards = community
+        .map(|identity| -> Result<_, String> {
+            let selected = community_msi::check(&file, &sha256, app, identity, &release.version_label())?;
+            let previous = rollback.as_ref().map(|(file, sha256, version)| community_msi::check(file, sha256, app, identity, version)).transpose()?;
+            Ok((selected, previous))
+        })
+        .transpose()?;
     // Only this signed-v2 route can supply a Linux signature. No cache/feed/debug mode
     // changes its trust source. The private verified copy, not the mutable download, is unpacked.
     #[cfg(target_os = "linux")]
@@ -519,6 +540,8 @@ fn install_at_with_profile(
         Err(e) if e == CANCELLED => log::info!("{}: installation cancelled", app.name),
         Err(e) => log::error!("{}: installation failed: {e}", app.name),
     }
+    #[cfg(windows)]
+    drop(community_guards);
     // A failed install keeps the download: the next try checks it against its published checksum
     // again and skips the transfer.
     if result.is_ok() {
@@ -529,6 +552,34 @@ fn install_at_with_profile(
     }
     // The system's own prompt was dismissed: the download itself wasn't cancelled.
     result.map_err(|e| if e == CANCELLED { INSTALL_CANCELLED.to_string() } else { e })
+}
+
+fn admit_community_release(
+    app: &CraftApp,
+    identity: &artcraft_launcher_core::hosted_catalog::CommunityInstall,
+    release: &Release,
+    asset: &Asset,
+) -> Result<(), String> {
+    let Some(version) = release.version.as_ref().filter(|v| v.pre.is_empty() && v.build.is_empty()) else {
+        return Err("Community applications require a stable version in the release tag.".into());
+    };
+    if release.prerelease || version.major > 255 || version.minor > 255 || version.patch > 65_535 {
+        return Err("Community release is not a stable MSI version.".into());
+    }
+    let name = identity.msi_asset.replace("{version}", &version.to_string());
+    let base = format!("https://github.com/{}/releases/download/{}/", app.repo, release.tag);
+    if release.tag != format!("v{version}") && release.tag != version.to_string() {
+        return Err("Community release tag does not match its version.".into());
+    }
+    if asset.name != name || asset.url != format!("{base}{name}") {
+        return Err("Community MSI is not the signed catalog's release asset.".into());
+    }
+    if asset.sha256.is_none()
+        && !release.sums_asset().is_some_and(|sums| sums.name == identity.checksums && sums.url == format!("{base}{}", identity.checksums))
+    {
+        return Err("Community MSI has no checksum from its own release.".into());
+    }
+    Ok(())
 }
 
 /// Rejects an artifact whose own identity disagrees with the release that authorized it.
@@ -2515,6 +2566,9 @@ mod root_record;
 /// Helpers for Windows Installer PowerShell scripts running under elevation.
 #[cfg(any(windows, test))]
 mod msi_batch;
+
+#[cfg(windows)]
+pub(crate) mod community_msi;
 /// One permission prompt for a batch of per-machine packages: the launcher's own exe, elevated
 /// once, running Windows Installer on each checked package.
 #[cfg(any(windows, test))]

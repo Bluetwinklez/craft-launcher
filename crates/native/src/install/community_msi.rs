@@ -1,0 +1,125 @@
+//! Windows Installer and Authenticode checks for a signed community entry.
+use std::path::Path;
+
+use artcraft_launcher_core::catalog::CraftApp;
+use artcraft_launcher_core::hosted_catalog::CommunityInstall;
+use serde::Deserialize;
+
+const READ_PACKAGE: &str = r#"
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$path = $env:CRAFT_HUB_CHECK_MSI
+$signature = Get-AuthenticodeSignature -LiteralPath $path
+if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
+    throw 'Windows did not validate the Authenticode signature'
+}
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$db = $installer.OpenDatabase($path, 0)
+$view = $db.OpenView('SELECT `Property`, `Value` FROM `Property`')
+$view.Execute()
+$values = @{}
+while ($null -ne ($record = $view.Fetch())) {
+    $type = $record.GetType()
+    $name = $type.InvokeMember('StringData', 'GetProperty', $null, $record, @(1))
+    if ($name -in 'ProductName', 'Manufacturer', 'UpgradeCode', 'ProductVersion') {
+        $values[$name] = $type.InvokeMember('StringData', 'GetProperty', $null, $record, @(2))
+    }
+}
+@{ name = $values.ProductName; publisher = $values.Manufacturer; upgrade = $values.UpgradeCode;
+   version = $values.ProductVersion; subject = $signature.SignerCertificate.Subject } | ConvertTo-Json -Compress
+"#;
+
+const RELATED_PRODUCTS: &str = r#"
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$list = $installer.GetType().InvokeMember('RelatedProducts', 'GetProperty', $null, $installer, @($env:CRAFT_HUB_MSI_UPGRADE))
+foreach ($code in $list) { [Console]::WriteLine($code) }
+"#;
+
+fn powershell(script: &str, variable: &str, value: &std::ffi::OsStr) -> Result<String, String> {
+    let root = std::env::var_os("SystemRoot").ok_or("Windows SystemRoot is missing")?;
+    let program = Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let output = crate::process::command(program)
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script])
+        .env(variable, value)
+        .output()
+        .map_err(|e| format!("could not start Windows Installer verification: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("Windows Installer verification failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    String::from_utf8(output.stdout).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize)]
+struct Observed {
+    name: String,
+    publisher: String,
+    upgrade: String,
+    version: String,
+    subject: String,
+}
+
+fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<(), String> {
+    if observed.subject != identity.authenticode_subject {
+        return Err("Windows validated the MSI signature, but its certificate subject differs from the catalog.".into());
+    }
+    if Some(observed.publisher.as_str()) != app.msi_publisher
+        || observed.name != app.name
+        || !observed.upgrade.trim_matches(['{', '}']).eq_ignore_ascii_case(&identity.upgrade_code)
+        || observed.version != version
+    {
+        return Err("The MSI product identity or version differs from the signed catalog and release.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn check(path: &Path, sha256: &str, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<super::msi_batch::Held, String> {
+    let path = super::msi_path(path)?;
+    let held = super::msi_batch::hold(&path, sha256)?;
+    let observed = powershell(READ_PACKAGE, "CRAFT_HUB_CHECK_MSI", path.as_os_str())?;
+    compare(&serde_json::from_str(&observed).map_err(|e| format!("invalid Windows Installer metadata: {e}"))?, app, identity, version)?;
+    Ok(held)
+}
+
+pub(crate) fn related_products(identity: &CommunityInstall) -> Result<Vec<String>, String> {
+    let upgrade = format!("{{{}}}", identity.upgrade_code);
+    let products = powershell(RELATED_PRODUCTS, "CRAFT_HUB_MSI_UPGRADE", upgrade.as_ref())?;
+    Ok(products.lines().map(str::trim).filter(|code| crate::msi_context::valid_product_code(code)).map(str::to_owned).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_signature_with_unexpected_subject_is_rejected() {
+        let app = CraftApp::by_id("pdfcraft").unwrap();
+        let identity = CommunityInstall {
+            authenticode_subject: "CN=Expected".into(),
+            upgrade_code: "E8E7E334-D5EE-40F7-98D3-0438B81E53C7".into(),
+            msi_asset: "example-{version}-windows-x64.msi".into(),
+            checksums: "SHA256SUMS.txt".into(),
+        };
+        let mut observed = Observed {
+            name: app.name.into(),
+            publisher: app.msi_publisher.unwrap().into(),
+            upgrade: format!("{{{}}}", identity.upgrade_code),
+            version: "0.1.0".into(),
+            subject: "CN=Other".into(),
+        };
+        assert!(compare(&observed, app, &identity, "0.1.0").unwrap_err().contains("certificate subject"));
+        observed.subject = identity.authenticode_subject.clone();
+        assert!(compare(&observed, app, &identity, "0.1.0").is_ok());
+        assert!(compare(&observed, app, &identity, "0.1.1").is_err());
+    }
+
+    #[test]
+    fn package_changed_after_download_is_refused_before_signature_processing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.msi");
+        std::fs::write(&path, b"unexpected content").unwrap();
+        let error = super::super::msi_batch::hold(&path, &"0".repeat(64)).err().unwrap();
+        assert!(error.contains("changed after it was checked"));
+    }
+}
