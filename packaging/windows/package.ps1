@@ -30,7 +30,7 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 # ---- app-specific values ----------------------------------------------------------------------
 $Pkg = 'artcraft-launcher'          # cargo package (and the .wxs/.wxl/.ico file stem)
-$Bin = 'craft-hub'                  # binary and release asset stem
+$Stem = 'craft-hub'                  # binary and release asset stem
 $GatewayPkg = 'artcraft-launcher-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
 $AppName = 'Craft Hub'              # display name
@@ -98,7 +98,7 @@ if (-not $CatalogOutputDir -or -not (Test-Path -LiteralPath (Join-Path $CatalogO
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
-$Exe = "$Bin.exe"
+$Exe = "$Stem.exe"
 
 # Check the PE header before packaging. Machine (COFF header) must match -Arch, so an x64 build
 # can never ship labelled arm64. Subsystem (optional header) must be 2 = Windows GUI, so no
@@ -217,7 +217,7 @@ $Banner = Join-Path $Stage 'installer-banner.bmp'
 $Dialog = Join-Path $Stage 'installer-dialog.bmp'
 New-InstallerArt $Banner $Dialog
 
-$Msi = Join-Path $Dist "$Bin-$Version-windows-$Arch.msi"
+$Msi = Join-Path $Dist "$Stem-$Version-windows-$Arch.msi"
 & (Join-Path $PSScriptRoot 'check-icons.ps1')
 Invoke-Native 'wix build' {
   wix build (Join-Path $PSScriptRoot "$Pkg.wxs") -arch $Arch `
@@ -236,7 +236,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Ms
 & (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 
 # ---- portable zip ------------------------------------------------------------------------------
-$Portable = Join-Path $TargetDir "windows-package\$Bin-$Version-windows-$Arch-portable"
+$Portable = Join-Path $TargetDir "windows-package\$Stem-$Version-windows-$Arch-portable"
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage $Exe) $Portable
@@ -248,7 +248,7 @@ foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUT
 # portable.txt beside craft-hub.exe switches on portable mode: settings and the download
 # cache go to CraftHubData\ next to the exe instead of %APPDATA%.
 Copy-Item (Join-Path $PSScriptRoot 'portable.txt') $Portable
-$Zip = Join-Path $Dist "$Bin-$Version-windows-$Arch-portable.zip"
+$Zip = Join-Path $Dist "$Stem-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
 
