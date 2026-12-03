@@ -15,6 +15,8 @@ if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
 }
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $db = $installer.OpenDatabase($path, 0)
+$summary = $db.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $db, @(0))
+$template = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(7))
 $view = $db.OpenView('SELECT `Property`, `Value` FROM `Property`')
 $view.Execute()
 $values = @{}
@@ -26,7 +28,8 @@ while ($null -ne ($record = $view.Fetch())) {
     }
 }
 @{ name = $values.ProductName; publisher = $values.Manufacturer; upgrade = $values.UpgradeCode;
-   version = $values.ProductVersion; subject = $signature.SignerCertificate.Subject } | ConvertTo-Json -Compress
+   version = $values.ProductVersion; subject = $signature.SignerCertificate.Subject;
+   template = $template } | ConvertTo-Json -Compress
 "#;
 
 const RELATED_PRODUCTS: &str = r#"
@@ -58,11 +61,15 @@ struct Observed {
     upgrade: String,
     version: String,
     subject: String,
+    template: String,
 }
 
 fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<(), String> {
     if observed.subject != identity.authenticode_subject {
         return Err("Windows validated the MSI signature, but its certificate subject differs from the catalog.".into());
+    }
+    if !observed.template.split_once(';').is_some_and(|(arch, _)| arch.eq_ignore_ascii_case("x64")) {
+        return Err("The signed package is not a Windows x64 MSI.".into());
     }
     if Some(observed.publisher.as_str()) != app.msi_publisher
         || observed.name != app.name
@@ -107,11 +114,14 @@ mod tests {
             upgrade: format!("{{{}}}", identity.upgrade_code),
             version: "0.1.0".into(),
             subject: "CN=Other".into(),
+            template: "x64;1033".into(),
         };
         assert!(compare(&observed, app, &identity, "0.1.0").unwrap_err().contains("certificate subject"));
         observed.subject = identity.authenticode_subject.clone();
         assert!(compare(&observed, app, &identity, "0.1.0").is_ok());
         assert!(compare(&observed, app, &identity, "0.1.1").is_err());
+        observed.template = "Intel;1033".into();
+        assert!(compare(&observed, app, &identity, "0.1.0").unwrap_err().contains("Windows x64 MSI"));
     }
 
     #[test]
