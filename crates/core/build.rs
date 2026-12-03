@@ -340,7 +340,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             write!(details, "], shots: &[")?;
             for s in &d.shots {
-                write!(details, "shot({:?}, {:?}),", s.key, s.caption)?;
+                write!(details, "Shot {{ key: {:?}, caption: {:?} }},", s.key, s.caption)?;
             }
             writeln!(details, "] }},")?;
         }

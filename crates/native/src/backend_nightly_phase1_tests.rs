@@ -356,13 +356,13 @@ fn real_sweep_lists_catalog_even_when_the_github_budget_is_spent() {
     let verified = crate::nightly::verified_descriptor(app(), release, &body, platform).unwrap().unwrap();
     shared.nightly_verified.lock().unwrap().insert(app().id.into(), verified);
     *shared.nightly_catalog_fixture.lock().unwrap() = Some(feed);
-    let cad = CraftApp::by_id("cadcraft").unwrap();
+    let cad = CraftApp::by_id("designcraft").unwrap();
     shared.manifest.lock().unwrap().apps.insert(
         cad.id.into(),
         crate::manifest::Record {
             version: "1.0.0".into(),
             kind: PackageKind::TarGz,
-            path: paths.apps().join("cadcraft/cadcraft"),
+            path: paths.apps().join("designcraft/designcraft"),
             installed_at: now,
             files: vec![],
             needs_root: false,

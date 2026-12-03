@@ -162,7 +162,7 @@ mod tests {
     use super::*;
 
     fn solidcraft() -> &'static CraftApp {
-        CraftApp::by_id("solidcraft").unwrap()
+        artcraft_launcher_core::test_catalog::app("solidcraft").unwrap()
     }
 
     fn success(output: impl Into<String>) -> crate::process::RunOutput {

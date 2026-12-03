@@ -499,6 +499,15 @@ pub struct Capabilities {
 
 /// The UI's view of a backend.
 pub trait Backend {
+    /// Entries presented by this backend, in display order.
+    fn catalog_apps(&self) -> &'static [crate::CraftApp] {
+        crate::hosted_catalog::apps()
+    }
+
+    fn catalog_details(&self, id: &str) -> Option<&'static crate::details::AppDetails> {
+        crate::details::AppDetails::by_id(id)
+    }
+
     /// Fetch one read-only marketplace page when the user opens Extensions.
     fn extension_catalog(&self, _offset: u32) -> Result<crate::extensions::CatalogReply, String> {
         Err("Marketplace browsing is unavailable.".to_owned())
