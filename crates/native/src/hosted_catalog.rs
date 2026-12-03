@@ -196,13 +196,13 @@ fn still_installed(identity: &artcraft_launcher_core::hosted_catalog::CommunityI
     #[cfg(windows)]
     {
         // If detection itself failed, preserve the inactive card so the user can still manage the copy.
-        return crate::install::community_msi::related_products(identity).map_or_else(
+        crate::install::community_msi::related_products(identity).map_or_else(
             |why| {
                 log::warn!("could not check a removed catalog application: {why}");
                 true
             },
             |products| !products.is_empty(),
-        );
+        )
     }
     #[cfg(not(windows))]
     {
