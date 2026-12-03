@@ -2489,10 +2489,8 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> = artcraft_launcher_core::hosted_catalog::apps()
-            .iter()
-            .filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some())
-            .collect();
+        let apps: Vec<_> =
+            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
         let (outside, inside) = apps
             .iter()
             .zip(apps.iter().cycle().skip(1))
@@ -2537,10 +2535,8 @@ fn search_popup_drawer_keeps_neighbours_after_hiding_its_app() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> = artcraft_launcher_core::hosted_catalog::apps()
-            .iter()
-            .filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some())
-            .collect();
+        let apps: Vec<_> =
+            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
         apps.iter()
             .zip(apps.iter().cycle().skip(1))
             .find(|(a, b)| !visible.contains(&a.id) && visible.contains(&b.id))
@@ -5162,7 +5158,7 @@ fn available_apps_keep_their_brand_icon_before_and_after_hover() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.set_size(egui::vec2(1180.0, 1100.0));
     h.run_steps(8);
-    let icon = h.get_by_label("CADCraft icon").rect();
+    let icon = h.get_by_label("DesignCraft icon").rect();
     // The most colourful pixel in the icon: how far apart its red, green and blue are.
     let colour = |h: &mut Harness<'_, Option<LauncherUi>>| {
         let image = h.render().unwrap();
