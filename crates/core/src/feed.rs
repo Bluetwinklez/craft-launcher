@@ -902,15 +902,15 @@ repo = "storytold/photocraft"
 
 [launcher]
 id = "artcraft-launcher"
-repo = "storytold/craft-launcher"
+repo = "Bluetwinklez/craft-launcher"
 [launcher.releases.stable]
 tag = "v0.20.4"
 version = "0.20.4"
-html_url = "https://github.com/storytold/craft-launcher/releases/tag/v0.20.4"
+html_url = "https://github.com/Bluetwinklez/craft-launcher/releases/tag/v0.20.4"
 prerelease = false
 [[launcher.releases.stable.assets]]
-name = "artcraft-launcher-0.20.4-macos-universal.dmg"
-download_url = "https://github.com/storytold/craft-launcher/releases/download/v0.20.4/artcraft-launcher-0.20.4-macos-universal.dmg"
+name = "craft-hub-0.20.4-macos-universal.dmg"
+download_url = "https://github.com/Bluetwinklez/craft-launcher/releases/download/v0.20.4/craft-hub-0.20.4-macos-universal.dmg"
 sha256 = "{HASH}"
 
 [[apps]]
