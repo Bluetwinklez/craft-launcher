@@ -79,7 +79,7 @@ pub fn artcraft_logo(dark_background: bool) -> ImageSource<'static> {
 /// The ArtCraft wordmark's width / height (its SVG view box: 1038.05 × 108).
 pub const ARTCRAFT_LOGO_ASPECT: f32 = 1038.05 / 108.0;
 
-/// A social service's logo (Simple Icons, white, for tinting), by its name in `catalog::SOCIAL`.
+/// A social service's logo (Simple Icons, white, for tinting).
 pub fn social(service: &str) -> Option<ImageSource<'static>> {
     Some(match service {
         "X" => egui::include_image!("../../../assets/social/x.svg"),
