@@ -78,10 +78,6 @@ pub trait Host {
     fn default_install_folder(&mut self, _kind: PackageKind, _arch: Option<Arch>) -> Option<String> {
         None
     }
-    /// The URL to open when Discord is clicked. Defaults to the web link.
-    fn discord_url(&self) -> &'static str {
-        artcraft_launcher_core::catalog::DISCORD_URL
-    }
     /// Quit the launcher for real (not just hide to the tray).
     fn quit(&mut self) {}
 }

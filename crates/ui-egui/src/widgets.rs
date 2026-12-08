@@ -428,11 +428,9 @@ pub fn window_edges(ctx: &egui::Context) {
 ///
 /// Release assets, release pages and feed links all come from the network, so every external
 /// opener goes through the same check as [`release::safe_web_link`](artcraft_launcher_core::release::safe_web_link).
-/// The one intentional non-https target is the exact Discord app deep link, which the desktop
-/// shell intercepts and opens through the system opener with a web fallback; arbitrary custom
-/// schemes stay refused.
+/// Arbitrary custom schemes stay refused.
 pub(crate) fn external_link_allowed(url: &str) -> bool {
-    artcraft_launcher_core::release::safe_web_link(url) || url == artcraft_launcher_core::catalog::DISCORD_APP_URL
+    artcraft_launcher_core::release::safe_web_link(url)
 }
 
 /// Opens a UI link only after [`external_link_allowed`]; anything else is logged and dropped.
@@ -1495,7 +1493,7 @@ mod tests {
 
     /// Every external opener goes through `open_external_link`; a release asset URL carrying an
     /// opener metacharacter must never reach egui's open command, while a plain https release
-    /// URL and the exact Discord app deep link still do.
+    /// URL still does.
     #[test]
     fn external_openers_refuse_hostile_urls() {
         let ctx = egui::Context::default();
@@ -1519,9 +1517,6 @@ mod tests {
             open_external_link(&ctx, hostile);
         }
         assert!(opened_urls(&ctx).is_empty(), "hostile URLs reached the opener: {:?}", opened_urls(&ctx));
-
-        open_external_link(&ctx, artcraft_launcher_core::catalog::DISCORD_APP_URL);
-        assert_eq!(opened_urls(&ctx), vec![artcraft_launcher_core::catalog::DISCORD_APP_URL.to_string()]);
     }
 
     /// Each glyph must be distinct geometry, not the same fallback shape for every variant.
