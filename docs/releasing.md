@@ -58,3 +58,28 @@ The signed release catalog supplies stable release and Nightly discovery informa
 Nightly installation/update checks intentionally still use the GitHub Nightly verifier, which
 validates the platform-specific descriptor and checksums and retains the existing scheduling
 and rollback protections. A signed discovery entry alone is not permission to install a Nightly.
+
+## Continuous updates
+
+Every push to `main` (ignoring `*.md` and `docs/**`) runs `.github/workflows/continuous.yml` and
+publishes a `v1.0.<run>` GitHub Release for Windows x64. The workflow signs `SHA256SUMS.txt` into
+`SHA256SUMS.txt.sig` using the `CRAFT_HUB_UPDATE_KEY` repository secret (an Ed25519 private key in
+PEM format) and keeps the 5 newest `v1.0.*` releases.
+
+Craft Hub copies installed via the MSI verify `SHA256SUMS.txt.sig` against the embedded
+`crates/native/update-public-key.pem` public key, silently install the new MSI, and relaunch.
+
+To generate and configure the signing key:
+
+```sh
+openssl genpkey -algorithm ed25519 -out craft-hub-update.key
+openssl pkey -in craft-hub-update.key -pubout -out crates/native/update-public-key.pem
+gh secret set CRAFT_HUB_UPDATE_KEY < craft-hub-update.key
+```
+
+Move `craft-hub-update.key` to a secure offline location afterward and never commit it.
+
+If `CRAFT_HUB_UPDATE_KEY` is not set, the workflow emits a warning and uploads the build as a
+workflow artifact without publishing a release. The tagged `vX.Y.Z` draft release flow
+(`.github/workflows/release.yml`) remains unchanged.
+

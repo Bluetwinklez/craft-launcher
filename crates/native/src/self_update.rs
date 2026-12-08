@@ -1,49 +1,74 @@
-//! Craft Hub updating itself.
-//!
-//! Delegated to [`craft_update::self_update`], but switched off ([`SELF_UPDATE_ENABLED`]): the
-//! publisher fix it needs (storytold/craft-libs#5199) is not released yet, and craft-update's
-//! built-in launcher identity points at the official ArtCraft Launcher. Until then Craft Hub never
-//! asks that source, and the user downloads a new Craft Hub from [`RELEASES_URL`] by hand.
+//! Craft Hub's signed Windows MSI updates.
 
 use std::ffi::OsString;
+use std::fs;
+#[cfg(any(windows, test))]
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use artcraft_launcher_core::PackageKind;
-use artcraft_launcher_core::platform::Platform;
+use artcraft_launcher_core::platform::{Arch, Os, Platform};
 use artcraft_launcher_core::protocol::JobPhase;
 use artcraft_launcher_core::release::Release;
 use artcraft_launcher_core::version::Version;
+#[cfg(any(windows, test))]
+use ed25519_dalek::Signature;
+use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
 
 use crate::http::{Http, Stop};
 use crate::paths::Paths;
 
 pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
-/// Whether Craft Hub replaces itself. Off until it can update from its own repository.
-pub const SELF_UPDATE_ENABLED: bool = false;
+const APPLY_FLAG: &str = "--craft-hub-apply-update";
+const UPDATE_PUBLIC_KEY_PEM: &str = include_str!("../update-public-key.pem");
+#[cfg(windows)]
+const SUMS_FILE: &str = "SHA256SUMS.txt";
+#[cfg(windows)]
+const SIGNATURE_FILE: &str = "SHA256SUMS.txt.sig";
 
-/// Where a new Craft Hub is downloaded by hand while [`SELF_UPDATE_ENABLED`] is off.
+/// Where to download a new Craft Hub by hand.
 pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/craft-launcher/releases";
 
-/// The version this launcher counts as (see [`PRETEND_VAR`]).
+/// Returns the launcher version, including the development override.
 pub fn current_version() -> Option<Version> {
     craft_update::self_update::current_version(&craft_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
 }
 
-/// How this copy is installed, if it's one the launcher knows how to replace.
+fn update_key() -> Option<VerifyingKey> {
+    VerifyingKey::from_public_key_pem(UPDATE_PUBLIC_KEY_PEM).ok()
+}
+
+/// Finds the MSI-installed copy for this user.
+#[cfg(windows)]
 pub fn current() -> Option<Install> {
-    if !SELF_UPDATE_ENABLED {
-        return None;
-    }
-    craft_update::self_update::current(&craft_update::suite::LAUNCHER)
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+
+    let exe = std::env::current_exe().ok()?;
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Bluetwinklez\Craft Hub").ok()?;
+    let install_dir: OsString = key.get_value("InstallDir").ok()?;
+    msi_install_at(&exe, Some(Path::new(&install_dir)))
 }
 
-/// Whether this copy can update itself: [`current`] finds it and, on Windows, it is signed.
+#[cfg(not(windows))]
+pub fn current() -> Option<Install> {
+    None
+}
+
+#[cfg(any(windows, test))]
+fn msi_install_at(exe: &Path, install_dir: Option<&Path>) -> Option<Install> {
+    #[cfg(windows)]
+    use dunce::canonicalize;
+    #[cfg(not(windows))]
+    use std::fs::canonicalize;
+
+    let exe_dir = canonicalize(exe.parent()?).ok()?;
+    let install_dir = canonicalize(install_dir?).ok()?;
+    (exe_dir == install_dir).then(|| Install::Msi(exe.to_path_buf()))
+}
+
 pub fn is_self_updating() -> bool {
-    SELF_UPDATE_ENABLED && craft_update::self_update::is_self_updating(&craft_update::suite::LAUNCHER)
-}
-
-fn to_update_paths(paths: &Paths) -> craft_update::Paths {
-    craft_update::Paths { data: paths.data.clone(), cache: paths.cache.clone() }
+    matches!(current(), Some(Install::Msi(_))) && update_key().is_some()
 }
 
 /// craft-update's copy of `release`, read from `repo` (`""` for the launcher's own). craft-update
@@ -83,83 +108,148 @@ fn to_update_platform(platform: Platform) -> craft_update::Platform {
     }
 }
 
-/// Whether `release` is the version this launcher just updated itself to.
+/// Whether this release was scheduled in the past ten minutes.
 pub fn just_updated_to(paths: &Paths, release: &Release) -> bool {
-    let update_paths = to_update_paths(paths);
-    let update_release = to_update_release(release, "");
-    craft_update::self_update::just_updated_to(&update_paths, &update_release)
+    let marker = paths.data.join("launcher-update").join("scheduled.txt");
+    fs::metadata(&marker)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|age| age < Duration::from_secs(10 * 60))
+        && fs::read_to_string(marker).is_ok_and(|tag| tag == release.tag)
 }
 
-/// The error of the last update, if it failed, once.
+/// Returns the most recent update failure once.
 pub fn take_failure(paths: &Paths) -> Option<String> {
-    let update_paths = to_update_paths(paths);
-    craft_update::self_update::take_failure(&update_paths)
+    let marker = paths.data.join("launcher-update").join("failed.txt");
+    let message = fs::read_to_string(&marker).ok()?;
+    fs::remove_file(marker).ok()?;
+    Some(message)
 }
 
-/// Downloads `release`, read from `repo` (the launcher's, or the one the feed renamed it to), for
-/// `platform`, puts it in place and starts the helper that relaunches it once this process has
-/// exited. On success the caller must quit promptly. `last` is called once the download is ready
-/// and returns when the launcher may replace itself and restart.
+fn manual_update_error() -> String {
+    format!("Craft Hub updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
+}
+
+fn msi_name(release: &Release, platform: Platform) -> Option<String> {
+    let arch = match (platform.os, platform.arch) {
+        (Os::Windows, Arch::X64) => "x64",
+        (Os::Windows, Arch::Arm64) => "arm64",
+        _ => return None,
+    };
+    let version = release.tag.strip_prefix('v').unwrap_or(&release.tag);
+    Some(format!("craft-hub-{version}-windows-{arch}.msi"))
+}
+
+#[cfg(any(windows, test))]
+fn verified_sha256(sums: &[u8], sig: &[u8], key: &VerifyingKey, name: &str) -> Result<String, String> {
+    let raw = sig.try_into().map_err(|_| "The update signature must be 64 bytes.")?;
+    key.verify_strict(sums, &Signature::from_bytes(raw)).map_err(|_| "The update checksum list has an invalid signature.")?;
+    let text = std::str::from_utf8(sums).map_err(|_| "The update checksum list is not valid UTF-8.")?;
+    for line in text.lines() {
+        let Some((hash, entry)) = line.split_once(' ') else { continue };
+        let entry = match entry.strip_prefix(' ') {
+            Some(entry) => entry.strip_prefix('*').unwrap_or(entry),
+            None => match entry.strip_prefix('*') {
+                Some(entry) => entry,
+                None => continue,
+            },
+        };
+        if entry != name {
+            continue;
+        }
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+            return Err(format!("The update checksum for {name} is invalid."));
+        }
+        return Ok(hash.to_owned());
+    }
+    Err(format!("The signed update checksum list does not contain {name}."))
+}
+
+/// Downloads the signed MSI and schedules installation after this process exits.
 #[allow(clippy::too_many_arguments)]
 pub fn update(
     install: &Install,
     release: &Release,
     repo: &str,
     platform: Platform,
-    _http: &Http,
+    http: &Http,
     paths: &Paths,
     stop: &Stop,
     phase: &mut dyn FnMut(JobPhase),
     last: &dyn Fn() -> Result<(), String>,
 ) -> Result<(), String> {
-    if !SELF_UPDATE_ENABLED {
-        return Err(format!("Craft Hub doesn't update itself yet. Download the new version from {RELEASES_URL}"));
-    }
-    run_update(install, release, repo, platform, paths, stop, phase, last)
-}
-
-/// [`update`] without the [`SELF_UPDATE_ENABLED`] switch.
-#[allow(clippy::too_many_arguments)]
-fn run_update(
-    install: &Install,
-    release: &Release,
-    repo: &str,
-    platform: Platform,
-    paths: &Paths,
-    stop: &Stop,
-    phase: &mut dyn FnMut(JobPhase),
-    last: &dyn Fn() -> Result<(), String>,
-) -> Result<(), String> {
-    let update_release = to_update_release(release, repo);
-    let update_platform = to_update_platform(platform);
-    let update_paths = to_update_paths(paths);
-    let update_http = craft_update::Http::new("Craft-Hub/SelfUpdate")?;
-    let mut update_phase = |p: craft_update::JobPhase| {
-        phase(match p {
-            craft_update::JobPhase::Downloading { done, total } => JobPhase::Downloading { done, total },
-            craft_update::JobPhase::Reconnecting { done, total } => JobPhase::Reconnecting { done, total },
-            craft_update::JobPhase::Waiting => JobPhase::Waiting,
-            craft_update::JobPhase::Verifying => JobPhase::Verifying,
-            craft_update::JobPhase::Installing => JobPhase::Installing,
-            craft_update::JobPhase::Removing => JobPhase::Removing,
-        });
+    let (Install::Msi(exe), Some(key)) = (install, update_key()) else {
+        return Err(manual_update_error());
     };
-    craft_update::self_update::update(
-        &craft_update::suite::LAUNCHER,
-        install,
-        &update_release,
-        update_platform,
-        &update_http,
-        &update_paths,
-        stop,
-        &mut update_phase,
-        last,
-        Some(env!("CARGO_PKG_VERSION")),
-    )
+
+    #[cfg(not(windows))]
+    {
+        let _ = (exe, key, release, repo, platform, http, paths, stop, phase, last);
+        Err(format!("Craft Hub self-update is available only on Windows. Download the new version from {RELEASES_URL}"))
+    }
+
+    #[cfg(windows)]
+    {
+        use crate::http::Transfer;
+        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::valid_tag};
+
+        if !valid_tag(&release.tag) {
+            return Err("The Craft Hub release tag is invalid.".into());
+        }
+        let name = msi_name(release, platform).ok_or("No Craft Hub MSI is available for this platform.")?;
+        let repo = if repo.is_empty() { LAUNCHER_REPO } else { repo };
+        let prefix = format!("https://github.com/{repo}/releases/download/{}/", release.tag);
+
+        let sums = http.get_bytes(&format!("{prefix}{SUMS_FILE}"), 64 * 1024)?.ok_or("The update checksum list was not found.")?;
+        let sig = http.get_bytes(&format!("{prefix}{SIGNATURE_FILE}"), 1024)?.ok_or("The update signature was not found.")?;
+        let sha = verified_sha256(&sums, &sig, &key, &name)?;
+        let msi = paths.cache.join("launcher-update").join(&name);
+        http.download(&format!("{prefix}{name}"), &msi, 0, &sha, stop, &mut |transfer| {
+            phase(match transfer {
+                Transfer::Bytes { done, total } => JobPhase::Downloading { done, total },
+                Transfer::Reconnecting { done, total } => JobPhase::Reconnecting { done, total },
+            });
+        })?;
+        phase(JobPhase::Verifying);
+        last()?;
+
+        schedule_update(paths, &release.tag, &msi, exe, &sums, &sig)
+    }
 }
 
-/// The package format updating `install` downloads: the one it was installed from. Mirrors the
-/// private `Install::kind` in `craft_update::self_update`, which picks the update's asset by it.
+#[cfg(windows)]
+fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8], sig: &[u8]) -> Result<(), String> {
+    use craft_update::process::{command, spawn_detached};
+
+    let helper_dir = paths.cache.join("launcher-update-helper");
+    match fs::remove_dir_all(&helper_dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("Could not remove the previous Craft Hub update helper: {error}")),
+    }
+    fs::create_dir_all(&helper_dir).map_err(|error| format!("Could not create the Craft Hub update helper folder: {error}"))?;
+    let helper = helper_dir.join("craft-hub-updater.exe");
+    let current_exe = std::env::current_exe().map_err(|error| format!("Could not locate Craft Hub: {error}"))?;
+    fs::copy(current_exe, &helper).map_err(|error| format!("Could not copy the Craft Hub update helper: {error}"))?;
+    fs::write(helper_dir.join(SUMS_FILE), sums).map_err(|error| format!("Could not stage the update checksum list: {error}"))?;
+    fs::write(helper_dir.join(SIGNATURE_FILE), sig).map_err(|error| format!("Could not stage the update signature: {error}"))?;
+
+    let update_dir = paths.data.join("launcher-update");
+    fs::create_dir_all(&update_dir).map_err(|error| format!("Could not create the Craft Hub update state folder: {error}"))?;
+    let marker = update_dir.join("scheduled.txt");
+    fs::write(&marker, tag).map_err(|error| format!("Could not record the scheduled Craft Hub update: {error}"))?;
+
+    let mut cmd = command(&helper);
+    cmd.args(helper_args(std::process::id(), msi, exe));
+    if let Err(error) = spawn_detached(cmd) {
+        let _ = fs::remove_file(marker);
+        return Err(format!("Could not start the Craft Hub update helper: {error}"));
+    }
+    Ok(())
+}
+
+/// The package format used by this installation.
 pub fn kind(install: &Install) -> PackageKind {
     match update_kind(install) {
         craft_update::PackageKind::Msi => PackageKind::Msi,
@@ -188,82 +278,211 @@ fn update_kind(install: &Install) -> craft_update::PackageKind {
     }
 }
 
-/// Whether `release` has the file that updating `install` on `platform` downloads ([`kind`]),
-/// picked as [`update`] picks it. The pick reads only the file names, so the repo is left empty.
+/// Whether the release includes a package for this installation.
 pub fn installs_from(install: &Install, release: &Release, platform: Platform) -> bool {
+    if matches!(install, Install::Msi(_)) {
+        return msi_name(release, platform).is_some_and(|name| release.assets.iter().any(|asset| asset.name == name));
+    }
     let app = &craft_update::suite::LAUNCHER;
     craft_update::pick_asset(&to_update_release(release, ""), &[app.id], to_update_platform(platform), &[update_kind(install)]).is_some()
 }
 
-/// Finishes an update when this program was started as the update helper.
+#[cfg(any(windows, test))]
+fn helper_args(pid: u32, msi: &Path, exe: &Path) -> Vec<OsString> {
+    vec![APPLY_FLAG.into(), pid.to_string().into(), msi.into(), exe.into()]
+}
+
+#[cfg(any(windows, test))]
+fn parse_helper_args(args: &[OsString]) -> Option<(u32, PathBuf, PathBuf)> {
+    let [flag, pid, msi, exe] = args else { return None };
+    let pid = pid.to_str()?.parse().ok()?;
+    if flag != APPLY_FLAG || pid == 0 || msi.is_empty() || exe.is_empty() {
+        return None;
+    }
+    Some((pid, PathBuf::from(msi), PathBuf::from(exe)))
+}
+
+/// Finishes an update when invoked as the update helper.
 pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
-    craft_update::self_update::finish(&craft_update::suite::LAUNCHER, args)
+    if args.first().is_none_or(|arg| arg != APPLY_FLAG) {
+        return None;
+    }
+
+    #[cfg(not(windows))]
+    {
+        Some(Err("The Craft Hub MSI update helper requires Windows.".into()))
+    }
+
+    #[cfg(windows)]
+    {
+        use craft_update::process::{command, spawn_detached};
+
+        let Some((pid, msi, exe)) = parse_helper_args(args) else {
+            return Some(Err("The Craft Hub update helper received invalid arguments.".into()));
+        };
+        let result = apply_msi(pid, &msi);
+        if let Err(error) = &result {
+            record_failure(error);
+        }
+        let restart = spawn_detached(command(exe)).map_err(|error| format!("Could not restart Craft Hub: {error}"));
+        if result.is_ok()
+            && let Err(error) = &restart
+        {
+            record_failure(error);
+        }
+        Some(result.and(restart))
+    }
+}
+
+#[cfg(windows)]
+fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::process::Command;
+
+    if !craft_update::process::wait_for_exit(pid, Duration::from_secs(60)) {
+        return Err("Craft Hub did not exit within 60 seconds. The update was not installed.".into());
+    }
+    let key = update_key().ok_or_else(manual_update_error)?;
+    let helper = std::env::current_exe().map_err(|error| format!("Could not locate the Craft Hub update helper: {error}"))?;
+    let staging = helper.parent().ok_or("The Craft Hub update helper has no parent directory.")?;
+    let sums = fs::read(staging.join(SUMS_FILE)).map_err(|error| format!("Could not read the staged update checksum list: {error}"))?;
+    let sig = fs::read(staging.join(SIGNATURE_FILE)).map_err(|error| format!("Could not read the staged update signature: {error}"))?;
+    let name = msi.file_name().and_then(|name| name.to_str()).ok_or("The Craft Hub MSI filename is invalid.")?;
+    let sha = verified_sha256(&sums, &sig, &key, name)?;
+
+    // Hold the verified MSI open with read sharing only while Windows Installer uses it.
+    const FILE_SHARE_READ: u32 = 1;
+    let _msi = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(msi)
+        .map_err(|error| format!("Could not open the Craft Hub MSI: {error}"))?;
+    if crate::http::sha256_file(msi)? != sha {
+        return Err("The Craft Hub MSI does not match the signed update checksum.".into());
+    }
+
+    let system = winsafe::GetSystemDirectory().map_err(|error| format!("Could not locate Windows Installer: {error}"))?;
+    let status = Command::new(PathBuf::from(system).join("msiexec.exe"))
+        .arg("/i")
+        .arg(msi)
+        .args(["/qn", "/norestart"])
+        .status()
+        .map_err(|error| format!("Could not run Windows Installer for the Craft Hub update: {error}"))?;
+    match status.code() {
+        Some(0 | 3010 | 1641) => Ok(()),
+        _ => Err(format!("Windows Installer could not apply the Craft Hub update ({status}).")),
+    }
+}
+
+#[cfg(windows)]
+fn record_failure(error: &str) {
+    let write_failure = || {
+        let dir = Paths::new()?.data.join("launcher-update");
+        fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("failed.txt"), error)).map_err(|err| err.to_string())
+    };
+    if let Err(err) = write_failure() {
+        log::warn!("Could not record the Craft Hub update failure: {err}");
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
 
-    /// Craft Hub must not find a copy to replace, nor report itself as self-updating, while the
-    /// official launcher's update identity is the only one craft-update knows.
+    const MSI: &str = "craft-hub-1.0.42-windows-x64.msi";
+    const HASH: &str = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+
     #[test]
-    fn craft_hub_never_replaces_itself_from_the_official_source() {
-        assert!(current().is_none());
-        assert!(!is_self_updating());
-        assert!(!RELEASES_URL.contains("storytold"));
+    fn signed_checksum_requires_an_exact_msi_name() {
+        let key = SigningKey::from_bytes(&[7u8; 32]);
+        let other = SigningKey::from_bytes(&[8u8; 32]);
+        let sums = format!("{HASH}  {MSI}.bak\n{HASH}  *{MSI}\r\n");
+        let sig = key.sign(sums.as_bytes()).to_bytes();
+        let public = key.verifying_key();
+        assert_eq!(verified_sha256(sums.as_bytes(), &sig, &public, MSI), Ok(HASH.to_owned()));
+        assert!(verified_sha256(sums.as_bytes(), &sig, &other.verifying_key(), MSI).is_err());
+        assert!(verified_sha256(sums.as_bytes(), &sig[..63], &public, MSI).is_err());
+        assert!(verified_sha256(sums.as_bytes(), &sig, &public, "unlisted.msi").is_err());
+        let mut changed = sums.into_bytes();
+        changed[0] = b'b';
+        assert!(verified_sha256(&changed, &sig, &public, MSI).is_err());
     }
 
-    /// craft-update downloads only links in the repository the release was read from: a release
-    /// read from the repository the feed renamed the launcher's to passes when it carries that
-    /// repository, and is refused as the launcher's own.
     #[test]
-    fn the_update_checks_links_against_the_repo_the_release_came_from() {
-        let app = &craft_update::suite::LAUNCHER;
-        let sums = |name: &str| [("a".repeat(64), name.to_string())];
-        let renamed = artcraft_launcher_core::release::release_from_sums(
-            "storytold/artcraft-launcher-next",
-            "v0.9.0",
-            &sums("artcraft-launcher-0.9.0-linux-x86_64.AppImage"),
-        );
-        let carried = to_update_release(&renamed, "storytold/artcraft-launcher-next");
-        assert!(craft_update::install::check_download_link(app, &carried, &carried.assets[0]).is_ok());
-        let own = to_update_release(&renamed, "");
-        assert!(craft_update::install::check_download_link(app, &own, &own.assets[0]).is_err());
-
-        let launcher = artcraft_launcher_core::release::release_from_sums(app.repo, "v0.9.0", &sums("artcraft-launcher-0.9.0-linux-x86_64.AppImage"));
-        let launcher = to_update_release(&launcher, app.repo);
-        assert!(craft_update::install::check_download_link(app, &launcher, &launcher.assets[0]).is_ok());
+    fn signed_checksum_rejects_invalid_hex() {
+        let key = SigningKey::from_bytes(&[7u8; 32]);
+        for hash in ["abcd".to_owned(), "g".repeat(64), HASH.to_ascii_uppercase()] {
+            let sums = format!("{hash} *{MSI}\n");
+            let sig = key.sign(sums.as_bytes()).to_bytes();
+            assert!(verified_sha256(sums.as_bytes(), &sig, &key.verifying_key(), MSI).is_err());
+        }
     }
 
-    /// The update downloads the file for this platform in the format the copy was installed from,
-    /// so a release without that file offers the download instead: an AppImage-only release for
-    /// an MSI copy, an MSI for another architecture, or an MSI for a portable copy.
     #[test]
-    fn a_release_without_the_installed_format_for_this_platform_does_not_install() {
-        use artcraft_launcher_core::platform::{Arch, Os};
-        use std::path::PathBuf;
-        let app = &craft_update::suite::LAUNCHER;
-        let release = |names: &[&str]| {
-            let sums: Vec<(String, String)> = names.iter().map(|n| ("a".repeat(64), (*n).to_string())).collect();
-            artcraft_launcher_core::release::release_from_sums(app.repo, "v0.9.0", &sums)
-        };
-        let windows_x64 = Platform { os: Os::Windows, arch: Arch::X64 };
-        let msi = Install::Msi(PathBuf::new());
-        let portable = Install::Portable(PathBuf::new());
+    fn helper_arguments_round_trip_and_reject_malformed_input() {
+        let msi = Path::new("update folder").join(MSI);
+        let exe = Path::new("Craft Hub").join("craft-hub.exe");
+        let args = helper_args(42, &msi, &exe);
+        assert_eq!(parse_helper_args(&args), Some((42, msi, exe)));
+        assert!(parse_helper_args(&args[..3]).is_none());
+        for (index, invalid) in [(0, "--other-flag"), (1, "invalid"), (1, "0"), (2, ""), (3, "")] {
+            let mut malformed = args.clone();
+            malformed[index] = invalid.into();
+            assert!(parse_helper_args(&malformed).is_none());
+        }
+        assert!(finish(&["--other-flag".into()]).is_none());
+    }
 
-        let with_msi = release(&["artcraft-launcher-0.9.0-windows-x64.msi"]);
-        assert!(installs_from(&msi, &with_msi, windows_x64));
-        let appimage_only = release(&["artcraft-launcher-0.9.0-linux-x86_64.AppImage"]);
-        assert!(!installs_from(&msi, &appimage_only, windows_x64));
-        let other_arch = release(&["artcraft-launcher-0.9.0-windows-arm64.msi"]);
-        assert!(!installs_from(&msi, &other_arch, windows_x64));
-        assert!(installs_from(&msi, &other_arch, Platform { os: Os::Windows, arch: Arch::Arm64 }));
-        assert!(!installs_from(&portable, &with_msi, windows_x64));
+    fn windows(arch: Arch) -> Platform {
+        Platform { os: Os::Windows, arch }
+    }
 
-        let linux_x64 = Platform { os: Os::Linux, arch: Arch::X64 };
-        let deb = Install::Package(craft_update::PackageKind::Deb, PathBuf::new());
-        assert!(installs_from(&Install::AppImage(PathBuf::new()), &appimage_only, linux_x64));
-        assert!(!installs_from(&deb, &appimage_only, linux_x64));
+    #[test]
+    fn msi_names_use_the_version_and_supported_windows_architecture() {
+        let release = Release { tag: "v1.0.42".into(), ..Release::default() };
+        assert_eq!(msi_name(&release, windows(Arch::X64)).as_deref(), Some(MSI));
+        assert_eq!(msi_name(&release, windows(Arch::Arm64)).as_deref(), Some("craft-hub-1.0.42-windows-arm64.msi"));
+        assert!(msi_name(&release, windows(Arch::X86)).is_none());
+        assert!(msi_name(&release, Platform { os: Os::Linux, arch: Arch::X64 }).is_none());
+    }
+
+    #[test]
+    fn msi_updates_require_the_craft_hub_msi_for_this_architecture() {
+        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
+
+        let release = |name: &str| release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), name.to_owned())]);
+        let install = Install::Msi(PathBuf::new());
+        assert!(installs_from(&install, &release(MSI), windows(Arch::X64)));
+        assert!(!installs_from(&install, &release(MSI), windows(Arch::Arm64)));
+        assert!(!installs_from(&install, &release("craft-hub-1.0.42-windows-x64-portable.zip"), windows(Arch::X64)));
+        assert!(!installs_from(&install, &release("artcraft-launcher-1.0.42-windows-x64.msi"), windows(Arch::X64)));
+    }
+
+    #[test]
+    fn msi_install_requires_the_registered_directory() -> std::io::Result<()> {
+        let installed = tempfile::tempdir()?;
+        let other = tempfile::tempdir()?;
+        let exe = installed.path().join("craft-hub.exe");
+        let mut trailing_separator = installed.path().as_os_str().to_os_string();
+        trailing_separator.push(std::path::MAIN_SEPARATOR_STR);
+        assert_eq!(msi_install_at(&exe, Some(installed.path())), Some(Install::Msi(exe.clone())));
+        assert_eq!(msi_install_at(&exe, Some(Path::new(&trailing_separator))), Some(Install::Msi(exe.clone())));
+        assert_eq!(msi_install_at(&exe, Some(other.path())), None);
+        assert_eq!(msi_install_at(&exe, None), None);
+        Ok(())
+    }
+
+    #[test]
+    fn the_placeholder_key_keeps_self_update_disabled() {
+        const PLACEHOLDER: &str = "# Craft Hub update key: not generated yet";
+        assert!(VerifyingKey::from_public_key_pem(PLACEHOLDER).is_err());
+        if UPDATE_PUBLIC_KEY_PEM.trim() == PLACEHOLDER {
+            assert!(update_key().is_none());
+            assert!(!is_self_updating());
+        } else {
+            assert!(update_key().is_some(), "The bundled update key must be a valid Ed25519 PEM.");
+        }
     }
 
     #[test]
@@ -282,103 +501,5 @@ mod tests {
         assert_eq!(kind(&Install::Flatpak), PackageKind::Flatpak);
         let standalone = if cfg!(windows) { PackageKind::PortableZip } else { PackageKind::TarGz };
         assert_eq!(kind(&Install::Standalone(PathBuf::new())), standalone);
-    }
-
-    #[test]
-    fn an_update_is_installable_only_when_the_release_has_its_file() {
-        use std::path::PathBuf;
-
-        use artcraft_launcher_core::release::Asset;
-        use artcraft_launcher_core::{Arch, Os};
-        // ArtCraft Launcher v0.19.0's files, without the signatures: macOS has only the disk
-        // image, and Windows has no x86 build.
-        let names = [
-            "artcraft-launcher-0.19.0-freebsd-aarch64.tar.gz",
-            "artcraft-launcher-0.19.0-freebsd-x86_64.tar.gz",
-            "artcraft-launcher-0.19.0-linux-aarch64.AppImage",
-            "artcraft-launcher-0.19.0-linux-aarch64.AppImage.zsync",
-            "artcraft-launcher-0.19.0-linux-aarch64.deb",
-            "artcraft-launcher-0.19.0-linux-aarch64.flatpak",
-            "artcraft-launcher-0.19.0-linux-aarch64.oci-manifest.json",
-            "artcraft-launcher-0.19.0-linux-aarch64.pkg.tar.zst",
-            "artcraft-launcher-0.19.0-linux-aarch64.rpm",
-            "artcraft-launcher-0.19.0-linux-aarch64.tar.gz",
-            "artcraft-launcher-0.19.0-linux-riscv64.deb",
-            "artcraft-launcher-0.19.0-linux-riscv64.rpm",
-            "artcraft-launcher-0.19.0-linux-riscv64.tar.gz",
-            "artcraft-launcher-0.19.0-linux-x86_64.AppImage",
-            "artcraft-launcher-0.19.0-linux-x86_64.AppImage.zsync",
-            "artcraft-launcher-0.19.0-linux-x86_64.deb",
-            "artcraft-launcher-0.19.0-linux-x86_64.flatpak",
-            "artcraft-launcher-0.19.0-linux-x86_64.oci-manifest.json",
-            "artcraft-launcher-0.19.0-linux-x86_64.pkg.tar.zst",
-            "artcraft-launcher-0.19.0-linux-x86_64.rpm",
-            "artcraft-launcher-0.19.0-linux-x86_64.tar.gz",
-            "artcraft-launcher-0.19.0-macos-universal.dmg",
-            "artcraft-launcher-0.19.0-windows-arm64-portable.zip",
-            "artcraft-launcher-0.19.0-windows-arm64.msi",
-            "artcraft-launcher-0.19.0-windows-x64-portable.zip",
-            "artcraft-launcher-0.19.0-windows-x64.msi",
-            "artcraft-launcher-web-0.19.0.zip",
-            "SHA256SUMS.txt",
-        ];
-        let release = Release {
-            assets: names.iter().map(|n| Asset { name: (*n).into(), size: 1, url: format!("https://example.invalid/{n}"), sha256: None }).collect(),
-            ..Release::default()
-        };
-        let mac = Platform { os: Os::MacOs, arch: Arch::Arm64 };
-        assert!(installs_from(&Install::MacApp(PathBuf::new()), &release, mac));
-        if !cfg!(windows) {
-            assert!(!installs_from(&Install::Standalone(PathBuf::new()), &release, mac));
-            let linux = Platform { os: Os::Linux, arch: Arch::X64 };
-            assert!(installs_from(&Install::Standalone(PathBuf::new()), &release, linux));
-            assert!(installs_from(&Install::AppImage(PathBuf::new()), &release, linux));
-            assert!(installs_from(&Install::Package(craft_update::PackageKind::Deb, PathBuf::new()), &release, linux));
-            let riscv = Platform { os: Os::Linux, arch: Arch::Riscv64 };
-            assert!(!installs_from(&Install::AppImage(PathBuf::new()), &release, riscv));
-        }
-        let windows = |arch| Platform { os: Os::Windows, arch };
-        assert!(installs_from(&Install::Msi(PathBuf::new()), &release, windows(Arch::X64)));
-        assert!(installs_from(&Install::Portable(PathBuf::new()), &release, windows(Arch::X64)));
-        assert!(!installs_from(&Install::Msi(PathBuf::new()), &release, windows(Arch::X86)));
-        assert!(!installs_from(&Install::Portable(PathBuf::new()), &release, windows(Arch::X86)));
-        assert!(!installs_from(&Install::MacApp(PathBuf::new()), &Release::default(), mac));
-        // The file is looked for by the update's own rules, which don't take this spelling.
-        let name = "artcraft-launcher_0.18.0_x86_64.msi";
-        let other = Release {
-            assets: vec![Asset { name: name.into(), size: 1, url: format!("https://example.invalid/{name}"), sha256: None }],
-            ..Release::default()
-        };
-        assert!(!installs_from(&Install::Msi(PathBuf::new()), &other, windows(Arch::X64)));
-    }
-
-    #[test]
-    fn installs_from_looks_for_the_format_the_update_downloads() {
-        use std::path::PathBuf;
-
-        use artcraft_launcher_core::{Arch, Os};
-        // `update` names the format it looked for when the release has no file for it, so an
-        // empty release shows which format craft-update picks for each kind of copy.
-        let dir = tempfile::tempdir().unwrap();
-        let paths = Paths { data: dir.path().join("data"), cache: dir.path().join("cache") };
-        let platform = Platform { os: Os::Linux, arch: Arch::X64 };
-        let mut installs = vec![
-            Install::MacApp(PathBuf::new()),
-            Install::Msi(PathBuf::new()),
-            Install::Portable(PathBuf::new()),
-            Install::AppImage(PathBuf::new()),
-            Install::Flatpak,
-            Install::Standalone(PathBuf::new()),
-        ];
-        for kind in
-            [craft_update::PackageKind::Deb, craft_update::PackageKind::Rpm, craft_update::PackageKind::ArchPkg, craft_update::PackageKind::TarGz]
-        {
-            installs.push(Install::Package(kind, PathBuf::new()));
-        }
-        for install in installs {
-            let error = run_update(&install, &Release::default(), "", platform, &paths, &Stop::default(), &mut |_| {}, &|| Ok(())).unwrap_err();
-            let looked_for = format!(" has no {} for ", update_kind(&install).label());
-            assert!(error.contains(&looked_for), "{install:?}: {error}");
-        }
     }
 }

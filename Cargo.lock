@@ -356,6 +356,7 @@ dependencies = [
  "craft-update",
  "dirs 6.0.0",
  "dunce",
+ "ed25519-dalek",
  "flate2",
  "getrandom 0.3.4",
  "log",

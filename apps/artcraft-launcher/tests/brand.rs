@@ -67,5 +67,5 @@ fn the_installer_is_its_own_product() {
 #[test]
 fn self_update_never_points_at_the_official_launcher() {
     assert!(!SELF_UPDATE.contains("storytold/craft-launcher"));
-    assert!(SELF_UPDATE.contains("pub const SELF_UPDATE_ENABLED: bool = false;"));
+    assert!(SELF_UPDATE.contains("update-public-key.pem"));
 }
