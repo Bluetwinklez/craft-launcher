@@ -726,9 +726,11 @@ impl LauncherUi {
 
     /// Asks to install `id`. On a host that supports custom folders and for an app that is not
     /// installed, it opens the folder dialog and sends nothing until that is confirmed; otherwise
-    /// it queues `Install` immediately, including for an already installed app (update/reinstall).
+    /// it queues `Install` immediately, including for an already installed app (update/reinstall)
+    /// and for a community app, whose package chooses its own folder.
     pub(crate) fn install_app(&mut self, id: &str) {
-        if !self.custom_install_folders() || self.entry(id).is_some_and(|e| e.installed.is_some()) {
+        let no_folder = |e: &AppEntry| e.installed.is_some() || e.app.kind == artcraft_launcher_core::catalog::AppKind::Community;
+        if !self.custom_install_folders() || self.entry(id).is_some_and(no_folder) {
             self.act_command(Command::Install { app: id.to_string() });
             return;
         }
