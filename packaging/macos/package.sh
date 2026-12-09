@@ -18,7 +18,7 @@ HERE="$ROOT/packaging/macos"
 
 # ---- app-specific values ----------------------------------------------------------------------
 PKG=artcraft-launcher          # cargo package and binary
-GATEWAY_PKG=artcraft-launcher-mcp # cargo package of the craft-ai-mcp gateway the launcher ships
+GATEWAY_PKG=lantern-mcp # cargo package of the craft-ai-mcp gateway the launcher ships
 GATEWAY_BIN=craft-ai-mcp         # its binary, placed beside the launcher in Contents/MacOS
 APP_NAME="ArtCraft Launcher"   # display name: bundle, executable, icon, DMG volume
 

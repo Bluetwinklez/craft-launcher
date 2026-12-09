@@ -1,5 +1,5 @@
 [package]
-name = "artcraft-launcher-web"
+name = "lantern-web"
 description = "ArtCraft Launcher in the browser: the Craft App Suite's latest releases, with downloads for the visitor's system"
 version.workspace = true
 edition.workspace = true
@@ -11,12 +11,12 @@ publish = false
 workspace = true
 
 [[bin]]
-name = "artcraft-launcher-web"
+name = "lantern-web"
 path = "src/main.rs"
 
 [dependencies]
-artcraft-launcher-core = { workspace = true }
-artcraft-launcher-ui-egui = { workspace = true }
+lantern-core = { workspace = true }
+lantern-ui-egui = { workspace = true }
 egui = { workspace = true }
 log = { workspace = true }
 serde_json = { workspace = true }

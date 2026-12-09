@@ -7,9 +7,9 @@ use std::time::Duration;
 use crate::i18n::fmt;
 use crate::settings::FontSettings;
 use crate::theme::Tokens;
-use craft_font_manager::craft_font_catalog::Watch;
-use craft_font_manager::store::{Installer, NoStore, PREVIEW_SERVICE_ENV, PreviewServiceSource, SuiteStore};
-use craft_font_manager::{Catalog, FontSources, FontsPanel, FontsPanelSettings, FontsPanelView, Options, Preset};
+use lantern_font_manager::craft_font_catalog::Watch;
+use lantern_font_manager::store::{Installer, NoStore, PREVIEW_SERVICE_ENV, PreviewServiceSource, SuiteStore};
+use lantern_font_manager::{Catalog, FontSources, FontsPanel, FontsPanelSettings, FontsPanelView, Options, Preset};
 
 fn to_panel(settings: &FontSettings) -> FontsPanelSettings {
     let preset = match settings.preset.as_str() {
@@ -83,7 +83,7 @@ pub(crate) struct FontsTab {
 /// The launcher's defaults for the shared store: previews from the default server, and downloads
 /// allowed. Neither is saved, so a choice the user made, in this app or another, still wins.
 fn with_launcher_defaults(store: SuiteStore) -> SuiteStore {
-    store.with_default_preview_service(DEFAULT_PREVIEW_SERVICE).with_default_network(craft_font_store::Network::On)
+    store.with_default_preview_service(DEFAULT_PREVIEW_SERVICE).with_default_network(lantern_font_store::Network::On)
 }
 
 impl FontsTab {
@@ -279,7 +279,7 @@ impl FontsTab {
 
     /// The panel, built on the first call: reading the indexes and scanning the installed fonts
     /// wait until then. Its settings start as the launcher's, through the host's section it reads them from.
-    fn panel_mut(&mut self, host: &craft_host::Host, settings: &FontSettings) -> &mut FontsPanel {
+    fn panel_mut(&mut self, host: &lantern_host::Host, settings: &FontSettings) -> &mut FontsPanel {
         self.panel.get_or_insert_with(|| {
             let options = self.options.take().unwrap_or_else(|| {
                 self.catalog.scan_in_background();
@@ -295,7 +295,7 @@ impl FontsTab {
     }
 
     /// Draws the page into `ui`.
-    pub(crate) fn ui(&mut self, ui: &mut egui::Ui, host: &craft_host::Host, settings: &mut FontSettings, language: &str) {
+    pub(crate) fn ui(&mut self, ui: &mut egui::Ui, host: &lantern_host::Host, settings: &mut FontSettings, language: &str) {
         self.watch_catalog(ui.ctx());
         if ui.ctx().content_rect().width() >= 1200.0 {
             if !self.grid.full_library {
@@ -320,7 +320,7 @@ impl FontsTab {
     }
 
     /// The font sources, for the Settings dialog.
-    pub(crate) fn sources_ui(&mut self, ui: &mut egui::Ui, host: &craft_host::Host, settings: &FontSettings) {
+    pub(crate) fn sources_ui(&mut self, ui: &mut egui::Ui, host: &lantern_host::Host, settings: &FontSettings) {
         FontSources::new(self.panel_mut(host, settings)).show(ui);
     }
 
@@ -333,7 +333,7 @@ impl FontsTab {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft_font_manager::FontEnv;
+    use lantern_font_manager::FontEnv;
 
     fn store_in(dir: &std::path::Path) -> Option<SuiteStore> {
         let env = FontEnv { font_store: Some(dir.to_path_buf()), ..FontEnv::default() };

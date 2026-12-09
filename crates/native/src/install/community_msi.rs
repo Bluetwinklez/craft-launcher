@@ -2,8 +2,8 @@
 //! the signature when the catalog names its certificate subject.
 use std::path::Path;
 
-use artcraft_launcher_core::catalog::CraftApp;
-use artcraft_launcher_core::hosted_catalog::CommunityInstall;
+use lantern_core::catalog::LanternApp;
+use lantern_core::hosted_catalog::CommunityInstall;
 use serde::Deserialize;
 
 const READ_PACKAGE: &str = r#"
@@ -66,7 +66,7 @@ struct Observed {
     template: String,
 }
 
-fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<(), String> {
+fn compare(observed: &Observed, app: &LanternApp, identity: &CommunityInstall, version: &str) -> Result<(), String> {
     // An entry that names a certificate must carry that signature; one that names none (the
     // catalog owner's own unsigned apps) is held to its product identity, release and checksum.
     if let Some(subject) = &identity.authenticode_subject {
@@ -90,7 +90,7 @@ fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, ver
     Ok(())
 }
 
-pub(super) fn check(path: &Path, sha256: &str, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<super::msi_batch::Held, String> {
+pub(super) fn check(path: &Path, sha256: &str, app: &LanternApp, identity: &CommunityInstall, version: &str) -> Result<super::msi_batch::Held, String> {
     let path = super::msi_path(path)?;
     let held = super::msi_batch::hold(&path, sha256)?;
     let observed = powershell(READ_PACKAGE, "LANTERN_CHECK_MSI", path.as_os_str())?;
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn valid_signature_with_unexpected_subject_is_rejected() {
-        let app = CraftApp::by_id("pdfcraft").unwrap();
+        let app = LanternApp::by_id("pdfcraft").unwrap();
         let identity = CommunityInstall {
             authenticode_subject: Some("CN=Expected".into()),
             upgrade_code: "E8E7E334-D5EE-40F7-98D3-0438B81E53C7".into(),

@@ -1,19 +1,19 @@
 //! The one source-owned nightly profile contract. Descriptor declarations are data, not argv.
 //!
 //! Callers must first verify the descriptor against its exact published release. Nightly
-//! adapters are derived dynamically from the Ed25519-signed catalog ([`CraftApp`]) for official
+//! adapters are derived dynamically from the Ed25519-signed catalog ([`LanternApp`]) for official
 //! apps on supported Nightly platforms; this does not replace archive/flavor validation or
 //! platform qualification.
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 
-use artcraft_launcher_core::nightly::Artifact;
-use artcraft_launcher_core::{Arch, CraftApp, Os, PackageKind, Platform, Release};
+use lantern_core::nightly::Artifact;
+use lantern_core::{Arch, LanternApp, Os, PackageKind, Platform, Release};
 
 use crate::paths::Paths;
 
-/// An app's Nightly on one platform, derived from the signed catalog's [`CraftApp`].
+/// An app's Nightly on one platform, derived from the signed catalog's [`LanternApp`].
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Adapter {
     app: &'static str,
@@ -82,7 +82,7 @@ pub(crate) fn linux_format_suffix(kind: PackageKind) -> Option<&'static str> {
 
 /// A known adapter is not a substitute for the caller's verified descriptor or archive checks.
 pub(crate) fn adapter_for_artifact(
-    app: &CraftApp,
+    app: &LanternApp,
     release: &Release,
     artifact: &Artifact,
     platform: Platform,
@@ -117,12 +117,12 @@ pub(crate) fn adapter_for_artifact(
 
 /// A known row is not a substitute for the caller's verified descriptor or archive checks.
 #[cfg(test)]
-pub(crate) fn adapter(app: &CraftApp, release: &Release, artifact: &Artifact, platform: Platform) -> Result<Adapter, String> {
+pub(crate) fn adapter(app: &LanternApp, release: &Release, artifact: &Artifact, platform: Platform) -> Result<Adapter, String> {
     adapter_for_artifact(app, release, artifact, platform).map(|(adapter, _)| adapter)
 }
 
 /// Admission for new discovery/install, separate from retained-copy management.
-pub(crate) fn admit_new(app: &CraftApp, platform: Platform) -> Result<Adapter, String> {
+pub(crate) fn admit_new(app: &LanternApp, platform: Platform) -> Result<Adapter, String> {
     for_app(app, platform).and_then(configured_for_new_install)
 }
 
@@ -138,14 +138,14 @@ fn configured_for_new_install(adapter: Adapter) -> Result<Adapter, String> {
 /// are managed either way.
 pub(crate) fn new_installs_available(platform: Platform) -> bool {
     crate::nightly_trust::configured_for(platform.os)
-        && artcraft_launcher_core::hosted_catalog::apps().iter().any(|app| app.has_separate_nightly_channel() && admit_new(app, platform).is_ok())
+        && lantern_core::hosted_catalog::apps().iter().any(|app| app.has_separate_nightly_channel() && admit_new(app, platform).is_ok())
 }
 
 /// The Developer ID team `app`'s macOS Nightly must be signed by, for admission and every
 /// approval: the source-owned Nightly pin, while it still names the team the stable app's Mac
 /// install verifies.
 pub(crate) fn mac_team(app: &str) -> Result<&'static str, String> {
-    let stable = CraftApp::by_id(app).and_then(|app| app.mac_team);
+    let stable = LanternApp::by_id(app).and_then(|app| app.mac_team);
     pinned_mac_team(crate::nightly_trust::MAC_TEAM, stable)
 }
 
@@ -161,15 +161,15 @@ fn pinned_mac_team(pinned: Option<&'static str>, stable: Option<&str>) -> Result
 
 /// Retained management is tied to the signed catalog's official app entry, not a
 /// descriptor-supplied command.
-pub(crate) fn for_app(app: &CraftApp, platform: Platform) -> Result<Adapter, String> {
-    for_catalog_entry(app, platform, CraftApp::by_id(app.id))
+pub(crate) fn for_app(app: &LanternApp, platform: Platform) -> Result<Adapter, String> {
+    for_catalog_entry(app, platform, LanternApp::by_id(app.id))
 }
 
-fn for_catalog_entry(app: &CraftApp, platform: Platform, entry: Option<&CraftApp>) -> Result<Adapter, String> {
+fn for_catalog_entry(app: &LanternApp, platform: Platform, entry: Option<&LanternApp>) -> Result<Adapter, String> {
     let catalog = entry
         .filter(|entry| {
-            app.kind == artcraft_launcher_core::catalog::AppKind::Official
-                && entry.kind == artcraft_launcher_core::catalog::AppKind::Official
+            app.kind == lantern_core::catalog::AppKind::Official
+                && entry.kind == lantern_core::catalog::AppKind::Official
                 && app.repo == entry.repo
         })
         .ok_or_else(|| "No separate nightly profile is known for this app and platform.".to_string())?;
@@ -277,9 +277,9 @@ pub(crate) fn clean_downloads(paths: &Paths) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn validate_download(paths: &Paths, asset: &artcraft_launcher_core::Asset) -> Result<(), String> {
+pub(crate) fn validate_download(paths: &Paths, asset: &lantern_core::Asset) -> Result<(), String> {
     validate_paths(paths)?;
-    if !artcraft_launcher_core::release::valid_file_name(&asset.name) {
+    if !lantern_core::release::valid_file_name(&asset.name) {
         return Err("The nightly download has an unsafe filename.".into());
     }
     let destination = crate::install::download_path(paths, asset);
@@ -400,7 +400,7 @@ impl Adapter {
 
     /// The Nightly reverse-DNS package identifier (`ai.storyteller.<app>.nightly`).
     pub(crate) fn package_id(self) -> String {
-        craft_nightly::nightly_package_id(self.app)
+        lantern_nightly::nightly_package_id(self.app)
     }
 
     /// The Nightly Flatpak application ID. D-Bus / Flatpak forbids hyphens in non-final
@@ -409,7 +409,7 @@ impl Adapter {
     /// `craft-common-actions/scripts/nightly_app.py::flatpak_id`.
     #[cfg(any(target_os = "linux", test))]
     pub(crate) fn flatpak_id(self) -> String {
-        craft_nightly::nightly_flatpak_id(self.app)
+        lantern_nightly::nightly_flatpak_id(self.app)
     }
 
     /// The producer uses the reverse-DNS nightly identity for Arch, and the short name for DEB/RPM.
@@ -452,12 +452,12 @@ impl Adapter {
 
     /// The adapter already owns the filename, but bind it again at the install boundary. The
     /// stable asset parser intentionally does not recognize these dedicated nightly flavors.
-    pub(crate) fn bind_release_for_kind(self, kind: PackageKind, release: &Release, asset: &artcraft_launcher_core::Asset) -> Result<(), String> {
+    pub(crate) fn bind_release_for_kind(self, kind: PackageKind, release: &Release, asset: &lantern_core::Asset) -> Result<(), String> {
         let version = release.version.as_ref().ok_or("The nightly has no exact version.")?;
         let suffix = self.expected_suffix(kind).ok_or("The nightly package format is unsupported on this platform.")?;
         if version.pre.as_str().split('.').next() != Some("nightly")
             || asset.name != format!("{}-{version}-{suffix}", self.app)
-            || artcraft_launcher_core::version::parse(&release.tag).as_ref() != Some(version)
+            || lantern_core::version::parse(&release.tag).as_ref() != Some(version)
             || asset.url != format!("https://github.com/{}/releases/download/{}/{}", self.repository, release.tag, asset.name)
         {
             return Err("The nightly payload does not match its source-owned target and exact release.".into());
@@ -466,7 +466,7 @@ impl Adapter {
     }
 
     #[cfg(test)]
-    pub(crate) fn bind_release(self, release: &Release, asset: &artcraft_launcher_core::Asset) -> Result<(), String> {
+    pub(crate) fn bind_release(self, release: &Release, asset: &lantern_core::Asset) -> Result<(), String> {
         self.bind_release_for_kind(self.kind(), release, asset)
     }
 
@@ -495,7 +495,7 @@ impl Adapter {
     pub(crate) fn validate_record(self, paths: &Paths, record: &crate::manifest::Record) -> Result<(), String> {
         validate_paths(paths)?;
         if !self.supports_kind(record.kind)
-            || !artcraft_launcher_core::version::parse(&record.version)
+            || !lantern_core::version::parse(&record.version)
                 .is_some_and(|version| version.pre.as_str().split('.').next() == Some("nightly"))
         {
             return Err("The saved copy is not a valid nightly installation.".into());
@@ -534,7 +534,7 @@ impl Adapter {
         validate_tree(&paths.data, &program)?;
         #[cfg(windows)]
         {
-            crate::portable::validate_record_at(CraftApp::by_id(self.app()).ok_or("Unknown nightly app.")?, record, &program)?;
+            crate::portable::validate_record_at(LanternApp::by_id(self.app()).ok_or("Unknown nightly app.")?, record, &program)?;
             let root = record.path.parent().ok_or("The nightly program has no owned parent.")?;
             let relative = record
                 .files
@@ -582,7 +582,7 @@ impl Adapter {
     pub(crate) fn launch_arguments(self, paths: &Paths, files: &[String]) -> Result<Vec<String>, String> {
         let root = self.profile_root(paths)?;
         let user_args: Vec<OsString> = files.iter().map(OsString::from).collect();
-        craft_nightly::launch_arguments(&root, &user_args)
+        lantern_nightly::launch_arguments(&root, &user_args)
             .into_iter()
             .map(|arg| arg.into_string().map_err(|_| "The nightly profile path cannot be passed losslessly to the app.".to_string()))
             .collect()
@@ -592,8 +592,8 @@ impl Adapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use artcraft_launcher_core::nightly::{Download, Isolation, Target};
-    use craft_nightly::{LAUNCH_PROFILE_FLAG, NIGHTLY_V1_CONTRACT, PROFILE_ROOT_FLAG};
+    use lantern_core::nightly::{Download, Isolation, Target};
+    use lantern_nightly::{LAUNCH_PROFILE_FLAG, NIGHTLY_V1_CONTRACT, PROFILE_ROOT_FLAG};
 
     /// New Nightly installs are offered where the platform's signing trust is configured and an app
     /// has an admitted adapter: today Windows, Linux and macOS each on its own OS, since each trust
@@ -610,16 +610,16 @@ mod tests {
         // Without an admitted adapter (no Arm64 Windows or Linux Nightly yet) nothing is offered,
         // whatever trust the OS has.
         for platform in [Platform { os: Os::Windows, arch: Arch::Arm64 }, Platform { os: Os::Linux, arch: Arch::Arm64 }] {
-            assert!(admit_new(CraftApp::by_id("photocraft").unwrap(), platform).is_err(), "{platform:?}");
+            assert!(admit_new(LanternApp::by_id("photocraft").unwrap(), platform).is_err(), "{platform:?}");
             assert!(!new_installs_available(platform), "{platform:?}");
         }
     }
 
-    fn fixture() -> (&'static CraftApp, Release, Artifact, Platform) {
-        let app = CraftApp::by_id("photocraft").unwrap();
+    fn fixture() -> (&'static LanternApp, Release, Artifact, Platform) {
+        let app = LanternApp::by_id("photocraft").unwrap();
         let release = Release {
             tag: "v1.0.0-nightly.20261120.123456.1.gabcdefabcdef".into(),
-            version: artcraft_launcher_core::version::parse("v1.0.0-nightly.20261120.123456.1.gabcdefabcdef"),
+            version: lantern_core::version::parse("v1.0.0-nightly.20261120.123456.1.gabcdefabcdef"),
             prerelease: true,
             ..Default::default()
         };
@@ -674,7 +674,7 @@ mod tests {
         for artifact in changes {
             assert!(adapter(app, &release, &artifact, platform).is_err());
         }
-        assert!(adapter(CraftApp::by_id("filmcraft").unwrap(), &release, &good, platform).is_err());
+        assert!(adapter(LanternApp::by_id("filmcraft").unwrap(), &release, &good, platform).is_err());
         assert!(adapter(app, &release, &good, Platform { os: Os::Linux, arch: Arch::X64 }).is_err());
     }
 
@@ -695,9 +695,9 @@ mod tests {
             artifact.target = Target { os: os.into(), arch: arch.into(), format: format.into() };
             artifact.asset.name = format!("photocraft-{}-{suffix}", release.version.as_ref().unwrap());
             assert_eq!(adapter(app, &release, &artifact, platform), Ok(expected));
-            let community = CraftApp { kind: artcraft_launcher_core::catalog::AppKind::Community, ..*app };
+            let community = LanternApp { kind: lantern_core::catalog::AppKind::Community, ..*app };
             assert!(adapter(&community, &release, &artifact, platform).is_err());
-            let asset = artcraft_launcher_core::Asset {
+            let asset = lantern_core::Asset {
                 name: artifact.asset.name.clone(),
                 url: format!("https://github.com/{}/releases/download/{}/{}", app.repo, release.tag, artifact.asset.name),
                 ..Default::default()
@@ -713,7 +713,7 @@ mod tests {
 
     #[test]
     fn mac_admission_needs_the_nightly_pin_and_the_stable_signing_team() {
-        let stable = CraftApp::by_id("photocraft").unwrap().mac_team;
+        let stable = LanternApp::by_id("photocraft").unwrap().mac_team;
         assert!(stable.is_some());
         assert!(pinned_mac_team(None, stable).is_err(), "catalog signing metadata alone does not configure the Nightly");
         assert!(pinned_mac_team(Some("OTHERTEAM1"), stable).is_err(), "a pin that drifts from stable's team is refused");
@@ -725,7 +725,7 @@ mod tests {
     #[test]
     fn nightly_launch_options_are_typed_and_file_options_cannot_change_the_profile() {
         let root = tempfile::tempdir().unwrap();
-        let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(root.path()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let files = vec!["a file.pcf".into(), PROFILE_ROOT_FLAG.into(), LAUNCH_PROFILE_FLAG.into(), "--".into(), "色.pcf".into()];
         let args = Adapter::PhotoCraftWindowsV1.launch_arguments(&paths, &files).unwrap();
         assert_eq!(LAUNCH_PROFILE_FLAG, "--launch-profile");
@@ -742,7 +742,7 @@ mod tests {
     #[test]
     fn nightly_profile_is_not_beneath_programs_and_has_no_tag_lifetime() {
         let root = tempfile::tempdir().unwrap();
-        let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(root.path()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let profile = Adapter::PhotoCraftWindowsV1.profile_root(&paths).unwrap();
         assert!(!profile.starts_with(paths.apps()));
         assert!(profile.starts_with(&paths.data));
@@ -754,7 +754,7 @@ mod tests {
     fn nightly_state_and_actual_resume_files_cannot_borrow_a_stable_hardlink() {
         let root = tempfile::tempdir().unwrap();
         let stable = Paths::under(&root.path().canonicalize().unwrap());
-        let paths = stable.clone().for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = stable.clone().for_channel(lantern_core::nightly::InstallChannel::Nightly);
         std::fs::create_dir_all(&paths.data).unwrap();
         std::fs::create_dir_all(paths.downloads()).unwrap();
         let sentinel = stable.data.join("stable-sentinel");
@@ -763,7 +763,7 @@ mod tests {
         std::fs::hard_link(&sentinel, paths.manifest()).unwrap();
         assert!(validate_paths(&paths).is_err());
         std::fs::remove_file(paths.manifest()).unwrap();
-        let asset = artcraft_launcher_core::Asset { name: fixture().2.asset.name, size: 123, ..Default::default() };
+        let asset = lantern_core::Asset { name: fixture().2.asset.name, size: 123, ..Default::default() };
         let destination = crate::install::download_path(&paths, &asset);
         let partial = crate::http::part_path(&destination, asset.size);
         std::fs::hard_link(&sentinel, &partial).unwrap();
@@ -784,7 +784,7 @@ mod tests {
         std::fs::create_dir_all(outside.join("v1")).unwrap();
         std::fs::create_dir_all(&stable.data).unwrap();
         std::os::unix::fs::symlink(&outside, stable.data.join("pre-release")).unwrap();
-        let paths = stable.for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = stable.for_channel(lantern_core::nightly::InstallChannel::Nightly);
         assert!(validate_paths(&paths).is_err());
         assert!(!outside.join("v1/installed.json").exists());
     }
@@ -793,7 +793,7 @@ mod tests {
     fn nightly_cache_aging_keeps_profiles_and_reuses_the_existing_download_age_policy() {
         use std::time::{Duration, SystemTime};
         let root = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&root.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         std::fs::create_dir_all(paths.downloads()).unwrap();
         let profile = Adapter::PhotoCraftWindowsV1.profile_root(&paths).unwrap();
         std::fs::create_dir_all(&profile).unwrap();
@@ -899,16 +899,16 @@ mod tests {
     /// dynamically from the signed catalog, and community/unknown apps are refused.
     #[test]
     fn derived_adapters_match_the_checked_in_registry() {
-        let targets: Vec<_> = registry_targets().into_iter().filter(|t| CraftApp::by_id(&t.app).is_some()).collect();
+        let targets: Vec<_> = registry_targets().into_iter().filter(|t| LanternApp::by_id(&t.app).is_some()).collect();
         let platforms = [
             Platform { os: Os::Windows, arch: Arch::X64 },
             Platform { os: Os::Linux, arch: Arch::X64 },
             Platform { os: Os::MacOs, arch: Arch::Arm64 },
         ];
         let mut derived = Vec::new();
-        for app in artcraft_launcher_core::hosted_catalog::apps() {
+        for app in lantern_core::hosted_catalog::apps() {
             for platform in platforms {
-                if app.kind == artcraft_launcher_core::catalog::AppKind::Official {
+                if app.kind == lantern_core::catalog::AppKind::Official {
                     derived.push(for_app(app, platform).unwrap_or_else(|e| panic!("{} {platform:?}: {e}", app.id)));
                 } else {
                     assert!(for_app(app, platform).is_err(), "community app {} must not get a nightly adapter", app.id);
@@ -965,7 +965,7 @@ mod tests {
         ];
         let mut names = std::collections::BTreeSet::new();
         let mut total = 0;
-        for app in artcraft_launcher_core::hosted_catalog::apps().iter().filter(|a| a.has_separate_nightly_channel()) {
+        for app in lantern_core::hosted_catalog::apps().iter().filter(|a| a.has_separate_nightly_channel()) {
             for platform in platforms {
                 let adapter = for_app(app, platform).unwrap();
                 let name = format!("{adapter:?}");
@@ -984,7 +984,7 @@ mod tests {
         let windows = Platform { os: Os::Windows, arch: Arch::X64 };
         let mac = Platform { os: Os::MacOs, arch: Arch::Arm64 };
 
-        let ca = artcraft_launcher_core::test_catalog::app("craft-anything").unwrap();
+        let ca = lantern_core::test_catalog::app("craft-anything").unwrap();
         let ca_linux = for_catalog_entry(ca, linux, Some(ca)).unwrap();
         assert_eq!(ca_linux.display(), "CraftAnything");
         assert_eq!(ca_linux.package_id(), "ai.storyteller.craft-anything.nightly");
@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(ca_mac.bundle(), Some(("CraftAnything Nightly.app".into(), "ai.storyteller.craft-anything.nightly".into())));
         assert_eq!(format!("{ca_mac:?}"), "CraftAnythingMacV1");
 
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         let pdf_linux = for_app(pdf, linux).unwrap();
         assert_eq!(pdf_linux.display(), "PdfCraft");
         assert_eq!(pdf_linux.package_id(), "ai.storyteller.pdfcraft.nightly");
@@ -1020,19 +1020,19 @@ mod tests {
         assert_eq!(format!("{pdf_mac:?}"), "PdfCraftMacV1");
 
         // Community apps and unknown IDs are refused.
-        assert!(for_app(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap(), linux).is_err());
-        assert!(for_app(artcraft_launcher_core::test_catalog::app("mailcraft").unwrap(), linux).is_err());
-        let unknown = CraftApp { id: "unknown-app", repo: "storytold/unknown-app", ..*ca };
+        assert!(for_app(lantern_core::test_catalog::app("solidcraft").unwrap(), linux).is_err());
+        assert!(for_app(lantern_core::test_catalog::app("mailcraft").unwrap(), linux).is_err());
+        let unknown = LanternApp { id: "unknown-app", repo: "storytold/unknown-app", ..*ca };
         assert!(for_app(&unknown, linux).is_err());
-        let community = CraftApp { kind: artcraft_launcher_core::catalog::AppKind::Community, ..*ca };
+        let community = LanternApp { kind: lantern_core::catalog::AppKind::Community, ..*ca };
         assert!(for_app(&community, linux).is_err());
     }
 
-    fn designcraft_fixture() -> (&'static CraftApp, Release, Artifact, Platform) {
-        let app = artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap();
+    fn designcraft_fixture() -> (&'static LanternApp, Release, Artifact, Platform) {
+        let app = lantern_core::LanternApp::by_id("designcraft").unwrap();
         let release = Release {
             tag: "v1.0.0-nightly.20261120.123456.1.gabcdefabcdef".into(),
-            version: artcraft_launcher_core::version::parse("v1.0.0-nightly.20261120.123456.1.gabcdefabcdef"),
+            version: lantern_core::version::parse("v1.0.0-nightly.20261120.123456.1.gabcdefabcdef"),
             prerelease: true,
             ..Default::default()
         };
@@ -1102,9 +1102,9 @@ mod tests {
         for artifact in changes {
             assert!(adapter(app, &release, &artifact, platform).is_err(), "{:?}", artifact.asset.name);
         }
-        let photocraft = CraftApp::by_id("photocraft").unwrap();
+        let photocraft = LanternApp::by_id("photocraft").unwrap();
         assert!(adapter(photocraft, &release, &good, platform).is_err(), "PhotoCraft cannot install DesignCraft's payload");
-        let community = CraftApp { kind: artcraft_launcher_core::catalog::AppKind::Community, ..*app };
+        let community = LanternApp { kind: lantern_core::catalog::AppKind::Community, ..*app };
         assert!(adapter(&community, &release, &good, platform).is_err(), "a community build is not the official app");
     }
 
@@ -1112,8 +1112,8 @@ mod tests {
     #[test]
     fn a_generic_app_launches_with_its_own_profile_root_and_literal_arguments() {
         let root = tempfile::tempdir().unwrap();
-        let paths = Paths::under(root.path()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let adapter = for_app(artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap(), Platform { os: Os::Linux, arch: Arch::X64 }).unwrap();
+        let paths = Paths::under(root.path()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
+        let adapter = for_app(lantern_core::LanternApp::by_id("designcraft").unwrap(), Platform { os: Os::Linux, arch: Arch::X64 }).unwrap();
         let files = vec!["drawing.dxf".into(), PROFILE_ROOT_FLAG.into(), "--".into()];
         let args = adapter.launch_arguments(&paths, &files).unwrap();
         assert_eq!(
@@ -1121,7 +1121,7 @@ mod tests {
             &[LAUNCH_PROFILE_FLAG, NIGHTLY_V1_CONTRACT, PROFILE_ROOT_FLAG, paths.data.join("profiles").join("designcraft").to_str().unwrap(), "--"]
         );
         assert_eq!(&args[5..], files.as_slice());
-        for app in artcraft_launcher_core::hosted_catalog::apps().iter().filter(|a| a.has_separate_nightly_channel()) {
+        for app in lantern_core::hosted_catalog::apps().iter().filter(|a| a.has_separate_nightly_channel()) {
             for platform in [
                 Platform { os: Os::Windows, arch: Arch::X64 },
                 Platform { os: Os::Linux, arch: Arch::X64 },
@@ -1159,7 +1159,7 @@ mod tests {
             artifact.target.format = format.into();
             artifact.asset.name = format!("designcraft-{version}-{suffix}");
             assert_eq!(adapter_for_artifact(app, &release, &artifact, platform), Ok((row, expected_kind)));
-            let asset = artcraft_launcher_core::Asset {
+            let asset = lantern_core::Asset {
                 name: artifact.asset.name.clone(),
                 url: format!("https://github.com/{}/releases/download/{}/{}", app.repo, release.tag, artifact.asset.name),
                 ..Default::default()
@@ -1182,7 +1182,7 @@ mod tests {
     #[test]
     fn linux_validate_record_handles_flatpak_system_packages_and_rejects_mismatches() {
         let temp = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let row = Adapter::PhotoCraftLinuxV1;
         let version = "1.0.0-nightly.20261120.10.1.gabcdefabcdef";
 
@@ -1203,7 +1203,7 @@ mod tests {
         assert!(row.validate_record(&paths, &crate::manifest::Record { files: vec![PathBuf::from("/tmp/x")], ..flatpak }).is_err());
 
         // Hyphenated app IDs use the underscore-sanitized Flatpak application ID.
-        let app = artcraft_launcher_core::test_catalog::app("craft-anything").unwrap();
+        let app = lantern_core::test_catalog::app("craft-anything").unwrap();
         let ca = for_catalog_entry(app, Platform { os: Os::Linux, arch: Arch::X64 }, Some(app)).unwrap();
         let ca_flatpak = crate::manifest::Record {
             version: version.into(),

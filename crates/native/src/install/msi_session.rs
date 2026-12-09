@@ -99,7 +99,7 @@ pub(super) fn command() -> Vec<OsString> {
 /// itself.
 #[cfg(windows)]
 pub(super) fn entry(
-    app: &super::CraftApp,
+    app: &super::LanternApp,
     package: &super::windows::Package<'_>,
     destination: Option<&Path>,
     scope: Option<MsiScope>,
@@ -130,7 +130,7 @@ fn sibling(manifest: &Path, extension: &str) -> PathBuf {
 /// installing one by one.
 #[cfg(windows)]
 pub(super) fn call(_command: &[OsString], targets: &[OsString]) -> Vec<Result<(), String>> {
-    use artcraft_launcher_core::protocol::CANCELLED;
+    use lantern_core::protocol::CANCELLED;
 
     let (mut outcomes, joined, mut held) = join(targets, &signed_by_this_launcher);
     let Some((_, first)) = joined.first() else {

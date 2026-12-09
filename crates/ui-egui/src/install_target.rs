@@ -8,9 +8,9 @@
 //! The UI cannot see a Linux machine's package managers, so there a fresh install answers nothing
 //! and the field keeps saying "System default".
 
-use artcraft_launcher_core::platform::{parse_asset_name, pick_asset};
-use artcraft_launcher_core::protocol::LatestRelease;
-use artcraft_launcher_core::{Arch, Asset, CraftApp, InstallSource, Installed, Os, PackageKind, Release};
+use lantern_core::platform::{parse_asset_name, pick_asset};
+use lantern_core::protocol::LatestRelease;
+use lantern_core::{Arch, Asset, LanternApp, InstallSource, Installed, Os, PackageKind, Release};
 
 use crate::app::{Host, LauncherUi};
 use crate::model::AppEntry;
@@ -36,7 +36,7 @@ fn certain_kinds(os: Os) -> &'static [PackageKind] {
 }
 
 /// The order a fresh install of `app` tries formats in: `preferred` first, then the rest.
-fn fresh_kinds(app: &CraftApp, os: Os, preferred: &[PackageKind]) -> Vec<PackageKind> {
+fn fresh_kinds(app: &LanternApp, os: Os, preferred: &[PackageKind]) -> Vec<PackageKind> {
     let available: Vec<PackageKind> = platform_kinds(os).iter().copied().filter(|kind| app.installs(*kind)).collect();
     let mut kinds: Vec<PackageKind> = preferred.iter().copied().filter(|kind| available.contains(kind)).collect();
     for kind in available {
@@ -64,7 +64,7 @@ fn installed_kind(os: Os, source: InstallSource) -> Option<PackageKind> {
 /// The formats an install or update of `app` tries, best first, as `native::install::choose_kinds`
 /// orders them: the installed copy's format alone when the backend surely installs it here, else
 /// [`fresh_kinds`]. Empty where the UI can't tell (a fresh install on Linux).
-fn install_kinds(app: &CraftApp, os: Os, installed: Option<&Installed>, preferred: &[PackageKind]) -> Vec<PackageKind> {
+fn install_kinds(app: &LanternApp, os: Os, installed: Option<&Installed>, preferred: &[PackageKind]) -> Vec<PackageKind> {
     let kept = installed.and_then(|inst| installed_kind(os, inst.source)).filter(|kind| certain_kinds(os).contains(kind) && app.installs(*kind));
     match kept {
         Some(kind) => vec![kind],
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn a_fresh_install_tries_the_preferred_format_then_the_rest() {
-        let app = &artcraft_launcher_core::SUITE[0];
+        let app = &lantern_core::SUITE[0];
         assert_eq!(fresh_kinds(app, Os::Windows, &[]), [PackageKind::Msi, PackageKind::PortableZip]);
         assert_eq!(fresh_kinds(app, Os::Windows, &[PackageKind::PortableZip]), [PackageKind::PortableZip, PackageKind::Msi]);
         // A preference this platform cannot install is skipped, as the backend does.
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn an_update_keeps_the_installed_copys_format_as_the_backend_does() {
         use PackageKind::{Dmg, Msi, PortableZip};
-        let app = &artcraft_launcher_core::SUITE[0];
+        let app = &lantern_core::SUITE[0];
         let kinds = |os, source: Option<InstallSource>, preferred: &[PackageKind]| install_kinds(app, os, source.map(installed).as_ref(), preferred);
         // The launcher's own copy on Windows is its portable ZIP, even with MSI preferred.
         assert_eq!(kinds(Os::Windows, Some(InstallSource::Launcher), &[Msi]), [PortableZip]);

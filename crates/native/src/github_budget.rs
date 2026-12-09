@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-use artcraft_launcher_core::release::Priority;
+use lantern_core::release::Priority;
 use serde::{Deserialize, Serialize};
 
 /// Requests an hour for the stable launcher.

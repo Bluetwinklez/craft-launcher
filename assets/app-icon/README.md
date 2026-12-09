@@ -10,7 +10,7 @@ It replaces the ArtCraft "A" mark, which forks must remove (`docs/brand/LICENSE-
 - `artcraft-launcher-1024.png`: 1024 px render with a transparent margin.
 - `artcraft-launcher.icns`: macOS bundle icon, packed by `cargo xtask icns`.
 - `artcraft-launcher.ico`: Windows icon, 16–256 px, packed by `cargo xtask ico`, embedded in
-  `lantern.exe` by `apps/artcraft-launcher/build.rs` and used by the MSI.
+  `lantern.exe` by `apps/lantern/build.rs` and used by the MSI.
 - `hicolor/<size>/apps/ai.storyteller.artcraft-launcher.png` (16–512) and the scalable SVG.
 - The tray icon is the same mark: `assets/brand/lantern-mark-64.png` (colour) and
   `assets/brand/lantern-mark-black-44.png` (black silhouette).

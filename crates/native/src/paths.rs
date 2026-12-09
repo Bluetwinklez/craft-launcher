@@ -53,8 +53,8 @@ impl Paths {
     }
 
     /// A versioned namespace. Stable storage and records remain byte-for-byte compatible.
-    pub fn for_channel(mut self, channel: artcraft_launcher_core::nightly::InstallChannel) -> Self {
-        if channel == artcraft_launcher_core::nightly::InstallChannel::Nightly {
+    pub fn for_channel(mut self, channel: lantern_core::nightly::InstallChannel) -> Self {
+        if channel == lantern_core::nightly::InstallChannel::Nightly {
             self.data = self.data.join("pre-release").join("v1");
             self.cache = self.cache.join("pre-release").join("v1");
         }
@@ -87,7 +87,7 @@ impl Paths {
     /// A picture of an app's details page, saved after its first download: under the revision of the
     /// pictures repository it was fetched from, so a new revision never reads an old picture.
     pub fn screenshot(&self, app: &str, key: &str) -> PathBuf {
-        self.cache.join("screenshots").join(artcraft_launcher_core::details::SCREENSHOTS_REV).join(app).join(format!("{key}.jpg"))
+        self.cache.join("screenshots").join(lantern_core::details::SCREENSHOTS_REV).join(app).join(format!("{key}.jpg"))
     }
 
     /// Nightly-only bounded scheduling/result metadata, never release or descriptor bodies.
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn nightly_paths_do_not_alias_stable_records_downloads_or_apps() {
-        use artcraft_launcher_core::nightly::InstallChannel;
+        use lantern_core::nightly::InstallChannel;
         let root = tempfile::tempdir().unwrap();
         let stable = Paths::under(root.path());
         let nightly = stable.clone().for_channel(InstallChannel::Nightly);
@@ -382,7 +382,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_os_alias_above_the_launcher_folder_is_resolved_but_one_inside_it_is_kept() {
-        use artcraft_launcher_core::nightly::InstallChannel;
+        use lantern_core::nightly::InstallChannel;
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
         std::fs::create_dir_all(root.join("var/home/user/.local/share")).unwrap();

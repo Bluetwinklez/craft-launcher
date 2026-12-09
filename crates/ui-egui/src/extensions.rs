@@ -1,6 +1,6 @@
 //! Read-only project discovery. All platform-specific transport belongs to the backend.
-use artcraft_launcher_core::extensions::{CatalogPage, CatalogReply, Listing, MARKETPLACE};
-use artcraft_launcher_core::protocol::Backend;
+use lantern_core::extensions::{CatalogPage, CatalogReply, Listing, MARKETPLACE};
+use lantern_core::protocol::Backend;
 use egui::Ui;
 
 use crate::i18n::fmt;
@@ -312,7 +312,7 @@ impl Extensions {
                         ui.spacing_mut().item_spacing.x = 12.0;
                         let tile = ((ui.available_width() + 12.0) / count as f32 - 12.0).clamp(108.0, 160.0);
                         for host in hosts.iter().take(8) {
-                            let app = artcraft_launcher_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(host));
+                            let app = lantern_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(host));
                             let label = app.map_or(*host, |app| app.name);
                             let mut button = egui::Button::new(label);
                             if let Some(image) = app.and_then(|app| crate::icons::app_image(ui.ctx(), app.id, true)) {
@@ -455,7 +455,7 @@ impl Extensions {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 6.0;
                                 for host in &item.compatibility {
-                                    let app = artcraft_launcher_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(&host.host));
+                                    let app = lantern_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(&host.host));
                                     if let Some(image) = app.and_then(|app| crate::icons::app_image(ui.ctx(), app.id, true)) {
                                         ui.add(image.fit_to_exact_size(egui::Vec2::splat(22.0)).alt_text(&host.host)).on_hover_text(&host.host);
                                     } else {
@@ -518,7 +518,7 @@ impl Extensions {
             }
             ui.horizontal_wrapped(|ui| {
                 for host in &item.compatibility {
-                    if let Some(app) = artcraft_launcher_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(&host.host))
+                    if let Some(app) = lantern_core::SUITE.iter().find(|app| app.name.eq_ignore_ascii_case(&host.host))
                         && let Some(icon) = crate::icons::app_image(ui.ctx(), app.id, true)
                     {
                         ui.add(icon.fit_to_exact_size(egui::Vec2::splat(24.0)).alt_text(&host.host)).on_hover_text(&host.host);
@@ -540,7 +540,7 @@ impl Extensions {
         ui.painter().rect_filled(rect.with_max_x(rect.left() + 4.0), 0.0, t.accent);
     }
 
-    fn card(ui: &mut Ui, item: &artcraft_launcher_core::extensions::Listing, height: f32, t: &Tokens) {
+    fn card(ui: &mut Ui, item: &lantern_core::extensions::Listing, height: f32, t: &Tokens) {
         egui::Frame::new().fill(t.surface).stroke(t.hairline()).inner_margin(16).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.set_min_height(height);
@@ -574,7 +574,7 @@ impl Extensions {
             });
         });
     }
-    fn project_link(ui: &mut Ui, item: &artcraft_launcher_core::extensions::Listing) {
+    fn project_link(ui: &mut Ui, item: &lantern_core::extensions::Listing) {
         if let Some(url) = item.project_page()
             && ui.link("craft.ing ↗").accessible_name(format!("craft.ing ↗ · {}", item.name)).clicked()
         {
@@ -586,8 +586,8 @@ impl Extensions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use artcraft_launcher_core::extensions::{Listing, Publisher};
-    use artcraft_launcher_core::protocol::{Capabilities, Command, Event};
+    use lantern_core::extensions::{Listing, Publisher};
+    use lantern_core::protocol::{Capabilities, Command, Event};
     use egui_kittest::kittest::Queryable;
 
     struct NoBackend;
@@ -599,7 +599,7 @@ mod tests {
         fn capabilities(&self) -> Capabilities {
             Capabilities { manage_apps: false, reveal_label: "Show", self_update: false, desktop_shortcuts: false }
         }
-        fn platform(&self) -> Option<artcraft_launcher_core::Platform> {
+        fn platform(&self) -> Option<lantern_core::Platform> {
             None
         }
         fn now(&self) -> i64 {

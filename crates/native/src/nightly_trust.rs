@@ -66,14 +66,14 @@ pub(crate) const CODE_SIGNING_EKU: &str = "1.3.6.1.5.5.7.3.3";
 /// Whether new Nightly payloads for `os` can be authenticated here: its reviewed trust input is
 /// set. On macOS that is the Nightly team pin alone; each app's stable team is checked when its
 /// own row is admitted.
-pub(crate) fn configured_for(os: artcraft_launcher_core::Os) -> bool {
+pub(crate) fn configured_for(os: lantern_core::Os) -> bool {
     match os {
         #[cfg(windows)]
-        artcraft_launcher_core::Os::Windows => WINDOWS_PUBLISHER.is_some(),
+        lantern_core::Os::Windows => WINDOWS_PUBLISHER.is_some(),
         #[cfg(target_os = "linux")]
-        artcraft_launcher_core::Os::Linux => LINUX_SIGNER.is_some(),
+        lantern_core::Os::Linux => LINUX_SIGNER.is_some(),
         #[cfg(target_os = "macos")]
-        artcraft_launcher_core::Os::MacOs => MAC_TEAM.is_some(),
+        lantern_core::Os::MacOs => MAC_TEAM.is_some(),
         _ => false,
     }
 }

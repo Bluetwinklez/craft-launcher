@@ -1,9 +1,9 @@
 //! Published-release selector. A choice changes the release used by future checks, not a running install.
-use artcraft_launcher_core::catalog::{CraftApp, LAUNCHER, LAUNCHER_ID};
-use artcraft_launcher_core::platform::pick_asset;
-use artcraft_launcher_core::protocol::VersionTrack;
-use artcraft_launcher_core::release::{Asset, Release, choose_version, is_nightly};
-use artcraft_launcher_core::{Os, version};
+use lantern_core::catalog::{LanternApp, LAUNCHER, LAUNCHER_ID};
+use lantern_core::platform::pick_asset;
+use lantern_core::protocol::VersionTrack;
+use lantern_core::release::{Asset, Release, choose_version, is_nightly};
+use lantern_core::{Os, version};
 use egui::{RichText, Ui};
 
 use crate::app::LauncherUi;
@@ -188,7 +188,7 @@ impl LauncherUi {
 
     /// The newest stable release in `app`'s version list that installs here: the row labelled as
     /// the latest release. `None` until the list is in.
-    fn listed_latest(&self, app: &CraftApp) -> Option<String> {
+    fn listed_latest(&self, app: &LanternApp) -> Option<String> {
         let releases = self.version_lists.get(app.id)?.as_ref().ok()?;
         choose_version(releases, &VersionTrack::Stable).filter(|r| self.has_version_download(app, r)).map(|r| r.tag)
     }
@@ -225,13 +225,13 @@ impl LauncherUi {
 
     /// Why going back from a Windows Installer copy to `tag` won't start, from the published list
     /// the UI has: no release can be put back if it fails
-    /// ([`restore_point`](artcraft_launcher_core::rollback::restore_point), the backend's rule).
+    /// ([`restore_point`](lantern_core::rollback::restore_point), the backend's rule).
     /// `None` when that isn't known yet, or when going back would start or ask first.
     /// A system package (Debian, RPM, pacman) never goes back: the backend has no way to put the
     /// installed version back if it fails.
     fn no_way_back(&self, entry: &crate::model::AppEntry, tag: &str) -> Option<String> {
-        use artcraft_launcher_core::InstallSource::{Deb, Msi, Pacman, Rpm};
-        use artcraft_launcher_core::rollback::{RestorePoint, restore_point};
+        use lantern_core::InstallSource::{Deb, Msi, Pacman, Rpm};
+        use lantern_core::rollback::{RestorePoint, restore_point};
         let installed = entry.installed.as_ref()?;
         let have = installed.version.as_ref()?;
         let older = |chosen: &version::Version| version::is_newer(have, chosen);
@@ -255,7 +255,7 @@ impl LauncherUi {
         })
     }
 
-    pub(crate) fn version_combo(&mut self, ui: &mut Ui, id: &str, app: &CraftApp, width: f32, label: egui::Id) -> bool {
+    pub(crate) fn version_combo(&mut self, ui: &mut Ui, id: &str, app: &LanternApp, width: f32, label: egui::Id) -> bool {
         let t = Tokens::get(ui.ctx());
         let choice =
             if id == LAUNCHER_ID { self.settings.launcher_version.clone() } else { self.settings.versions.get(id).cloned().unwrap_or_default() };
@@ -308,7 +308,7 @@ impl LauncherUi {
                             ui.label(tl!("No release published yet"));
                         }
                         for r in releases {
-                            if (app.has_separate_nightly_channel() && artcraft_launcher_core::release::separate_channel_nightly(r))
+                            if (app.has_separate_nightly_channel() && lantern_core::release::separate_channel_nightly(r))
                                 || !self.has_version_download(app, r)
                             {
                                 continue;
@@ -370,7 +370,7 @@ impl LauncherUi {
     /// the size of the package this machine would download, each left out when unknown. On the
     /// selected row they take the row's own text colour, as muted grey is unreadable on the
     /// accent. The row stays named by its tag; the date and size are its description.
-    fn version_row(&self, ui: &mut Ui, selected: bool, text: String, app: &CraftApp, r: &Release, size: egui::Vec2) -> egui::Response {
+    fn version_row(&self, ui: &mut Ui, selected: bool, text: String, app: &LanternApp, r: &Release, size: egui::Vec2) -> egui::Response {
         let facts = version_facts(r.published_at.map(crate::views::date_text), self.version_asset(app, r).map(|a| a.size));
         let mut button = egui::Button::selectable(selected, text).min_size(size);
         if !facts.is_empty() {
@@ -396,7 +396,7 @@ impl LauncherUi {
 
     /// The package this machine would download for `r`: the one the launcher updates itself from
     /// or the app installs or updates from. `None` where the UI can't tell which.
-    fn version_asset<'r>(&self, app: &CraftApp, r: &'r Release) -> Option<&'r Asset> {
+    fn version_asset<'r>(&self, app: &LanternApp, r: &'r Release) -> Option<&'r Asset> {
         if app.id == LAUNCHER_ID {
             return self.launcher_version_asset(r);
         }
@@ -415,7 +415,7 @@ impl LauncherUi {
         }
     }
 
-    fn has_version_download(&self, app: &CraftApp, r: &Release) -> bool {
+    fn has_version_download(&self, app: &LanternApp, r: &Release) -> bool {
         let Some(platform) = self.platform else {
             return false;
         };
@@ -511,29 +511,29 @@ mod tests {
         assert_eq!(behind(&VersionTrack::Nightly, &installed("0.16.0"), &releases), None);
     }
     #[derive(Clone)]
-    struct PickerRecorder(std::rc::Rc<std::cell::RefCell<Vec<artcraft_launcher_core::protocol::Command>>>);
-    impl artcraft_launcher_core::protocol::Backend for PickerRecorder {
-        fn send(&mut self, command: artcraft_launcher_core::protocol::Command) {
+    struct PickerRecorder(std::rc::Rc<std::cell::RefCell<Vec<lantern_core::protocol::Command>>>);
+    impl lantern_core::protocol::Backend for PickerRecorder {
+        fn send(&mut self, command: lantern_core::protocol::Command) {
             self.0.borrow_mut().push(command);
         }
-        fn poll(&mut self) -> Vec<artcraft_launcher_core::protocol::Event> {
+        fn poll(&mut self) -> Vec<lantern_core::protocol::Event> {
             Vec::new()
         }
-        fn capabilities(&self) -> artcraft_launcher_core::protocol::Capabilities {
-            artcraft_launcher_core::protocol::Capabilities { manage_apps: true, reveal_label: "Show", self_update: false, desktop_shortcuts: false }
+        fn capabilities(&self) -> lantern_core::protocol::Capabilities {
+            lantern_core::protocol::Capabilities { manage_apps: true, reveal_label: "Show", self_update: false, desktop_shortcuts: false }
         }
-        fn platform(&self) -> Option<artcraft_launcher_core::Platform> {
-            Some(artcraft_launcher_core::Platform { os: artcraft_launcher_core::Os::Windows, arch: artcraft_launcher_core::Arch::X64 })
+        fn platform(&self) -> Option<lantern_core::Platform> {
+            Some(lantern_core::Platform { os: lantern_core::Os::Windows, arch: lantern_core::Arch::X64 })
         }
         fn now(&self) -> i64 {
             1000
         }
     }
-    fn picker_release(app: &CraftApp, tag: &str, nightly: bool) -> Release {
+    fn picker_release(app: &LanternApp, tag: &str, nightly: bool) -> Release {
         let parsed = version::parse(tag).unwrap();
         let name = format!("{}-{parsed}-windows-x64-portable.zip", app.id);
         let prefix = format!("https://github.com/{}/releases/download/{tag}/", app.repo);
-        artcraft_launcher_core::release::parse_github_release(
+        lantern_core::release::parse_github_release(
             &serde_json::json!({"tag_name":tag,"prerelease":nightly,"assets":[
                 {"name":name,"size":123,"browser_download_url":format!("{prefix}{name}")},
                 {"name":"SHA256SUMS.txt","size":100,"browser_download_url":format!("{prefix}SHA256SUMS.txt")}
@@ -555,14 +555,14 @@ mod tests {
                         let mut settings = crate::settings::Settings { language: "en".into(), notify: false, ..Default::default() };
                         settings.versions.insert(id.into(), saved.clone());
                         let mut launcher = LauncherUi::new(ui.ctx(), Box::new(recorder.clone()), settings);
-                        let app = artcraft_launcher_core::test_catalog::app(id).unwrap();
+                        let app = lantern_core::test_catalog::app(id).unwrap();
                         launcher
                             .version_lists
                             .insert(id.into(), Ok(vec![picker_release(app, "v1.0.0-dev.nightly.1", true), picker_release(app, "v0.9.0", false)]));
                         launcher
                     });
                     let label = ui.label("Version").id;
-                    launcher.version_combo(ui, id, artcraft_launcher_core::test_catalog::app(id).unwrap(), 500.0, label);
+                    launcher.version_combo(ui, id, lantern_core::test_catalog::app(id).unwrap(), 500.0, label);
                 },
                 None,
             );
@@ -575,7 +575,7 @@ mod tests {
         // Apps without their own Nightly channel keep main's ordinary picker behaviour.
         for id in ["solidcraft", "mailcraft"] {
             assert!(
-                !artcraft_launcher_core::test_catalog::app(id).unwrap().has_separate_nightly_channel(),
+                !lantern_core::test_catalog::app(id).unwrap().has_separate_nightly_channel(),
                 "{id} must stay an app without its own Nightly channel"
             );
             let (mut harness, sent) = picker(id, VersionTrack::Stable);
@@ -584,7 +584,7 @@ mod tests {
             harness.get_by_label("Nightly").click();
             harness.run_steps(3);
             assert_eq!(harness.state().as_ref().unwrap().settings.versions.get(id), Some(&VersionTrack::Nightly));
-            assert!(sent.0.borrow().iter().any(|c|matches!(c,artcraft_launcher_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&VersionTrack::Nightly))));
+            assert!(sent.0.borrow().iter().any(|c|matches!(c,lantern_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&VersionTrack::Nightly))));
             harness.get_by_value("Nightly").click();
             harness.run_steps(3);
             harness.get_by_label("v1.0.0-dev.nightly.1").click();
@@ -595,7 +595,7 @@ mod tests {
                 sent.0
                     .borrow()
                     .iter()
-                    .any(|c| matches!(c,artcraft_launcher_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&pin)))
+                    .any(|c| matches!(c,lantern_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&pin)))
             );
         }
     }

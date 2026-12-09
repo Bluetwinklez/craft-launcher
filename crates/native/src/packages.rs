@@ -3,7 +3,7 @@
 //! Pure functions over the tools' text output, so they're tested on every platform; only Linux
 //! runs the tools (`detect::linux`).
 
-use artcraft_launcher_core::{CraftApp, InstallSource, version};
+use lantern_core::{LanternApp, InstallSource, version};
 
 /// One installed package that belongs to a Craft App.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,7 +129,7 @@ pub fn parse_flatpak_info(text: &str) -> Option<String> {
 /// each app three ways: built from source (`photocraft`), the release binary (`photocraft-bin`)
 /// and the latest commit (`photocraft-git`). Debian and RPM packages may use either the short stem
 /// (`photocraft`) or the reverse-DNS bundle id (`ai.storyteller.photocraft`).
-pub fn candidate_names(app: &CraftApp, manager: InstallSource) -> Vec<String> {
+pub fn candidate_names(app: &LanternApp, manager: InstallSource) -> Vec<String> {
     match manager {
         InstallSource::Flatpak => app.bundle_ids().collect(),
         InstallSource::Pacman => {
@@ -142,7 +142,7 @@ pub fn candidate_names(app: &CraftApp, manager: InstallSource) -> Vec<String> {
 
 /// The package of `app` among `installed`, preferring the manager listed first in `order`. A user
 /// install beats a system one under any of the app's ids (#881); within a scope the current id wins.
-pub fn find<'a>(app: &CraftApp, installed: &'a [Package], order: &[InstallSource]) -> Option<&'a Package> {
+pub fn find<'a>(app: &LanternApp, installed: &'a [Package], order: &[InstallSource]) -> Option<&'a Package> {
     order.iter().find_map(|manager| {
         let names = candidate_names(app, *manager);
         [true, false]
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn solidcraft_flatpak_is_found_under_its_older_ids_current_first() {
-        let sc = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
+        let sc = lantern_core::test_catalog::app("solidcraft").unwrap();
         let old = pkgs(InstallSource::Flatpak, parse_flatpak_list("ai.storyteller.solvecraft\t0.7.0\n"));
         assert_eq!(find(sc, &old, &[InstallSource::Flatpak]).map(|p| p.name.as_str()), Some("ai.storyteller.solvecraft"));
         let both = pkgs(InstallSource::Flatpak, parse_flatpak_list("ai.storyteller.solidcraft\t0.8.0\nio.tangencylabs.solidcraft\t0.25.1\n"));
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn a_user_flatpak_beats_a_system_one_under_any_id() {
-        let sc = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
+        let sc = lantern_core::test_catalog::app("solidcraft").unwrap();
         let mut installed = pkgs(InstallSource::Flatpak, parse_flatpak_list("io.tangencylabs.solidcraft\t0.25.1\n"));
         installed.push(Package {
             manager: InstallSource::Flatpak,
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn candidate_names_cover_bundle_ids_for_deb_rpm_and_pacman() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
         let deb_names = candidate_names(photo, InstallSource::Deb);
         assert!(deb_names.contains(&"photocraft".to_string()));
         assert!(deb_names.contains(&"ai.storyteller.photocraft".to_string()));
@@ -257,8 +257,8 @@ mod tests {
 
     #[test]
     fn finds_aur_packages_in_every_flavour() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         let installed =
             pkgs(InstallSource::Pacman, parse_pacman("linux 6.11.1.arch1-1\nphotocraft-git 0.3.0.r47.g47f9306-1\nprintcraft-bin 0.2.1-1\n"));
         let hit = find(photo, &installed, &[InstallSource::Pacman]).unwrap();
@@ -266,12 +266,12 @@ mod tests {
         assert_eq!(version_of(hit).unwrap().to_string(), "0.3.0");
         // PdfCraft under its old name.
         assert_eq!(find(pdf, &installed, &[InstallSource::Pacman]).unwrap().name, "printcraft-bin");
-        assert!(find(CraftApp::by_id("wordcraft").unwrap(), &installed, &[InstallSource::Pacman]).is_none());
+        assert!(find(LanternApp::by_id("wordcraft").unwrap(), &installed, &[InstallSource::Pacman]).is_none());
     }
 
     #[test]
     fn prefers_managers_in_order_and_reads_revisions() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
         let mut installed = pkgs(InstallSource::Deb, parse_dpkg("photocraft|installed|0.5.0-1\n"));
         installed.extend(pkgs(InstallSource::Flatpak, parse_flatpak_list("ai.storyteller.photocraft\t0.4.0\n")));
         let hit = find(photo, &installed, &[InstallSource::Deb, InstallSource::Flatpak]).unwrap();

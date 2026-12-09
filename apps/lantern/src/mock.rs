@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use artcraft_launcher_core::notices::Notice;
-use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, PausedDownload, Source};
-use artcraft_launcher_core::{Arch, Asset, CraftApp, InstallSource, Installed, Os, PackageKind, Platform, Release, version};
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings, TitleBar, framework, theme::ThemeChoice};
+use lantern_core::notices::Notice;
+use lantern_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, PausedDownload, Source};
+use lantern_core::{Arch, Asset, LanternApp, InstallSource, Installed, Os, PackageKind, Platform, Release, version};
+use lantern_ui_egui::{Host, LauncherUi, Settings, TitleBar, framework, theme::ThemeChoice};
 use serde::Deserialize;
 
 const MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -17,7 +17,7 @@ const PREVIEW_TIME: i64 = 1_796_256_000;
 #[derive(Deserialize)]
 struct Fixture {
     apps: Vec<Row>,
-    fonts: Vec<artcraft_launcher_ui_egui::font_grid::LibraryFamily>,
+    fonts: Vec<lantern_ui_egui::font_grid::LibraryFamily>,
     announcements: Vec<Announcement>,
     extensions: Vec<Extension>,
     settings: Preferences,
@@ -91,7 +91,7 @@ struct Agents {
 #[serde(rename_all = "camelCase")]
 struct Appearance {
     mode: ThemeChoice,
-    icon_size: artcraft_launcher_ui_egui::settings::IconSize,
+    icon_size: lantern_ui_egui::settings::IconSize,
     density: String,
     text_scale_pct: u16,
 }
@@ -131,7 +131,7 @@ enum Transfer {
 
 #[derive(Default)]
 struct PreviewBackend {
-    agents: artcraft_launcher_core::protocol::McpAgents,
+    agents: lantern_core::protocol::McpAgents,
     releases: BTreeMap<String, Release>,
     progress: BTreeMap<String, u64>,
     running: BTreeMap<String, std::time::Instant>,
@@ -142,7 +142,7 @@ struct PreviewBackend {
 
 impl PreviewBackend {
     fn add(&mut self, row: Row) -> Result<(), String> {
-        let app = CraftApp::by_id(&row.id).ok_or_else(|| format!("Unknown fixture app {}", row.id))?;
+        let app = LanternApp::by_id(&row.id).ok_or_else(|| format!("Unknown fixture app {}", row.id))?;
         let size = row.size_mb.checked_mul(1024 * 1024).ok_or("Fixture app size is too large")?;
         if self.sizes.insert(row.id.clone(), size).is_some() {
             return Err(format!("Duplicate fixture app {}", row.id));
@@ -187,7 +187,7 @@ impl PreviewBackend {
             Transfer::Installing => self.events.push(Event::Progress { app, phase: JobPhase::Installing }),
             Transfer::Interrupted => {
                 self.events.push(Event::Paused { app: app.clone(), download: Some(PausedDownload { done: 0, total: size }) });
-                self.events.push(Event::JobFinished { app, result: Err(artcraft_launcher_core::protocol::PAUSED_BY_CONNECTION.into()) });
+                self.events.push(Event::JobFinished { app, result: Err(lantern_core::protocol::PAUSED_BY_CONNECTION.into()) });
             }
             Transfer::Ready | Transfer::Available => {}
         }
@@ -260,14 +260,14 @@ impl Backend for PreviewBackend {
                 self.running.remove(&app);
                 if let (Some(&done), Some(&total)) = (self.progress.get(&app), self.sizes.get(&app)) {
                     self.events.push(Event::Paused { app: app.clone(), download: Some(PausedDownload { done, total }) });
-                    self.events.push(Event::JobFinished { app, result: Err(artcraft_launcher_core::protocol::PAUSED.into()) });
+                    self.events.push(Event::JobFinished { app, result: Err(lantern_core::protocol::PAUSED.into()) });
                 }
             }
             Command::Cancel { app } => {
                 self.running.remove(&app);
                 self.progress.remove(&app);
                 self.events.push(Event::Paused { app: app.clone(), download: None });
-                self.events.push(Event::JobFinished { app, result: Err(artcraft_launcher_core::protocol::CANCELLED.into()) });
+                self.events.push(Event::JobFinished { app, result: Err(lantern_core::protocol::CANCELLED.into()) });
             }
             Command::McpState => self.events.push(Event::Mcp { agents: self.agents.clone() }),
             Command::McpSetAgents { enabled } => {
@@ -470,9 +470,9 @@ fn run(path: &Path, route: Option<String>, capture: Option<PathBuf>) -> Result<(
         hide_community_apps: prefs.general.hide_community_apps,
         notify: prefs.updates.notify_when_ready,
         check_every: match prefs.updates.check_frequency.as_str() {
-            "Daily" => artcraft_launcher_ui_egui::settings::CheckEvery::Day,
-            "Hourly" => artcraft_launcher_ui_egui::settings::CheckEvery::Hour,
-            _ => artcraft_launcher_ui_egui::settings::CheckEvery::Never,
+            "Daily" => lantern_ui_egui::settings::CheckEvery::Day,
+            "Hourly" => lantern_ui_egui::settings::CheckEvery::Hour,
+            _ => lantern_ui_egui::settings::CheckEvery::Never,
         },
         ..Settings::default()
     };
@@ -481,8 +481,8 @@ fn run(path: &Path, route: Option<String>, capture: Option<PathBuf>) -> Result<(
         .iter()
         .filter_map(|row| {
             let page = match row.target_route.as_str() {
-                "/extensions/discover" => artcraft_launcher_ui_egui::Page::Extensions,
-                "/fonts" => artcraft_launcher_ui_egui::Page::Fonts,
+                "/extensions/discover" => lantern_ui_egui::Page::Extensions,
+                "/fonts" => lantern_ui_egui::Page::Fonts,
                 _ => return None,
             };
             Some((row.id.clone(), page))
@@ -499,8 +499,8 @@ fn run(path: &Path, route: Option<String>, capture: Option<PathBuf>) -> Result<(
         })
         .collect();
     backend.events.push(Event::Notices { announcements, alerts: Vec::new() });
-    use artcraft_launcher_core::extensions::{CatalogPage, Compatibility, Listing, Publisher};
-    use artcraft_launcher_core::protocol::{McpAgents, McpClient, McpClientState};
+    use lantern_core::extensions::{CatalogPage, Compatibility, Listing, Publisher};
+    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
     let installed_count = backend.events.iter().filter(|e| matches!(e, Event::Detected { installed: Some(_), .. })).count();
     backend.agents = McpAgents {
         flag_on: true,
@@ -533,7 +533,7 @@ fn run(path: &Path, route: Option<String>, capture: Option<PathBuf>) -> Result<(
             .extensions
             .into_iter()
             .map(|item| Listing {
-                details: artcraft_launcher_core::extensions::ListingDetails {
+                details: lantern_core::extensions::ListingDetails {
                     kind: item.kind,
                     category: None,
                     official: item.official,

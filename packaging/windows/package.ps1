@@ -31,7 +31,7 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 # ---- app-specific values ----------------------------------------------------------------------
 $Pkg = 'artcraft-launcher'          # cargo package (and the .wxs/.wxl/.ico file stem)
 $Stem = 'lantern'                  # binary and release asset stem
-$GatewayPkg = 'artcraft-launcher-mcp' # cargo package of the shipped craft-ai-mcp gateway
+$GatewayPkg = 'lantern-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
 $AppName = 'Lantern'              # display name
 
@@ -80,7 +80,7 @@ if (-not $SkipBuild) {
         $message = $_ | ConvertFrom-Json
         if ($message.reason -eq 'compiler-message') { Write-Host $message.message.rendered }
         if ($message.reason -eq 'build-script-executed' -and
-            $message.package_id -match '#artcraft-launcher-core@') {
+            $message.package_id -match '#lantern-core@') {
           $script:CatalogOutputDir = $message.out_dir
         }
       }
@@ -88,7 +88,7 @@ if (-not $SkipBuild) {
 } elseif (-not $CatalogOutputDir) {
   # -SkipBuild is for a previously built binary. Never guess between stale hashed OUT_DIRs.
   $outputs = @(Get-ChildItem -Directory -Path (Join-Path $TargetDir "$Target\release\build") -Filter 'out' -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.Parent.Name -like 'artcraft-launcher-core-*' -or $_.Parent.Parent.Name -eq 'artcraft-launcher-core' } |
+    Where-Object { $_.Parent.Name -like 'lantern-core-*' -or $_.Parent.Parent.Name -eq 'lantern-core' } |
     ForEach-Object { $_.FullName } |
     Where-Object { Test-Path -LiteralPath (Join-Path $_ 'catalog.toml') })
   if ($outputs.Count -eq 1) { $CatalogOutputDir = $outputs[0] }

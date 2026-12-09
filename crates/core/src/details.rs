@@ -23,7 +23,7 @@ pub struct Shot {
 /// The editorial half of an app's page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppDetails {
-    /// Matches [`crate::CraftApp::id`].
+    /// Matches [`crate::LanternApp::id`].
     pub id: &'static str,
     /// One line under the name.
     pub headline: &'static str,
@@ -159,13 +159,13 @@ impl AppDetails {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CraftApp, SUITE};
+    use crate::{LanternApp, SUITE};
 
     #[test]
     fn every_page_belongs_to_a_suite_app_once() {
         let mut ids: Vec<_> = DETAILS.iter().map(|d| d.id).collect();
         for id in &ids {
-            assert!(CraftApp::by_id(id).is_some(), "{id}");
+            assert!(LanternApp::by_id(id).is_some(), "{id}");
         }
         ids.sort_unstable();
         ids.dedup();

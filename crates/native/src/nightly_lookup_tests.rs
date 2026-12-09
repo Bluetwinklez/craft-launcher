@@ -1,13 +1,13 @@
 use super::*;
-use artcraft_launcher_core::release::Priority;
-use artcraft_launcher_core::{Arch, Os};
+use lantern_core::release::Priority;
+use lantern_core::{Arch, Os};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::cell::Cell;
 
 const NOW: i64 = 1_795_190_400;
-fn app() -> &'static CraftApp {
-    CraftApp::by_id("photocraft").unwrap()
+fn app() -> &'static LanternApp {
+    LanternApp::by_id("photocraft").unwrap()
 }
 fn platform() -> Platform {
     Platform { os: Os::Linux, arch: Arch::X64 }
@@ -211,7 +211,7 @@ fn persisted_scheduling_keys_keep_each_apps_existing_identity() {
         key(app(), Platform { os: Os::MacOs, arch: Arch::Arm64 }),
         "craft-nightly/v1:storytold/photocraft:photocraft:MacOs:Arm64:PhotoCraftMacV1"
     );
-    let cad = artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap();
+    let cad = lantern_core::LanternApp::by_id("designcraft").unwrap();
     assert_eq!(
         key(cad, Platform { os: Os::Linux, arch: Arch::X64 }),
         "craft-nightly/v1:storytold/designcraft:designcraft:Linux:X64:DesignCraftLinuxV1"
@@ -220,15 +220,15 @@ fn persisted_scheduling_keys_keep_each_apps_existing_identity() {
         key(cad, Platform { os: Os::Windows, arch: Arch::X64 }),
         "craft-nightly/v1:storytold/designcraft:designcraft:Windows:X64:DesignCraftWindowsV1"
     );
-    let pdf = CraftApp::by_id("pdfcraft").unwrap();
+    let pdf = LanternApp::by_id("pdfcraft").unwrap();
     assert_eq!(key(pdf, Platform { os: Os::Linux, arch: Arch::X64 }), "craft-nightly/v1:storytold/pdfcraft:pdfcraft:Linux:X64:PdfCraftLinuxV1");
-    let ca = artcraft_launcher_core::test_catalog::app("craft-anything").unwrap();
+    let ca = lantern_core::test_catalog::app("craft-anything").unwrap();
     assert_eq!(
         key(ca, Platform { os: Os::Linux, arch: Arch::X64 }),
         "craft-nightly/v1:storytold/craft-anything:craft-anything:Linux:X64:unsupported"
     );
     // An app with no Nightly adapter keeps its one shared unsupported identity.
-    let solid = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
+    let solid = lantern_core::test_catalog::app("solidcraft").unwrap();
     assert_eq!(key(solid, Platform { os: Os::Linux, arch: Arch::X64 }), "craft-nightly/v1:tangency-labs/solidcraft:solidcraft:Linux:X64:unsupported");
 }
 
@@ -274,7 +274,7 @@ fn ask(data: &BTreeMap<String, Vec<u8>>) -> Outcome {
 }
 pub(crate) fn verified(run: u64) -> VerifiedRelease {
     let (item, _, body) = candidate(&tag(run), true);
-    let release = artcraft_launcher_core::release::parse_github_release(&item.to_string(), app().repo).unwrap();
+    let release = lantern_core::release::parse_github_release(&item.to_string(), app().repo).unwrap();
     crate::nightly::verified_descriptor(app(), release, &body, platform()).unwrap().unwrap()
 }
 
@@ -457,7 +457,7 @@ fn fresh_off_and_off_during_a_response_make_no_followup_request_or_selection() {
 #[test]
 fn metadata_keeps_attempt_and_verified_success_distinct_without_body_or_token_cache() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let key = key(app(), platform());
     let mut state = State::default();
     assert_eq!(state.begin(std::slice::from_ref(&key), &Default::default(), NOW, false, true).as_slice(), std::slice::from_ref(&key));
@@ -541,7 +541,7 @@ fn scheduling_write_refuses_shared_or_aliased_files_without_touching_stable_data
     let stable = Paths::under(&temp.path().canonicalize().unwrap());
     std::fs::create_dir_all(&stable.data).unwrap();
     std::fs::write(stable.manifest(), b"stable sentinel").unwrap();
-    let paths = stable.clone().for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = stable.clone().for_channel(lantern_core::nightly::InstallChannel::Nightly);
     std::fs::create_dir_all(&paths.data).unwrap();
     std::fs::hard_link(stable.manifest(), paths.nightly_checks()).unwrap();
     let state = State::default();
@@ -712,7 +712,7 @@ fn equal_semver_build_metadata_and_optional_v_use_the_same_lexical_identity_tie(
 #[test]
 fn malformed_existing_metadata_is_not_fresh_absence_and_requires_valid_reload() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let row = key(app(), platform());
     let mut fresh = State::load(&paths);
     assert!(!fresh.begin(std::slice::from_ref(&row), &Default::default(), NOW, false, true).is_empty());
@@ -753,7 +753,7 @@ fn review_probe_ordinary_release_tags_do_not_poison_nightly_lookup() {
 
 #[test]
 fn shared_selection_core_and_native_rank_one_mixed_canonical_list_identically() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let high = tag(20);
     let bare = high.strip_prefix('v').unwrap();
     let expected = format!("{bare}+aaa");
@@ -776,8 +776,8 @@ fn shared_selection_core_and_native_rank_one_mixed_canonical_list_identically() 
         if rotation == 1 {
             permutation.reverse();
         }
-        let core = artcraft_launcher_core::release::parse_github_versions(&serde_json::to_string(&permutation).unwrap(), app().repo).unwrap();
-        let selected = artcraft_launcher_core::release::choose_version(&core, &VersionTrack::Nightly).unwrap();
+        let core = lantern_core::release::parse_github_versions(&serde_json::to_string(&permutation).unwrap(), app().repo).unwrap();
+        let selected = lantern_core::release::choose_version(&core, &VersionTrack::Nightly).unwrap();
         assert_eq!(selected.tag, expected);
         // Only the winner's body exists: dominated descriptor bodies are not newly fetched.
         let data = fixtures(permutation, vec![winner_body.clone().unwrap()]);
@@ -787,13 +787,13 @@ fn shared_selection_core_and_native_rank_one_mixed_canonical_list_identically() 
 }
 #[test]
 fn shared_selection_native_missing_winning_evidence_is_not_an_ordinary_checksum_filter() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let (low, url, body) = candidate(&tag(10), true);
     let (mut high, _, _) = candidate(&tag(20), true);
     high["assets"] = json!([]);
     let items = vec![low, high];
-    let core = artcraft_launcher_core::release::parse_github_versions(&serde_json::to_string(&items).unwrap(), app().repo).unwrap();
-    assert_eq!(artcraft_launcher_core::release::choose_version(&core, &VersionTrack::Nightly).unwrap().tag, tag(10));
+    let core = lantern_core::release::parse_github_versions(&serde_json::to_string(&items).unwrap(), app().repo).unwrap();
+    assert_eq!(lantern_core::release::choose_version(&core, &VersionTrack::Nightly).unwrap().tag, tag(10));
     assert!(
         matches!(ask(&fixtures(items, vec![(url, body)])), Outcome::Indeterminate(_)),
         "the native channel must not silently turn missing winning evidence into a lower verified selection"
@@ -825,10 +825,10 @@ fn signed_catalog_selects_all_due_apps_without_the_fallback_cap() {
     assert_eq!(state.begin(&keys, &BTreeSet::new(), NOW, false, true), keys);
 }
 
-pub(crate) fn catalog_fixture(tag: &str, linux: bool) -> (artcraft_launcher_core::feed::Feed, String, Vec<u8>) {
-    use artcraft_launcher_core::feed::{Feed, FeedApp, FeedRelease};
+pub(crate) fn catalog_fixture(tag: &str, linux: bool) -> (lantern_core::feed::Feed, String, Vec<u8>) {
+    use lantern_core::feed::{Feed, FeedApp, FeedRelease};
     let (item, url, body) = candidate(tag, linux);
-    let release = artcraft_launcher_core::release::parse_github_release(&item.to_string(), app().repo).unwrap();
+    let release = lantern_core::release::parse_github_release(&item.to_string(), app().repo).unwrap();
     let feed = Feed {
         channel_aware: true,
         last_fetched: Some(NOW),
@@ -913,9 +913,9 @@ fn catalog_without_the_current_platform_target_is_not_authoritative_absence() {
 
 #[test]
 fn catalog_uses_each_admitted_app_and_platform_row() {
-    use artcraft_launcher_core::feed::{Feed, FeedApp, FeedRelease};
+    use lantern_core::feed::{Feed, FeedApp, FeedRelease};
     let mut checked = 0;
-    for app in artcraft_launcher_core::hosted_catalog::apps().iter().filter(|app| app.has_separate_nightly_channel()) {
+    for app in lantern_core::hosted_catalog::apps().iter().filter(|app| app.has_separate_nightly_channel()) {
         for (platform, os, arch, format, suffix) in [
             (Platform { os: Os::Linux, arch: Arch::X64 }, "linux", "x86_64", "tar_gz", "linux-x86_64-nightly.tar.gz"),
             (Platform { os: Os::MacOs, arch: Arch::Arm64 }, "macos", "aarch64", "portable_zip", "macos-aarch64-nightly.zip"),
@@ -981,7 +981,7 @@ fn catalog_uses_each_admitted_app_and_platform_row() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 3 * artcraft_launcher_core::hosted_catalog::apps().iter().filter(|app| app.has_separate_nightly_channel()).count());
+    assert_eq!(checked, 3 * lantern_core::hosted_catalog::apps().iter().filter(|app| app.has_separate_nightly_channel()).count());
 }
 
 #[test]
@@ -1220,7 +1220,7 @@ fn generated_catalog_time_does_not_refresh_old_reconciliation() {
 #[test]
 fn queued_apps_keep_previous_attempts_across_process_exit_and_server_backoff() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let keys = vec!["first".to_string(), "second".to_string(), "third".to_string()];
     let mut state = State::default();
     assert_eq!(state.begin(&keys, &Default::default(), NOW, false, true), keys);
@@ -1272,7 +1272,7 @@ fn changed_descriptor_metadata_on_same_tag_does_not_reuse_old_token() {
 #[test]
 fn review_omission_matches_repository_identity_and_expires_from_publication() {
     let now = NOW + 2 * 3600 - 60;
-    let mut feed = artcraft_launcher_core::feed::Feed {
+    let mut feed = lantern_core::feed::Feed {
         channel_aware: true,
         last_fetched: Some(NOW),
         nightly_absences: [(app().id.into(), "Storytold/PhotoCraft".into())].into(),
@@ -1290,7 +1290,7 @@ fn review_omission_matches_repository_identity_and_expires_from_publication() {
 
 #[test]
 fn review_followup_live_and_replayed_omissions_share_one_expiry_boundary() {
-    let feed = artcraft_launcher_core::feed::Feed {
+    let feed = lantern_core::feed::Feed {
         channel_aware: true,
         last_fetched: Some(NOW),
         nightly_absences: [(app().id.into(), app().repo.into())].into(),
@@ -1330,7 +1330,7 @@ fn review_followup_expiry_revalidation_keeps_the_coalescing_window() {
 #[test]
 fn review_startup_survives_failed_scheduling_save_and_retries_transient_failures() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let keys = vec!["app".to_string()];
     let mut original = State::default();
     original.begin(&keys, &Default::default(), NOW, false, true);
@@ -1350,7 +1350,7 @@ fn review_startup_survives_failed_scheduling_save_and_retries_transient_failures
 #[test]
 fn review_verification_deadline_is_exact_durable_and_independent_of_catalog_cadence() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let (feed, _, _) = catalog_fixture(&tag(20), true);
     let listing = catalog_listing(&feed, app(), None).unwrap();
     let mut state = State::default();
@@ -1395,7 +1395,7 @@ pub(crate) fn legacy_scheduling_fixture(now: i64) -> String {
 fn review_legacy_generic_hold_is_removed_on_load_and_repaired_reread_without_resetting_records() {
     for repair in [false, true] {
         let temp = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         std::fs::create_dir_all(&paths.data).unwrap();
         let fixture = legacy_scheduling_fixture(NOW);
         let mut state = if repair {
@@ -1424,7 +1424,7 @@ fn review_legacy_generic_hold_is_removed_on_load_and_repaired_reread_without_res
 #[test]
 fn legacy_no_build_is_not_a_signed_catalog_omission() {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     std::fs::create_dir_all(&paths.data).unwrap();
     let mut fixture: Value = serde_json::from_str(&legacy_scheduling_fixture(NOW)).unwrap();
     fixture["records"]["unrelated"]["message"] = Value::Null;
@@ -1438,7 +1438,7 @@ fn legacy_no_build_is_not_a_signed_catalog_omission() {
 fn review_current_catalog_and_exact_build_holds_survive_load_and_repaired_reread() {
     for repair in [false, true] {
         let temp = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let mut original = State::default();
         original
             .persist_outcome(

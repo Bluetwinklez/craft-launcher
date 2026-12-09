@@ -1,5 +1,5 @@
 [package]
-name = "artcraft-launcher-core"
+name = "lantern-core"
 description = "ArtCraft Launcher core: the Craft App Suite catalog, versions, release parsing and asset choice (pure, wasm-safe)"
 version.workspace = true
 edition.workspace = true

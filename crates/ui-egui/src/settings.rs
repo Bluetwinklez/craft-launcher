@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use artcraft_launcher_core::PackageKind;
+use lantern_core::PackageKind;
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::t;
@@ -95,7 +95,7 @@ impl CheckEvery {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub install_locations: artcraft_launcher_core::protocol::InstallLocations,
+    pub install_locations: lantern_core::protocol::InstallLocations,
     pub view: ViewMode,
     pub icon_size: IconSize,
     pub compact_density: bool,
@@ -128,8 +128,8 @@ pub struct Settings {
     /// Explicit one-time consent for independent nightly copies. Disabling never removes data.
     pub nightly_enabled: bool,
     /// Version track per app. Missing entries follow stable releases.
-    pub versions: BTreeMap<String, artcraft_launcher_core::protocol::VersionTrack>,
-    pub launcher_version: artcraft_launcher_core::protocol::VersionTrack,
+    pub versions: BTreeMap<String, lantern_core::protocol::VersionTrack>,
+    pub launcher_version: lantern_core::protocol::VersionTrack,
     /// Downloads that may run at once (1 to 4; 0 for no limit).
     pub simultaneous_downloads: u8,
     /// Linux: the package format to prefer for new installs (empty: the system's own).
@@ -157,7 +157,7 @@ pub struct Settings {
     /// Catalog ids pinned to the top of the grid/table, in the order the user chose.
     pub pinned: Vec<String>,
     /// Extra command-line flags each app is opened with (catalog id → the text as typed, split
-    /// by [`args::split`](artcraft_launcher_core::args::split) at launch).
+    /// by [`args::split`](lantern_core::args::split) at launch).
     pub launch_flags: BTreeMap<String, String>,
     /// The Fonts page's sample text and size.
     pub fonts: FontSettings,
@@ -221,10 +221,10 @@ impl Settings {
             self.filter = Filter::All;
         }
         self.versions.retain(|id, track| {
-            artcraft_launcher_core::CraftApp::by_id(id).is_none_or(|app| artcraft_launcher_core::release::ordinary_track_allowed(app, track))
+            lantern_core::LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track))
         });
-        if !artcraft_launcher_core::release::ordinary_track_allowed(&artcraft_launcher_core::catalog::LAUNCHER, &self.launcher_version) {
-            self.launcher_version = artcraft_launcher_core::protocol::VersionTrack::Stable;
+        if !lantern_core::release::ordinary_track_allowed(&lantern_core::catalog::LAUNCHER, &self.launcher_version) {
+            self.launcher_version = lantern_core::protocol::VersionTrack::Stable;
         }
     }
 
@@ -461,7 +461,7 @@ mod tests {
     }
     #[test]
     fn shared_selection_saved_tracks_migrate_only_separate_channel_apps() {
-        use artcraft_launcher_core::protocol::VersionTrack;
+        use lantern_core::protocol::VersionTrack;
         for photo in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-dev.nightly.1".into())] {
             for legacy in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-dev.nightly.1".into())] {
                 let mut original = Settings { nightly_enabled: false, prereleases: true, launcher_version: legacy.clone(), ..Default::default() };

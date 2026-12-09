@@ -5,8 +5,8 @@ use crate::nightly_fs::Dir;
 use crate::nightly_profile::Adapter;
 use crate::nightly_transaction::{self, Checkpoint, Lease};
 use crate::paths::Paths;
-use artcraft_launcher_core::PackageKind;
-use artcraft_launcher_core::nightly::InstallChannel;
+use lantern_core::PackageKind;
+use lantern_core::nightly::InstallChannel;
 use std::path::Path;
 
 const APP: &str = "photocraft";
@@ -189,7 +189,7 @@ fn removal_accepts_the_record_the_portable_installer_produces_with_ordinary_path
     // Ordinary drive-letter Paths, as the launcher builds them; the installer canonicalizes.
     let paths = Paths::under(temp.path()).for_channel(InstallChannel::Nightly);
     assert!(!paths.apps().to_string_lossy().starts_with(r"\\?\"));
-    let app = artcraft_launcher_core::CraftApp::by_id(APP).unwrap();
+    let app = lantern_core::LanternApp::by_id(APP).unwrap();
     let file = crate::portable::tests::archive(
         temp.path(),
         "synthetic-nightly.zip",

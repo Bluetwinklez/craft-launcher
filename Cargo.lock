@@ -296,130 +296,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "artcraft-launcher"
-version = "1.0.0"
-dependencies = [
- "artcraft-launcher-core",
- "artcraft-launcher-native",
- "artcraft-launcher-ui-egui",
- "eframe",
- "egui",
- "env_logger",
- "image",
- "jiff",
- "log",
- "notify-rust",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "rfd",
- "ron",
- "serde",
- "serde_json",
- "tempfile",
- "tray-icon",
- "winreg",
- "winresource",
- "zbus",
-]
-
-[[package]]
-name = "artcraft-launcher-core"
-version = "1.0.0"
-dependencies = [
- "base64 0.22.1",
- "ed25519-dalek",
- "jiff",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "toml 1.1.8+spec-1.1.0",
- "ureq",
-]
-
-[[package]]
-name = "artcraft-launcher-mcp"
-version = "1.0.0"
-dependencies = [
- "craft-ai-mcp",
-]
-
-[[package]]
-name = "artcraft-launcher-native"
-version = "1.0.0"
-dependencies = [
- "artcraft-launcher-core",
- "craft-ai-agents",
- "craft-flags",
- "craft-nightly",
- "craft-update",
- "dirs 6.0.0",
- "dunce",
- "ed25519-dalek",
- "flate2",
- "getrandom 0.3.4",
- "log",
- "mslnk",
- "plist",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "sha2",
- "tar",
- "tempfile",
- "ureq",
- "verifysign",
- "winreg",
- "winsafe",
- "zip",
-]
-
-[[package]]
-name = "artcraft-launcher-ui-egui"
-version = "1.0.0"
-dependencies = [
- "artcraft-launcher-core",
- "artcraft-launcher-native",
- "craft-font-manager",
- "craft-font-store",
- "craft-host",
- "craft-i18n",
- "craft-theme",
- "craft-ui",
- "craft-window",
- "egui",
- "egui_extras",
- "egui_kittest",
- "epaint_default_fonts",
- "image",
- "jiff",
- "js-sys",
- "log",
- "serde",
- "serde_json",
- "skrifa 0.44.0",
- "sys-locale",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "artcraft-launcher-web"
-version = "1.0.0"
-dependencies = [
- "artcraft-launcher-core",
- "artcraft-launcher-ui-egui",
- "eframe",
- "egui",
- "js-sys",
- "log",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "as-raw-xcb-connection"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3855,6 +3731,130 @@ dependencies = [
  "polycool",
  "serde",
  "smallvec",
+]
+
+[[package]]
+name = "lantern"
+version = "1.0.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "env_logger",
+ "image",
+ "jiff",
+ "lantern-core",
+ "lantern-native",
+ "lantern-ui-egui",
+ "log",
+ "notify-rust",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "rfd",
+ "ron",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tray-icon",
+ "winreg",
+ "winresource",
+ "zbus",
+]
+
+[[package]]
+name = "lantern-core"
+version = "1.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek",
+ "jiff",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml 1.1.8+spec-1.1.0",
+ "ureq",
+]
+
+[[package]]
+name = "lantern-mcp"
+version = "1.0.0"
+dependencies = [
+ "craft-ai-mcp",
+]
+
+[[package]]
+name = "lantern-native"
+version = "1.0.0"
+dependencies = [
+ "craft-ai-agents",
+ "craft-flags",
+ "craft-nightly",
+ "craft-update",
+ "dirs 6.0.0",
+ "dunce",
+ "ed25519-dalek",
+ "flate2",
+ "getrandom 0.3.4",
+ "lantern-core",
+ "log",
+ "mslnk",
+ "plist",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "ureq",
+ "verifysign",
+ "winreg",
+ "winsafe",
+ "zip",
+]
+
+[[package]]
+name = "lantern-ui-egui"
+version = "1.0.0"
+dependencies = [
+ "craft-font-manager",
+ "craft-font-store",
+ "craft-host",
+ "craft-i18n",
+ "craft-theme",
+ "craft-ui",
+ "craft-window",
+ "egui",
+ "egui_extras",
+ "egui_kittest",
+ "epaint_default_fonts",
+ "image",
+ "jiff",
+ "js-sys",
+ "lantern-core",
+ "lantern-native",
+ "log",
+ "serde",
+ "serde_json",
+ "skrifa 0.44.0",
+ "sys-locale",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "lantern-web"
+version = "1.0.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "js-sys",
+ "lantern-core",
+ "lantern-ui-egui",
+ "log",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

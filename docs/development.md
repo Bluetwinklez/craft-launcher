@@ -6,14 +6,14 @@ Facts about the code that `AGENTS.md` summarises.
 
 ```text
 crates/
-  core      artcraft-launcher-core      pure and wasm-safe: the app catalog, versions, GitHub
+  core      lantern-core      pure and wasm-safe: the app catalog, versions, GitHub
                                         release parsing, picking the right asset per platform
-  native    artcraft-launcher-native    desktop only: HTTP, detecting installed apps, download,
+  native    lantern-native    desktop only: HTTP, detecting installed apps, download,
                                         verify and install
-  ui-egui   artcraft-launcher-ui-egui   the shared egui UI (desktop and web)
+  ui-egui   lantern-ui-egui   the shared egui UI (desktop and web)
 apps/
   artcraft-launcher                     desktop shell (eframe): window, tray icon, notifications
-  artcraft-launcher-web                 the same UI in the browser (trunk; catalog and downloads only)
+  lantern-web                 the same UI in the browser (trunk; catalog and downloads only)
 xtask/                                  cargo xtask ci | wasm | version | ico
 packaging/                              macOS, Windows, Linux, FreeBSD and web packaging scripts
 assets/app-icon/                        the launcher's own icon (master SVG, renders, tray icons)
@@ -29,7 +29,7 @@ The product name in user-facing text is ArtCraft Launcher, and the suite is the 
 
 - Errors use each crate's error type and `?`. Production crate roots (`lib.rs`, each binary's `main.rs`, `xtask`) carry `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]`.
 - Release parsing and asset picking in `core` are tested with real GitHub release JSON fixtures, small and committed under `crates/core/tests/fixtures/`.
-- `artcraft-launcher-native`'s `test-support` feature (off by default) exposes `backend::test_support`, a real Developer Builds backend with an in-memory transport, so `ui-egui` tests (its only user, a non-wasm dev-dependency) are driven by events Native produces. Production, desktop and wasm builds never enable it.
+- `lantern-native`'s `test-support` feature (off by default) exposes `backend::test_support`, a real Developer Builds backend with an in-memory transport, so `ui-egui` tests (its only user, a non-wasm dev-dependency) are driven by events Native produces. Production, desktop and wasm builds never enable it.
 
 ## Look and feel
 
@@ -53,7 +53,7 @@ A CJK language is drawn with the system's own CJK font (`crates/ui-egui/src/cjk_
 
 ## Previewing launcher UI changes
 
-Run `cargo run -p artcraft-launcher -- --mock-state docs/mock-state.json` to open the shared UI at 1440 × 900 with the handoff's Stable app versions, transfers and notices. This session uses an in-memory app backend and temporary window settings. The fixture path can point to a modified copy for reviewing another state.
+Run `cargo run -p lantern -- --mock-state docs/mock-state.json` to open the shared UI at 1440 × 900 with the handoff's Stable app versions, transfers and notices. This session uses an in-memory app backend and temporary window settings. The fixture path can point to a modified copy for reviewing another state.
 
 Pass `--mock-route /settings/appearance` to select a route and `--mock-capture appearance.png` to save a PNG of the rendered window and exit. Capture mode requests a 1440 × 900 physical-pixel viewport at one pixel per UI point, including on Retina displays. The `goldenRoutes` array in the design handoff's `spec/acceptance-tests.json` lists all sixteen routes and reference PNGs.
 

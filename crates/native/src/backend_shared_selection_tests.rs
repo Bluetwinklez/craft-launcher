@@ -2,11 +2,11 @@
 use super::*;
 use crate::source::Answer;
 
-fn representative(app: &CraftApp, tag: &str, at: i64) -> Release {
+fn representative(app: &LanternApp, tag: &str, at: i64) -> Release {
     let parsed = version::parse(tag).unwrap();
     let name = format!("{}-{parsed}-windows-x64-portable.zip", app.id);
     let prefix = format!("https://github.com/{}/releases/download/{tag}/", app.repo);
-    let mut release = artcraft_launcher_core::release::parse_github_release(
+    let mut release = lantern_core::release::parse_github_release(
         &serde_json::json!({
         "draft":false,"prerelease":true,"tag_name":tag,"assets":[
             {"name":name,"size":123,"browser_download_url":format!("{prefix}{name}")},
@@ -39,7 +39,7 @@ impl ReleaseSource for Published {
 fn shared_selection_legacy_native_follow_and_pin_keep_main_tag_checksums_and_publication_order() {
     // Apps without their own Nightly channel keep main's publication-time ordering.
     for id in ["solidcraft", "mailcraft"] {
-        let app = artcraft_launcher_core::test_catalog::app(id).unwrap();
+        let app = lantern_core::test_catalog::app(id).unwrap();
         assert!(!app.has_separate_nightly_channel(), "{id} must stay an app without its own Nightly channel here");
         for prefix in ["v1.0.0-dev.nightly.1", "v1.0.0-nightly.1"] {
             let mut older = representative(app, prefix, 200);
@@ -48,7 +48,7 @@ fn shared_selection_legacy_native_follow_and_pin_keep_main_tag_checksums_and_pub
                 older.assets[0].sha256 = Some("ab".repeat(32));
             }
             let newer = representative(app, "v2.0.0-nightly.1", 100);
-            assert!(artcraft_launcher_core::release::has_published_checksum(&older));
+            assert!(lantern_core::release::has_published_checksum(&older));
             for releases in [vec![newer.clone(), older.clone()], vec![older.clone(), newer.clone()]] {
                 let published = Published(releases);
                 let answer = published.chosen(&ReleaseQuery::for_app(app, app.repo), &VersionTrack::Nightly);
@@ -72,7 +72,7 @@ fn shared_selection_ordinary_install_plans_refuse_a_nightly_on_stable_for_every_
     let platform = Platform { os: Os::Windows, arch: Arch::X64 };
     let system = install::SystemKinds { available: vec![PackageKind::PortableZip], can_pacman: false };
     for id in ["solidcraft", "filmcraft", "photocraft"] {
-        let app = artcraft_launcher_core::test_catalog::app(id).unwrap();
+        let app = lantern_core::test_catalog::app(id).unwrap();
         let release = representative(app, "v1.0.0-dev.nightly.1", 200);
         for track in [VersionTrack::Nightly, VersionTrack::Pinned(release.tag.clone()), VersionTrack::Stable] {
             let mut options = BackendOptions { prereleases: true, kinds: vec![PackageKind::PortableZip], ..Default::default() };
@@ -109,14 +109,14 @@ fn shared_selection_backend_configuration_keeps_legacy_tracks_but_reconciles_eve
         let actual = backend.shared.options.lock().unwrap().clone();
         // Every app with its own Nightly destination loses the ordinary Nightly choice; apps
         // without one keep main's legacy tracks.
-        options.versions.retain(|id, _| artcraft_launcher_core::test_catalog::app(id).is_none_or(|app| !app.has_separate_nightly_channel()));
+        options.versions.retain(|id, _| lantern_core::test_catalog::app(id).is_none_or(|app| !app.has_separate_nightly_channel()));
         assert_eq!(actual.versions, options.versions);
         assert_eq!(actual.launcher_version, track);
     }
 }
 #[test]
 fn shared_selection_mac_admission_follows_the_pinned_nightly_signing_team() {
-    let app = CraftApp::by_id("photocraft").unwrap();
+    let app = LanternApp::by_id("photocraft").unwrap();
     let platform = Platform { os: Os::MacOs, arch: Arch::Arm64 };
     assert!(crate::nightly_profile::for_app(app, platform).is_ok(), "known retained copies still have a source-owned validation/management profile");
     let result = crate::nightly_profile::admit_new(app, platform);
@@ -135,7 +135,7 @@ fn shared_selection_unsafe_root_remains_visible_but_never_adopts_or_mutates_alia
     std::fs::write(&sentinel, b"keep me").unwrap();
     let alias = root.join("aliased-root");
     symlink(&real, &alias).unwrap();
-    let paths = Paths::under(&alias).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&alias).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     assert!(crate::nightly_profile::validate_paths(&paths).is_err());
     let platform = Platform { os: Os::Linux, arch: Arch::X64 };
     let stable = tests::backend(&root.join("stable"), platform, None);
@@ -162,10 +162,10 @@ fn shared_selection_unsafe_root_remains_visible_but_never_adopts_or_mutates_alia
 #[test]
 fn shared_selection_a_feed_repo_rename_keeps_the_apps_separate_channel_policy() {
     let feed = Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#).unwrap();
-    let photo = release_query(Some(&feed), CraftApp::by_id("photocraft").unwrap());
+    let photo = release_query(Some(&feed), LanternApp::by_id("photocraft").unwrap());
     assert_eq!(photo.repo, "storytold/photocraft-studio");
     assert!(photo.separate_nightly, "the policy follows the app, not the renamed repo string");
-    assert!(!release_query(Some(&feed), artcraft_launcher_core::test_catalog::app("solidcraft").unwrap()).separate_nightly);
+    assert!(!release_query(Some(&feed), lantern_core::test_catalog::app("solidcraft").unwrap()).separate_nightly);
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn shared_selection_nightly_context_reports_configured_signing_trust() {
         let configured = crate::nightly_profile::new_installs_available(platform);
         let stable = tests::backend(&root.path().join(name).join("stable"), platform, None);
         assert!(!stable.nightly_available(), "the stable context never offers nightly builds");
-        let paths = Paths::under(&root.path().join(name).join("home")).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root.path().join(name).join("home")).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let mut nightly = stable.nightly_with_paths(paths);
         nightly.platform = Some(platform);
         assert_eq!(nightly.nightly_available(), configured, "{name}");
@@ -197,7 +197,7 @@ fn shared_selection_refused_context_reports_availability_from_signing_trust_not_
     for platform in
         [Platform { os: Os::Linux, arch: Arch::X64 }, Platform { os: Os::Windows, arch: Arch::X64 }, Platform { os: Os::MacOs, arch: Arch::Arm64 }]
     {
-        let paths = Paths::under(&alias).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&alias).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let stable = tests::backend(&root.path().join(format!("{platform:?}")), platform, None);
         let context = stable.nightly_context_with_paths(Ok(paths)).unwrap();
         assert_eq!(context.nightly_available(), crate::nightly_profile::new_installs_available(platform), "{platform:?}");

@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::manifest::Record;
 use crate::paths::Paths;
-use artcraft_launcher_core::{Arch, CraftApp, Os, PackageKind, Platform};
+use lantern_core::{Arch, LanternApp, Os, PackageKind, Platform};
 
 const MAX_FILES: usize = 10_000;
 const MAX_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -165,7 +165,7 @@ fn extract(file: &Path, destination: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf
     Ok((files, entries))
 }
 
-fn recorded_files<'a>(app: &CraftApp, record: &'a Record) -> Result<(&'a Path, Vec<PathBuf>), String> {
+fn recorded_files<'a>(app: &LanternApp, record: &'a Record) -> Result<(&'a Path, Vec<PathBuf>), String> {
     let root = record.path.parent().ok_or("The portable installation has no parent folder.")?;
     if record.kind != PackageKind::PortableZip || root.file_name().is_none_or(|n| n != app.id) {
         return Err("The launcher has no valid ownership record for this portable folder.".into());
@@ -196,7 +196,7 @@ fn recorded_files<'a>(app: &CraftApp, record: &'a Record) -> Result<(&'a Path, V
 /// unless `replace` allows writing over them.
 #[allow(clippy::too_many_arguments)]
 pub fn install(
-    app: &CraftApp,
+    app: &LanternApp,
     file: &Path,
     version: &str,
     previous: Option<&Record>,
@@ -209,7 +209,7 @@ pub fn install(
 }
 
 pub(crate) struct Package<'a> {
-    pub app: &'a CraftApp,
+    pub app: &'a LanternApp,
     pub file: &'a Path,
     pub version: &'a str,
     pub previous: Option<&'a Record>,
@@ -249,7 +249,7 @@ pub(crate) fn install_signed(
 /// The source-owned Windows row for this app: it names the executable Authenticode must vouch
 /// for. Every Windows Nightly row is that app's x86_64 ZIP, which an ARM64 Windows host runs
 /// too, so the row is looked up by app rather than by the host's architecture.
-fn windows_nightly_adapter(app: &CraftApp) -> Result<crate::nightly_profile::Adapter, String> {
+fn windows_nightly_adapter(app: &LanternApp) -> Result<crate::nightly_profile::Adapter, String> {
     crate::nightly_profile::for_app(app, Platform { os: Os::Windows, arch: Arch::X64 })
 }
 
@@ -378,7 +378,7 @@ fn install_with_authentication(
 }
 
 /// Whether a ZIP-relative path sits at the archive root and is one of the app's executables.
-fn is_root_executable(relative: &Path, app: &CraftApp) -> bool {
+fn is_root_executable(relative: &Path, app: &LanternApp) -> bool {
     relative.parent().is_some_and(|parent| parent.as_os_str().is_empty())
         && relative.file_name().and_then(OsStr::to_str).is_some_and(|name| app.stems().any(|stem| name.eq_ignore_ascii_case(&format!("{stem}.exe"))))
 }
@@ -387,7 +387,7 @@ fn is_root_executable(relative: &Path, app: &CraftApp) -> bool {
 /// packaging script's `Compress-Archive -Path $Portable` puts everything under a versioned
 /// directory) into the flat layout a root launcher exe requires, passing already-flat layouts
 /// through. ZIPs mixing unrelated top-level folders are rejected.
-fn flatten_zip_layout(app: &CraftApp, unpacked: &Path, files: Vec<PathBuf>, entries: &[PathBuf]) -> Result<(PathBuf, Vec<PathBuf>), String> {
+fn flatten_zip_layout(app: &LanternApp, unpacked: &Path, files: Vec<PathBuf>, entries: &[PathBuf]) -> Result<(PathBuf, Vec<PathBuf>), String> {
     if files.iter().any(|relative| is_root_executable(relative, app)) {
         return Ok((unpacked.to_path_buf(), files));
     }
@@ -407,7 +407,7 @@ fn flatten_zip_layout(app: &CraftApp, unpacked: &Path, files: Vec<PathBuf>, entr
 }
 
 /// Do not inspect a saved directory before proving that its spelling is the owned app folder.
-pub(crate) fn validate_record_at(app: &CraftApp, record: &Record, expected: &Path) -> Result<(), String> {
+pub(crate) fn validate_record_at(app: &LanternApp, record: &Record, expected: &Path) -> Result<(), String> {
     let expected = resolve_missing(expected)?;
     let parent = record.path.parent().ok_or("The nightly executable has no program folder.")?;
     if !same_windows_path(parent, &expected)
@@ -421,7 +421,7 @@ pub(crate) fn validate_record_at(app: &CraftApp, record: &Record, expected: &Pat
 }
 
 /// Removes only recorded program files. Personal settings and documents remain.
-pub fn remove(app: &CraftApp, record: &Record) -> Result<(), String> {
+pub fn remove(app: &LanternApp, record: &Record) -> Result<(), String> {
     let (root, files) = recorded_files(app, record)?;
     for relative in &files {
         let file = root.join(relative);
@@ -625,8 +625,8 @@ pub(crate) mod tests {
     #[test]
     fn refused_nightly_authentication_never_moves_old_files_or_commits_records() {
         let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&dir.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let paths = Paths::under(&dir.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
+        let app = LanternApp::by_id("photocraft").unwrap();
         let adapter = crate::nightly_profile::Adapter::PhotoCraftWindowsV1;
         let file = archive(dir.path(), "signed-successor.zip", &[("photocraft.exe", b"old program"), ("LICENSE-MIT", b"notice")]);
         let old = install_checked(
@@ -685,8 +685,8 @@ pub(crate) mod tests {
     fn failed_fresh_nightly_commit_removes_its_empty_program_folder_and_allows_retry() {
         let dir = tempfile::tempdir().unwrap();
         let stable = Paths::under(&dir.path().canonicalize().unwrap());
-        let paths = stable.clone().for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let paths = stable.clone().for_channel(lantern_core::nightly::InstallChannel::Nightly);
+        let app = LanternApp::by_id("photocraft").unwrap();
         let adapter = crate::nightly_profile::Adapter::PhotoCraftWindowsV1;
         let profile = adapter.profile_root(&paths).unwrap();
         std::fs::create_dir_all(&profile).unwrap();
@@ -728,7 +728,7 @@ pub(crate) mod tests {
         for keep_personal_file in [false, true] {
             let dir = tempfile::tempdir().unwrap();
             let paths = Paths::under(&dir.path().canonicalize().unwrap());
-            let app = CraftApp::by_id("photocraft").unwrap();
+            let app = LanternApp::by_id("photocraft").unwrap();
             let destination = paths.apps().join(app.id);
             std::fs::create_dir_all(&destination).unwrap();
             let personal = destination.join("personal.txt");
@@ -750,7 +750,7 @@ pub(crate) mod tests {
     fn failed_fresh_commit_retains_a_new_program_folder_if_an_unrecorded_file_arrives() {
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(&dir.path().canonicalize().unwrap());
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let personal = paths.apps().join(app.id).join("personal.txt");
         let zip = archive(dir.path(), "app.zip", &[("photocraft.exe", b"new program")]);
         let error = install(app, &zip, "1.0.0", None, &paths, None, false, &mut |_| {
@@ -782,7 +782,7 @@ pub(crate) mod tests {
     #[test]
     fn wrapped_layout_validates_explicit_directory_entries() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let invalid = archive(dir.path(), "invalid-dirs.zip", &[("wrapper/", b""), ("wrapper/photocraft.exe", b"program"), ("outside/", b"")]);
         let error = install(app, &invalid, "0.12.0", None, &paths, None, false, &mut |_| Ok(())).unwrap_err();
@@ -797,7 +797,7 @@ pub(crate) mod tests {
     #[test]
     fn wrapped_packages_install_update_and_remove_at_a_stable_location() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let parent = dir.path().join("My Tools");
         let mut previous = None;
@@ -842,7 +842,7 @@ pub(crate) mod tests {
     #[test]
     fn rejects_missing_executables_and_ambiguous_or_deep_wrappers() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         for names in [
             vec![],
@@ -862,7 +862,7 @@ pub(crate) mod tests {
     #[test]
     fn wrapped_update_keeps_collision_checks_and_rolls_back_failed_commits() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let old = archive(dir.path(), "old.zip", &[("photocraft.exe", b"old"), ("lib.dll", b"library")]);
         let record = install(app, &old, "0.11.0", None, &paths, None, false, &mut |_| Ok(())).unwrap();
@@ -894,7 +894,7 @@ pub(crate) mod tests {
         assert!(validate_directory(&root).is_ok());
         assert!(validate_owned_directory(&root, &root).is_ok());
 
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(&home);
         let zip = archive(dir.path(), "app.zip", &[("photocraft.exe", b"program"), ("lib/runtime.dll", b"library")]);
         let record = install(app, &zip, "0.5.0", None, &paths, Some(&home), false, &mut |_| Ok(())).unwrap();
@@ -949,14 +949,14 @@ pub(crate) mod tests {
         let foreign_root = link.join("photocraft");
         std::fs::create_dir(&foreign_root).unwrap();
         std::fs::write(foreign_root.join("photocraft.exe"), b"foreign program").unwrap();
-        assert!(remove(CraftApp::by_id("photocraft").unwrap(), &record).is_err());
+        assert!(remove(LanternApp::by_id("photocraft").unwrap(), &record).is_err());
         assert_eq!(std::fs::read(foreign_root.join("photocraft.exe")).unwrap(), b"foreign program");
     }
 
     #[test]
     fn upgrade_downgrade_and_uninstall_preserve_personal_files_and_location() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let parent = dir.path().join("My Tools");
         let first = archive(dir.path(), "first.zip", &[("photocraft.exe", b"first"), ("obsolete.dll", b"old")]);
@@ -976,7 +976,7 @@ pub(crate) mod tests {
             manifest.save(&paths.manifest()).unwrap();
             let restored = crate::manifest::Manifest::load(&paths.manifest());
             let detected = crate::detect::detect(app, &restored, &crate::detect::Snapshot::take()).unwrap();
-            assert_eq!(detected.version, artcraft_launcher_core::version::parse(version));
+            assert_eq!(detected.version, lantern_core::version::parse(version));
             assert_eq!(detected.location, record.path.to_string_lossy());
         }
         remove(app, &record).unwrap();
@@ -987,7 +987,7 @@ pub(crate) mod tests {
     #[test]
     fn a_failed_manifest_commit_restores_the_previous_program() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let old = archive(dir.path(), "old.zip", &[("photocraft.exe", b"old"), ("lib.dll", b"library")]);
         let record = install(app, &old, "0.5.0", None, &paths, None, false, &mut |_| Ok(())).unwrap();
@@ -1002,7 +1002,7 @@ pub(crate) mod tests {
     #[test]
     fn collision_is_rejected_before_replacing_any_old_file() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let old = archive(dir.path(), "old.zip", &[("photocraft.exe", b"old")]);
         let record = install(app, &old, "0.5.0", None, &paths, None, false, &mut |_| Ok(())).unwrap();
@@ -1017,7 +1017,7 @@ pub(crate) mod tests {
     #[test]
     fn a_new_install_writes_over_unrecorded_files_only_when_asked_to() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let folder = paths.apps().join("photocraft");
         std::fs::create_dir_all(&folder).unwrap();
@@ -1034,7 +1034,7 @@ pub(crate) mod tests {
     #[test]
     fn installs_official_single_directory_portable_zip() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let zip = archive(
             dir.path(),
@@ -1058,7 +1058,7 @@ pub(crate) mod tests {
     #[test]
     fn rejects_mixed_root_and_multiple_directory_archives() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         for (name, entries) in [
             ("mixed.zip", vec![("package/photocraft.exe", b"program".as_slice()), ("another/readme.txt", b"other".as_slice())]),

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::catalog::{AppKind, CraftApp};
+use crate::catalog::{AppKind, LanternApp};
 use crate::release::{self, Release};
 
 pub const MANIFEST_NAME: &str = "NIGHTLY.json";
@@ -84,7 +84,7 @@ pub struct Isolation {
 /// # Errors
 /// Refuses missing checksums, mismatched identity, unknown schema/fields, duplicate targets or
 /// names and assets outside the exact selected catalog repository and tag.
-pub fn parse(body: &[u8], app: &CraftApp, release: &Release) -> Result<Descriptor, String> {
+pub fn parse(body: &[u8], app: &LanternApp, release: &Release) -> Result<Descriptor, String> {
     if body.is_empty() || body.len() > MAX_MANIFEST_BYTES {
         return Err("the nightly descriptor is empty or exceeds its size limit".into());
     }
@@ -177,7 +177,7 @@ pub fn parse(body: &[u8], app: &CraftApp, release: &Release) -> Result<Descripto
     Ok(descriptor)
 }
 
-fn published_download(download: &Download, app: &CraftApp, release: &Release) -> bool {
+fn published_download(download: &Download, app: &LanternApp, release: &Release) -> bool {
     let assets: Vec<_> = release.assets.iter().filter(|asset| asset.name == download.name).collect();
     let [asset] = assets.as_slice() else { return false };
     download.size == asset.size
@@ -224,7 +224,7 @@ mod tests {
     use crate::release::Asset;
     use serde_json::{Value, json};
 
-    fn fixture() -> (Value, Release, &'static CraftApp) {
+    fn fixture() -> (Value, Release, &'static LanternApp) {
         let app = crate::catalog::SUITE.iter().find(|a| a.id == "photocraft").unwrap();
         let tag = "v1.0.0-nightly.20261120.123456.1.gabcdefabcdef";
         let url = format!("https://github.com/{}/releases/download/{tag}/photocraft-nightly.zip", app.repo);
@@ -357,7 +357,7 @@ mod tests {
         let body = bind(&value, &mut release);
         assert!(parse(&body, app, &release).is_err());
     }
-    fn signed_linux() -> (Value, Release, &'static CraftApp) {
+    fn signed_linux() -> (Value, Release, &'static LanternApp) {
         let (mut value, mut release, app) = fixture();
         value["artifacts"][0]["target"] = json!({"os":"linux","arch":"x86_64","format":"tar_gz"});
         let name = "photocraft-nightly.tar.gz";
@@ -415,7 +415,7 @@ mod tests {
         }
     }
 
-    fn signed_linux_format(format: &str, asset_name: &str, sig_ext: &str) -> (Value, Release, &'static CraftApp) {
+    fn signed_linux_format(format: &str, asset_name: &str, sig_ext: &str) -> (Value, Release, &'static LanternApp) {
         let (mut value, mut release, app) = fixture();
         value["artifacts"][0]["target"] = json!({"os":"linux","arch":"x86_64","format":format});
         let signature_name = format!("{asset_name}.{sig_ext}");

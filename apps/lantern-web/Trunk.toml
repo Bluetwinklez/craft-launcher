@@ -1,4 +1,4 @@
-# Build with: trunk build --release --cargo-profile wasm-release   (from apps/artcraft-launcher-web)
+# Build with: trunk build --release --cargo-profile wasm-release   (from apps/lantern-web)
 [build]
 target = "index.html"
 dist = "../../dist/web"

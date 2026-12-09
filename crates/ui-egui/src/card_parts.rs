@@ -3,7 +3,7 @@
 //!
 //! Invariants: nothing is drawn that has no content; dates come from `views::date_text`.
 
-use artcraft_launcher_core::status::AppStatus;
+use lantern_core::status::AppStatus;
 use egui::{Color32, FontId, Ui};
 
 use crate::i18n::fmt;
@@ -64,13 +64,13 @@ pub(crate) fn blurb(ui: &mut Ui, text: &str, color: Color32, rows: usize) {
 
 #[cfg(test)]
 mod tests {
-    use artcraft_launcher_core::protocol::LatestRelease;
-    use artcraft_launcher_core::{CraftApp, InstallSource, Installed, Release, version};
+    use lantern_core::protocol::LatestRelease;
+    use lantern_core::{LanternApp, InstallSource, Installed, Release, version};
 
     use super::*;
 
     fn entry(installed: &str, latest: &str) -> AppEntry {
-        let mut e = AppEntry::new(CraftApp::by_id("photocraft").unwrap());
+        let mut e = AppEntry::new(LanternApp::by_id("photocraft").unwrap());
         e.installed = Some(Installed {
             version: version::parse(installed),
             source: InstallSource::Msi,

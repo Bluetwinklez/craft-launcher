@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use artcraft_launcher_core::details::{AppDetails, MAX_SCREENSHOT_BYTES, looks_like_jpeg, screenshot_within_budget};
+use lantern_core::details::{AppDetails, MAX_SCREENSHOT_BYTES, looks_like_jpeg, screenshot_within_budget};
 
 use crate::http::Http;
 use crate::paths::{Paths, write_atomic};
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn saved_pictures_need_no_network_and_a_failure_ends_the_run() {
         let paths = Paths::under(tempfile::tempdir().unwrap().path());
-        use artcraft_launcher_core::details::Shot;
+        use lantern_core::details::Shot;
         let page = AppDetails {
             shots: &[
                 Shot { key: "first", caption: "first" },

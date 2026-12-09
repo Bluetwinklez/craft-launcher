@@ -1,10 +1,10 @@
 //! Synthetic fixtures generated here, not copied from an app or an external archive.
 use super::*;
-use artcraft_launcher_core::nightly::InstallChannel;
-use artcraft_launcher_core::{Arch, CraftApp, Platform};
+use lantern_core::nightly::InstallChannel;
+use lantern_core::{Arch, LanternApp, Platform};
 
 fn adapter(app: &str, os: Os, arch: Arch) -> Adapter {
-    crate::nightly_profile::for_app(CraftApp::by_id(app).unwrap(), Platform { os, arch }).unwrap()
+    crate::nightly_profile::for_app(LanternApp::by_id(app).unwrap(), Platform { os, arch }).unwrap()
 }
 
 fn designcraft_linux() -> Adapter {
@@ -489,7 +489,7 @@ fn a_custom_stable_install_record_is_a_read_only_fence_before_nightly_extraction
         "photocraft".into(),
         Record {
             version: "1.0.0".into(),
-            kind: artcraft_launcher_core::PackageKind::AppImage,
+            kind: lantern_core::PackageKind::AppImage,
             path: paths.data.join("custom-stable.AppImage"),
             installed_at: 1,
             files: vec![],
@@ -778,7 +778,7 @@ fn mac_stable_fence_keeps_photo_crafts_old_list_and_uses_each_apps_own_names() {
     // Its own row admits it on macOS, under its own bundle and display name, and the plist key
     // stays derived from that name rather than guessed per app.
     let cad = crate::nightly_profile::for_app(
-        artcraft_launcher_core::CraftApp::by_id("designcraft").unwrap(),
+        lantern_core::LanternApp::by_id("designcraft").unwrap(),
         Platform { os: Os::MacOs, arch: Arch::Arm64 },
     )
     .unwrap();
@@ -801,7 +801,7 @@ fn xdg_roots_use_the_home_default_for_unset_empty_and_relative_values() {
 fn nightly_appimage_install_update_validate_approve_and_remove_transact_cleanly() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
-    let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&root).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let adapter = Adapter::PhotoCraftLinuxV1;
     let v1 = "1.0.0-nightly.20261120.10.1.gabcdefabcdef";
     let v2 = "1.0.0-nightly.20261121.20.1.gabcdefabcdef";
@@ -826,16 +826,16 @@ fn nightly_appimage_install_update_validate_approve_and_remove_transact_cleanly(
         &mut |rec| lease.publish(None, Some(rec)).map(|_| ()),
     )
     .unwrap();
-    assert_eq!(rec_v1.kind, artcraft_launcher_core::PackageKind::AppImage);
+    assert_eq!(rec_v1.kind, lantern_core::PackageKind::AppImage);
     assert_eq!(rec_v1.path, paths.apps().join("photocraft/photocraft-nightly.AppImage"));
     assert_eq!(rec_v1.files, vec![rec_v1.path.clone()]);
     assert_eq!(std::fs::read(&rec_v1.path).unwrap(), elf_v1);
     assert!(validate_record(adapter, &paths, &rec_v1).is_ok());
     assert!(approve(adapter, &paths, &rec_v1).is_ok());
     assert!(
-        validate_layout_for_kind(adapter, artcraft_launcher_core::PackageKind::AppImage, &[PathBuf::from("photocraft-nightly.AppImage")]).is_ok()
+        validate_layout_for_kind(adapter, lantern_core::PackageKind::AppImage, &[PathBuf::from("photocraft-nightly.AppImage")]).is_ok()
     );
-    assert!(validate_layout_for_kind(adapter, artcraft_launcher_core::PackageKind::AppImage, &[PathBuf::from("other.AppImage")]).is_err());
+    assert!(validate_layout_for_kind(adapter, lantern_core::PackageKind::AppImage, &[PathBuf::from("other.AppImage")]).is_err());
 
     // Update replaces the AppImage in place using the existing record.
     let rec_v2 = install_appimage(

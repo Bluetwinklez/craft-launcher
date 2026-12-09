@@ -17,7 +17,7 @@ use ed25519_dalek::VerifyingKey;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer};
 
-use crate::catalog::{CraftApp, GITHUB_OWNER};
+use crate::catalog::{LanternApp, GITHUB_OWNER};
 use crate::hosted_catalog::{CATALOG_URL, MAX_CATALOG_BYTES, SIGNATURE_URL, check_signature, pinned_key};
 use crate::release::{self, Asset, Release, truncate};
 use crate::time::parse_rfc3339;
@@ -186,7 +186,7 @@ impl Feed {
 
     /// The repo to ask GitHub about for `app`, following the feed's repo renames. Always under
     /// [`GITHUB_OWNER`]: the feed can move an app within ArtCraft's account, never out of it.
-    pub fn repo_for(&self, app: &CraftApp) -> String {
+    pub fn repo_for(&self, app: &LanternApp) -> String {
         let mut repo = app.repo.to_string();
         // Follow a chain of moves (a → b → c), without looping forever.
         for _ in 0..8 {
@@ -199,7 +199,7 @@ impl Feed {
     }
 
     /// What the feed says about `app` at `now`.
-    pub fn answer(&self, app: &CraftApp, now: i64) -> FeedAnswer {
+    pub fn answer(&self, app: &LanternApp, now: i64) -> FeedAnswer {
         let Some(entry) = self.apps.get(app.id) else { return FeedAnswer::AskGitHub };
         let Some(fetched_at) = entry.fetched_at else { return FeedAnswer::AskGitHub };
         // A timestamp from the future (clock skew) counts as just now; one too old doesn't count.
@@ -231,7 +231,7 @@ impl Feed {
 
     /// What the feed says about `app` when pre-releases are enabled: the higher version between
     /// `stable` and `prerelease`, or `AskGitHub` if neither is fresh/valid.
-    pub fn answer_prerelease(&self, app: &CraftApp, now: i64) -> FeedAnswer {
+    pub fn answer_prerelease(&self, app: &LanternApp, now: i64) -> FeedAnswer {
         let Some((entry, repo)) = self.fresh_entry(app, now) else { return FeedAnswer::AskGitHub };
         let stable = entry.release.as_ref().and_then(|r| r.to_release(&repo, self.mirror.as_deref()));
         let pre = entry.prerelease.as_ref().and_then(|r| r.to_release(&repo, self.mirror.as_deref()));
@@ -251,7 +251,7 @@ impl Feed {
 
     /// What the feed says about `app`'s nightly build at `now`. Returns `AskGitHub` when no fresh
     /// nightly with valid checksums is listed.
-    pub fn answer_nightly(&self, app: &CraftApp, now: i64) -> FeedAnswer {
+    pub fn answer_nightly(&self, app: &LanternApp, now: i64) -> FeedAnswer {
         let Some((entry, repo)) = self.fresh_entry(app, now) else { return FeedAnswer::AskGitHub };
         let Some(nightly) = entry.nightly.as_ref().and_then(|r| r.to_release(&repo, self.mirror.as_deref())) else {
             return FeedAnswer::AskGitHub;
@@ -263,7 +263,7 @@ impl Feed {
         }
     }
 
-    fn fresh_entry(&self, app: &CraftApp, now: i64) -> Option<(&FeedApp, String)> {
+    fn fresh_entry(&self, app: &LanternApp, now: i64) -> Option<(&FeedApp, String)> {
         let entry = self.apps.get(app.id)?;
         let fetched_at = entry.fetched_at?;
         if self.mirror.is_none() && now.saturating_sub(fetched_at) > MAX_AGE {
@@ -599,7 +599,7 @@ impl RawRepoRename {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::{CraftApp, LAUNCHER};
+    use crate::catalog::{LanternApp, LAUNCHER};
 
     const NOW: i64 = 1_791_500_000; // 2026-10-09T…
     const HASH: &str = "8a5edab282632443219e051e4ade2d1d5bbc671c781051bf1437897cbdfea0f1";
@@ -632,7 +632,7 @@ repo = "storytold/photocraft"
         assert!(empty.apps.is_empty());
         assert!(empty.nightly_absences.contains_key("photocraft"));
         let now = empty.last_fetched.unwrap();
-        assert_eq!(empty.answer(CraftApp::by_id("photocraft").unwrap(), now), FeedAnswer::AskGitHub);
+        assert_eq!(empty.answer(LanternApp::by_id("photocraft").unwrap(), now), FeedAnswer::AskGitHub);
     }
 
     #[test]
@@ -693,7 +693,7 @@ repo = "storytold/photocraft"
         )
     }
 
-    fn app(id: &str) -> &'static CraftApp {
+    fn app(id: &str) -> &'static LanternApp {
         crate::test_catalog::app(id).unwrap()
     }
 

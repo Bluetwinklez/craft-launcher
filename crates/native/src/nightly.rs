@@ -1,7 +1,7 @@
 //! Verified nightly discovery and the sole source-owned per-target admission token.
 //! A raw release or descriptor cannot construct this token or redirect the stable installer.
 
-use artcraft_launcher_core::{Asset, CraftApp, InstallSource, Installed, Os, PackageKind, Platform, Release};
+use lantern_core::{Asset, LanternApp, InstallSource, Installed, Os, PackageKind, Platform, Release};
 
 use crate::http::Http;
 use crate::manifest::Record;
@@ -14,7 +14,7 @@ use std::path::Path;
 pub(crate) struct VerifiedArtifact {
     pub(crate) asset: Asset,
     pub(crate) kind: PackageKind,
-    pub(crate) signature: Option<artcraft_launcher_core::nightly::Download>,
+    pub(crate) signature: Option<lantern_core::nightly::Download>,
 }
 
 #[derive(Clone, Debug)]
@@ -94,9 +94,9 @@ pub(crate) fn select_kind(
 }
 
 fn collect_artifacts(
-    app: &CraftApp,
+    app: &LanternApp,
     release: &Release,
-    descriptor: &artcraft_launcher_core::nightly::Descriptor,
+    descriptor: &lantern_core::nightly::Descriptor,
     platform: Platform,
 ) -> Result<Option<(Adapter, Vec<VerifiedArtifact>)>, String> {
     let mut matched_adapter = None;
@@ -124,16 +124,16 @@ fn collect_artifacts(
 
 /// Only this function can create an installable release. Both independently published
 /// checksums, the exact logical GitHub release and the typed profile row must agree.
-pub(crate) fn verify(app: &CraftApp, mut release: Release, http: &Http, platform: Platform) -> Result<VerifiedRelease, String> {
-    use artcraft_launcher_core::nightly::{MANIFEST_NAME, MAX_MANIFEST_BYTES};
+pub(crate) fn verify(app: &LanternApp, mut release: Release, http: &Http, platform: Platform) -> Result<VerifiedRelease, String> {
+    use lantern_core::nightly::{MANIFEST_NAME, MAX_MANIFEST_BYTES};
     nightly_profile::admit_new(app, platform)?;
     if let Some(sums) = release.sums_asset() {
         let expected = format!("https://github.com/{}/releases/download/{}/{}", app.repo, release.tag, sums.name);
-        if sums.url != expected || !artcraft_launcher_core::release::valid_file_name(&sums.name) {
+        if sums.url != expected || !lantern_core::release::valid_file_name(&sums.name) {
             return Err("The nightly checksums are outside the selected catalog release.".into());
         }
         let text = http.get_text(&sums.url)?.ok_or("The nightly checksums are not published.")?;
-        release.apply_sums(&artcraft_launcher_core::release::parse_sha256sums(&text));
+        release.apply_sums(&lantern_core::release::parse_sha256sums(&text));
     }
     let descriptor = release
         .assets
@@ -145,12 +145,12 @@ pub(crate) fn verify(app: &CraftApp, mut release: Release, http: &Http, platform
     }
     let expected = format!("https://github.com/{}/releases/download/{}/NIGHTLY.json", app.repo, release.tag);
     if descriptor.url != expected
-        || !artcraft_launcher_core::release::download_url_under(&descriptor.url, &artcraft_launcher_core::release::download_prefix(app.repo))
+        || !lantern_core::release::download_url_under(&descriptor.url, &lantern_core::release::download_prefix(app.repo))
     {
         return Err("The nightly descriptor is outside the selected catalog release.".into());
     }
     let body = http.get_bytes(&descriptor.url, MAX_MANIFEST_BYTES)?.ok_or("The nightly descriptor is not published.")?;
-    let descriptor = artcraft_launcher_core::nightly::parse(&body, app, &release)?;
+    let descriptor = lantern_core::nightly::parse(&body, app, &release)?;
     let (adapter, artifacts) = collect_artifacts(app, &release, &descriptor, platform)?
         .ok_or("No verified separate-profile installation adapter is available for this nightly target.")?;
     Ok(VerifiedRelease { release, adapter, artifacts })
@@ -158,8 +158,8 @@ pub(crate) fn verify(app: &CraftApp, mut release: Release, http: &Http, platform
 
 /// Both discovery and the legacy verifier use the current descriptor validator. A valid
 /// descriptor without a source-owned matching row is unsupported, not an invalid descriptor.
-pub(crate) fn verified_descriptor(app: &CraftApp, release: Release, body: &[u8], platform: Platform) -> Result<Option<VerifiedRelease>, String> {
-    let descriptor = artcraft_launcher_core::nightly::parse(body, app, &release)?;
+pub(crate) fn verified_descriptor(app: &LanternApp, release: Release, body: &[u8], platform: Platform) -> Result<Option<VerifiedRelease>, String> {
+    let descriptor = lantern_core::nightly::parse(body, app, &release)?;
     let Some((adapter, artifacts)) = collect_artifacts(app, &release, &descriptor, platform)? else {
         return Ok(None);
     };
@@ -218,7 +218,7 @@ pub(crate) fn clear_pending_package_op(paths: &Paths, adapter: Adapter) {
 
 #[cfg(target_os = "linux")]
 fn package_version_matches(kind: PackageKind, installed: &str, expected: &str) -> bool {
-    use artcraft_launcher_core::version;
+    use lantern_core::version;
     let Some(expected) = version::parse(expected) else { return false };
     match kind {
         // The shared Arch producer joins the hyphen introducing a SemVer prerelease.
@@ -406,7 +406,7 @@ fn parse_flatpak_location(output: &str) -> Option<std::path::PathBuf> {
 ///
 /// For user-scope Flatpak installations, resolves the deployment directory via
 /// `flatpak info --user --show-location` instead of passing a bare app ID to `reveal`.
-pub(crate) fn reveal(app: &CraftApp, record: &Record, paths: &Paths, platform: Platform) -> Result<(), String> {
+pub(crate) fn reveal(app: &LanternApp, record: &Record, paths: &Paths, platform: Platform) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if platform.os == Os::Linux && record.kind == PackageKind::Flatpak {
         let adapter = nightly_profile::for_app(app, platform)?;
@@ -426,7 +426,7 @@ pub(crate) fn reveal(app: &CraftApp, record: &Record, paths: &Paths, platform: P
 fn installed_from_flatpak(adapter: Adapter, record: &Record) -> Installed {
     let id = adapter.flatpak_id();
     Installed {
-        version: artcraft_launcher_core::version::parse(&record.version),
+        version: lantern_core::version::parse(&record.version),
         source: InstallSource::Flatpak,
         location: id.clone(),
         package: Some(id),
@@ -445,7 +445,7 @@ fn installed_from_linux_system(adapter: Adapter, record: &Record) -> Result<Inst
     };
     let location = record.path.to_str().ok_or("The nightly program path cannot be represented without loss.")?.to_owned();
     Ok(Installed {
-        version: artcraft_launcher_core::version::parse(&record.version),
+        version: lantern_core::version::parse(&record.version),
         source,
         location,
         package: Some(adapter.linux_system_package(record.kind)),
@@ -479,7 +479,7 @@ fn require_owned_host_package(presence: HostPackagePresence) -> Result<(), Strin
 
 /// Retained copies come only from the private manifest and known profile row. Host packages
 /// must also match the exact recorded package identity and immutable version.
-pub(crate) fn owned_installation(app: &CraftApp, record: &Record, paths: &Paths, platform: Platform) -> Result<Installed, String> {
+pub(crate) fn owned_installation(app: &LanternApp, record: &Record, paths: &Paths, platform: Platform) -> Result<Installed, String> {
     let adapter = nightly_profile::for_app(app, platform)?;
     adapter.validate_record(paths, record)?;
     #[cfg(target_os = "linux")]
@@ -503,12 +503,12 @@ pub(crate) fn owned_installation(app: &CraftApp, record: &Record, paths: &Paths,
         return Err("The recorded nightly executable is missing.".into());
     }
     #[cfg(windows)]
-    if crate::detect::windows::executable_version(&record.path) != artcraft_launcher_core::version::parse(&record.version) {
+    if crate::detect::windows::executable_version(&record.path) != lantern_core::version::parse(&record.version) {
         return Err("The retained program no longer matches its recorded nightly version; it was not opened.".into());
     }
     let location = record.path.to_str().ok_or("The nightly program path cannot be represented without loss.")?.to_owned();
     Ok(Installed {
-        version: artcraft_launcher_core::version::parse(&record.version),
+        version: lantern_core::version::parse(&record.version),
         source: InstallSource::Launcher,
         location,
         package: None,
@@ -521,7 +521,7 @@ pub(crate) fn owned_installation(app: &CraftApp, record: &Record, paths: &Paths,
 /// OFF preserves this operation: only an owned program and the fixed source-owned profile
 /// selector are used. Caller filenames follow the literal option delimiter.
 pub(crate) fn launch(
-    app: &CraftApp,
+    app: &LanternApp,
     record: &Record,
     paths: &Paths,
     platform: Platform,
@@ -570,7 +570,7 @@ pub(crate) fn launch(
         // The handle now denies writes, replacement and deletion, so this version is the version of
         // the bytes that will start: a file swapped in before the hold fails here, before the
         // profile is created or any process starts. A version that cannot be read is a mismatch.
-        if crate::detect::windows::executable_version(&record.path) != artcraft_launcher_core::version::parse(&record.version) {
+        if crate::detect::windows::executable_version(&record.path) != lantern_core::version::parse(&record.version) {
             return Err("The Nightly program no longer matches its recorded version after its signature was checked; it was not started.".into());
         }
         held
@@ -615,7 +615,7 @@ fn remove_linux_package_with(
 /// Removal is program-only. Persistent profiles live outside this directory and are never
 /// included in the recorded portable files; there is no stable/OS uninstall fallback.
 pub(crate) fn remove(
-    app: &CraftApp,
+    app: &LanternApp,
     record: &Record,
     paths: &Paths,
     platform: Platform,
@@ -667,14 +667,14 @@ pub(crate) fn remove(
 
 #[cfg(test)]
 mod tests {
-    use artcraft_launcher_core::CraftApp;
-    use artcraft_launcher_core::protocol::VersionTrack;
-    use artcraft_launcher_core::release::ordinary_track_allowed;
+    use lantern_core::LanternApp;
+    use lantern_core::protocol::VersionTrack;
+    use lantern_core::release::ordinary_track_allowed;
 
     #[test]
     fn old_nightly_and_pinned_nightly_settings_cannot_redirect_separately_channelled_stable_updaters() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
-        let legacy = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
+        let legacy = lantern_core::test_catalog::app("solidcraft").unwrap();
         for track in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-nightly.20261120.1.1.gabcdefabcdef".into())] {
             assert!(!ordinary_track_allowed(photo, &track));
             assert!(ordinary_track_allowed(legacy, &track), "apps without a separate channel keep main's Nightly choices");
@@ -688,8 +688,8 @@ mod tests {
     fn linux_verified_release_select_prefers_flatpak_honors_settings_and_preserves_installed_format() {
         use super::*;
         use crate::install::SystemKinds;
-        use artcraft_launcher_core::Arch;
-        let app = CraftApp::by_id("photocraft").unwrap();
+        use lantern_core::Arch;
+        let app = LanternApp::by_id("photocraft").unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let adapter = nightly_profile::for_app(app, platform).unwrap();
         let make =
@@ -764,14 +764,14 @@ mod tests {
     #[test]
     fn verified_descriptor_collects_all_admitted_linux_formats() {
         use super::*;
-        use artcraft_launcher_core::Arch;
+        use lantern_core::Arch;
         use serde_json::json;
         use sha2::{Digest, Sha256};
 
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let tag = "v1.0.0-nightly.20261120.123456.1.gabcdefabcdef";
-        let ver = artcraft_launcher_core::version::parse(tag).unwrap();
+        let ver = lantern_core::version::parse(tag).unwrap();
         let prefix = format!("https://github.com/{}/releases/download/{tag}/", app.repo);
         let sha_a = "a".repeat(64);
         let sha_b = "b".repeat(64);
@@ -824,13 +824,13 @@ mod tests {
     #[test]
     fn linux_nightly_helpers_and_appimage_ownership_and_removal_work() {
         use super::*;
-        use artcraft_launcher_core::Arch;
-        let app = CraftApp::by_id("photocraft").unwrap();
+        use lantern_core::Arch;
+        let app = LanternApp::by_id("photocraft").unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let adapter = nightly_profile::for_app(app, platform).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let version = "1.0.0-nightly.20261120.10.1.gabcdefabcdef";
 
         // Flatpak installed record & launch args.
@@ -905,12 +905,12 @@ mod tests {
     #[test]
     fn craft_anything_flatpak_run_args_uses_sanitized_flatpak_id() {
         use super::*;
-        use artcraft_launcher_core::Arch;
+        use lantern_core::Arch;
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
-        let ca = nightly_profile::for_app(artcraft_launcher_core::test_catalog::app("craft-anything").unwrap(), platform).unwrap();
+        let ca = nightly_profile::for_app(lantern_core::test_catalog::app("craft-anything").unwrap(), platform).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let version = "1.0.0-nightly.20261120.10.1.gabcdefabcdef";
         let ca_rec = Record {
             version: version.into(),
@@ -936,13 +936,13 @@ mod tests {
     #[test]
     fn linux_pending_package_op_reconciles_interrupted_installs_and_upgrades() {
         use super::*;
-        use artcraft_launcher_core::Arch;
-        let app = CraftApp::by_id("photocraft").unwrap();
+        use lantern_core::Arch;
+        let app = LanternApp::by_id("photocraft").unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let adapter = nightly_profile::for_app(app, platform).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let version = "1.0.0-nightly.20261120.10.1.gabcdefabcdef";
         let fp_rec = Record {
             version: version.into(),
@@ -1021,13 +1021,13 @@ mod tests {
     #[test]
     fn linux_pending_package_op_retries_removals_and_preserves_profile() {
         use super::*;
-        use artcraft_launcher_core::Arch;
-        let app = CraftApp::by_id("photocraft").unwrap();
+        use lantern_core::Arch;
+        let app = LanternApp::by_id("photocraft").unwrap();
         let platform = Platform { os: Os::Linux, arch: Arch::X64 };
         let adapter = nightly_profile::for_app(app, platform).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        let paths = Paths::under(&root).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&root).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let fp_rec = Record {
             version: "1.0.0-nightly.20261120.10.1.gabcdefabcdef".into(),
             kind: PackageKind::Flatpak,

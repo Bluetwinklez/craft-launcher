@@ -398,13 +398,13 @@ mod tests {
         record(log::Level::Info, "artcraft_launcher", "before the file");
         let path = logs.attach_dir(&dir).unwrap();
         record(log::Level::Warn, "wgpu_hal::vulkan", "a real warning");
-        record(log::Level::Info, "artcraft_launcher_native::proxy", "proxy in use");
+        record(log::Level::Info, "lantern_native::proxy", "proxy in use");
         record(log::Level::Info, "zbus::connection", "too chatty");
         record(log::Level::Debug, "artcraft_launcher", "below info");
         let text = read(&path);
         assert!(text.contains("artcraft_launcher] before the file\n"), "{text}");
         assert!(text.contains("WARN  wgpu_hal::vulkan] a real warning\n"), "{text}");
-        assert!(text.contains("artcraft_launcher_native::proxy] proxy in use\n"), "{text}");
+        assert!(text.contains("lantern_native::proxy] proxy in use\n"), "{text}");
         assert!(!text.contains("too chatty") && !text.contains("below info") && !text.contains('\u{1b}'), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }

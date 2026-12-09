@@ -3,11 +3,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use artcraft_launcher_core::details::{AppDetails, MAX_SCREENSHOT_BYTES, looks_like_jpeg};
-use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event, LatestRelease, Origin, Source};
-use artcraft_launcher_core::release;
-use artcraft_launcher_core::{Arch, Os, Platform, catalog, version};
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings, i18n};
+use lantern_core::details::{AppDetails, MAX_SCREENSHOT_BYTES, looks_like_jpeg};
+use lantern_core::protocol::{Backend, Capabilities, Command, Event, LatestRelease, Origin, Source};
+use lantern_core::release;
+use lantern_core::{Arch, Os, Platform, catalog, version};
+use lantern_ui_egui::{Host, LauncherUi, Settings, i18n};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
@@ -177,7 +177,7 @@ impl WebBackend {
             events.borrow_mut().push(Event::CatalogUpdated);
             ctx.request_repaint();
             let mut limited = None;
-            for app in artcraft_launcher_core::hosted_catalog::apps() {
+            for app in lantern_core::hosted_catalog::apps() {
                 let query = release::ReleaseQuery::for_app(app, app.repo);
                 let mut latest = latest(&query, pre).await;
                 // No release under `repo`: its former name may have one (storytold/craft-launcher#1593).

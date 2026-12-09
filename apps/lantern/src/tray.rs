@@ -1,6 +1,6 @@
 //! The tray (menu bar) icon: show the window, check for updates, quit.
 
-use artcraft_launcher_ui_egui::i18n;
+use lantern_ui_egui::i18n;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

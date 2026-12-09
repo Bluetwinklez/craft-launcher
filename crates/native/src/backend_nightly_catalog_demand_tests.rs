@@ -1,18 +1,18 @@
 //! Transport spies never contact GitHub or install/execute a synthetic program.
 use super::*;
 use crate::nightly_lookup::{self, Outcome};
-use artcraft_launcher_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, SIGNATURE_URL};
+use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, SIGNATURE_URL};
 use std::sync::atomic::AtomicUsize;
 
 type Requests = Arc<Mutex<Vec<String>>>;
-fn app() -> &'static CraftApp {
-    CraftApp::by_id("photocraft").unwrap()
+fn app() -> &'static LanternApp {
+    LanternApp::by_id("photocraft").unwrap()
 }
 fn setup() -> (tempfile::TempDir, NativeBackend, Requests) {
     let temp = tempfile::tempdir().unwrap();
-    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+    let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
     let mut shared = tests::shared();
-    shared.channel = artcraft_launcher_core::nightly::InstallChannel::Nightly;
+    shared.channel = lantern_core::nightly::InstallChannel::Nightly;
     shared.options.lock().unwrap().nightly_enabled = true;
     let requests = Arc::new(Mutex::new(Vec::new()));
     let backend = NativeBackend {
@@ -20,7 +20,7 @@ fn setup() -> (tempfile::TempDir, NativeBackend, Requests) {
         paths,
         http: None,
         source: None,
-        platform: Some(Platform { os: Os::Linux, arch: artcraft_launcher_core::Arch::X64 }),
+        platform: Some(Platform { os: Os::Linux, arch: lantern_core::Arch::X64 }),
         pins: None,
         spawn: Arc::new(|task| task()),
     };
@@ -511,7 +511,7 @@ fn review_inflight_cancel_during_descriptor_response_is_job_local_and_keeps_the_
                 .lock()
                 .unwrap()
                 .iter()
-                .any(|event| matches!(event, Event::NightlyJobFinished { operation: NightlyOperation::Install, result: Err(why), .. } if why == artcraft_launcher_core::protocol::CANCELLED))
+                .any(|event| matches!(event, Event::NightlyJobFinished { operation: NightlyOperation::Install, result: Err(why), .. } if why == lantern_core::protocol::CANCELLED))
         );
         assert!(!backend.paths.manifest().exists());
     }
@@ -606,7 +606,7 @@ fn review_descriptor_deadline_does_not_block_artcraft_refresh_or_get_cleared_by_
     assert!(backend.shared.events.lock().unwrap().iter().any(|event| matches!(event,
         Event::NightlyStatus { app: id, status } if id == app().id && status.retry_at.is_none() && status.verification_retry_at == Some(deadline))));
     // The catalog refresh can still run and successfully re-list this exact candidate.
-    let other = CraftApp::by_id("filmcraft").unwrap();
+    let other = LanternApp::by_id("filmcraft").unwrap();
     let mut catalog = test_catalog(20).0;
     let mut other_entry = catalog.apps[app().id].clone();
     other_entry.repo = Some(other.repo.into());
@@ -879,7 +879,7 @@ fn review_integration_refused_install_click_is_typed_and_starts_no_download() {
     let events = backend.poll();
     assert!(
         events.iter().any(|event| matches!(event,
-            Event::NightlyJobRefused { app: id, operation: artcraft_launcher_core::protocol::NightlyOperation::Install, error }
+            Event::NightlyJobRefused { app: id, operation: lantern_core::protocol::NightlyOperation::Install, error }
             if id == app().id && error.contains("Refresh")
         )),
         "a refused click must reach the Nightly UI's visible feedback path: {events:?}"
@@ -1092,7 +1092,7 @@ fn review_followup_expired_uninstalled_offer_is_revalidated_before_its_cadence()
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))] // Used only by tests that stage a Nightly install.
-fn last_for_app(events: &[Event]) -> (Option<bool>, Option<artcraft_launcher_core::protocol::NightlyStatus>) {
+fn last_for_app(events: &[Event]) -> (Option<bool>, Option<lantern_core::protocol::NightlyStatus>) {
     let installable = app_events(events).rev().find_map(|event| match event {
         Event::Installable { installable, .. } => Some(*installable),
         _ => None,

@@ -6,11 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use artcraft_launcher_core::PackageKind;
-use artcraft_launcher_core::platform::{Arch, Os, Platform};
-use artcraft_launcher_core::protocol::JobPhase;
-use artcraft_launcher_core::release::Release;
-use artcraft_launcher_core::version::Version;
+use lantern_core::PackageKind;
+use lantern_core::platform::{Arch, Os, Platform};
+use lantern_core::protocol::JobPhase;
+use lantern_core::release::Release;
+use lantern_core::version::Version;
 #[cfg(any(windows, test))]
 use ed25519_dalek::Signature;
 use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
@@ -18,7 +18,7 @@ use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
 use crate::http::{Http, Stop};
 use crate::paths::Paths;
 
-pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
+pub use lantern_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
 const APPLY_FLAG: &str = "--lantern-apply-update";
 /// The registry key Lantern's MSI records its install folder in (value `InstallDir`).
@@ -35,7 +35,7 @@ pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/lantern/releases
 
 /// Returns the launcher version, including the development override.
 pub fn current_version() -> Option<Version> {
-    craft_update::self_update::current_version(&craft_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
+    lantern_update::self_update::current_version(&lantern_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
 }
 
 fn update_key() -> Option<VerifyingKey> {
@@ -75,8 +75,8 @@ pub fn is_self_updating() -> bool {
 
 /// craft-update's copy of `release`, read from `repo` (`""` for the launcher's own). craft-update
 /// downloads only assets whose links belong to that repository.
-fn to_update_release(release: &Release, repo: &str) -> craft_update::Release {
-    craft_update::Release {
+fn to_update_release(release: &Release, repo: &str) -> lantern_update::Release {
+    lantern_update::Release {
         repo: repo.to_string(),
         tag: release.tag.clone(),
         version: release.version.clone(),
@@ -88,24 +88,24 @@ fn to_update_release(release: &Release, repo: &str) -> craft_update::Release {
         assets: release
             .assets
             .iter()
-            .map(|a| craft_update::Asset { name: a.name.clone(), size: a.size, url: a.url.clone(), sha256: a.sha256.clone() })
+            .map(|a| lantern_update::Asset { name: a.name.clone(), size: a.size, url: a.url.clone(), sha256: a.sha256.clone() })
             .collect(),
     }
 }
 
-fn to_update_platform(platform: Platform) -> craft_update::Platform {
-    craft_update::Platform {
+fn to_update_platform(platform: Platform) -> lantern_update::Platform {
+    lantern_update::Platform {
         os: match platform.os {
-            artcraft_launcher_core::Os::Windows => craft_update::Os::Windows,
-            artcraft_launcher_core::Os::MacOs => craft_update::Os::MacOs,
-            artcraft_launcher_core::Os::Linux => craft_update::Os::Linux,
-            artcraft_launcher_core::Os::FreeBsd => craft_update::Os::FreeBsd,
+            lantern_core::Os::Windows => lantern_update::Os::Windows,
+            lantern_core::Os::MacOs => lantern_update::Os::MacOs,
+            lantern_core::Os::Linux => lantern_update::Os::Linux,
+            lantern_core::Os::FreeBsd => lantern_update::Os::FreeBsd,
         },
         arch: match platform.arch {
-            artcraft_launcher_core::Arch::X64 => craft_update::Arch::X64,
-            artcraft_launcher_core::Arch::Arm64 => craft_update::Arch::Arm64,
-            artcraft_launcher_core::Arch::X86 => craft_update::Arch::X86,
-            artcraft_launcher_core::Arch::Riscv64 => craft_update::Arch::Riscv64,
+            lantern_core::Arch::X64 => lantern_update::Arch::X64,
+            lantern_core::Arch::Arm64 => lantern_update::Arch::Arm64,
+            lantern_core::Arch::X86 => lantern_update::Arch::X86,
+            lantern_core::Arch::Riscv64 => lantern_update::Arch::Riscv64,
         },
     }
 }
@@ -226,7 +226,7 @@ pub fn update(
     #[cfg(windows)]
     {
         use crate::http::Transfer;
-        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::valid_tag};
+        use lantern_core::{catalog::LAUNCHER_REPO, release::valid_tag};
 
         if !valid_tag(&release.tag) {
             return Err("The Lantern release tag is invalid.".into());
@@ -255,7 +255,7 @@ pub fn update(
 
 #[cfg(windows)]
 fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8], sig: &[u8]) -> Result<(), String> {
-    use craft_update::process::{command, spawn_detached};
+    use lantern_update::process::{command, spawn_detached};
 
     let helper_dir = paths.cache.join("launcher-update-helper");
     match fs::remove_dir_all(&helper_dir) {
@@ -287,29 +287,29 @@ fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8]
 /// The package format used by this installation.
 pub fn kind(install: &Install) -> PackageKind {
     match update_kind(install) {
-        craft_update::PackageKind::Msi => PackageKind::Msi,
-        craft_update::PackageKind::PortableZip => PackageKind::PortableZip,
-        craft_update::PackageKind::Dmg => PackageKind::Dmg,
-        craft_update::PackageKind::AppImage => PackageKind::AppImage,
-        craft_update::PackageKind::Deb => PackageKind::Deb,
-        craft_update::PackageKind::Rpm => PackageKind::Rpm,
-        craft_update::PackageKind::ArchPkg => PackageKind::ArchPkg,
-        craft_update::PackageKind::Flatpak => PackageKind::Flatpak,
-        craft_update::PackageKind::TarGz => PackageKind::TarGz,
+        lantern_update::PackageKind::Msi => PackageKind::Msi,
+        lantern_update::PackageKind::PortableZip => PackageKind::PortableZip,
+        lantern_update::PackageKind::Dmg => PackageKind::Dmg,
+        lantern_update::PackageKind::AppImage => PackageKind::AppImage,
+        lantern_update::PackageKind::Deb => PackageKind::Deb,
+        lantern_update::PackageKind::Rpm => PackageKind::Rpm,
+        lantern_update::PackageKind::ArchPkg => PackageKind::ArchPkg,
+        lantern_update::PackageKind::Flatpak => PackageKind::Flatpak,
+        lantern_update::PackageKind::TarGz => PackageKind::TarGz,
     }
 }
 
-/// [`kind`] as `craft_update` names it.
-fn update_kind(install: &Install) -> craft_update::PackageKind {
+/// [`kind`] as `lantern_update` names it.
+fn update_kind(install: &Install) -> lantern_update::PackageKind {
     match install {
-        Install::MacApp(_) => craft_update::PackageKind::Dmg,
-        Install::Msi(_) => craft_update::PackageKind::Msi,
-        Install::Portable(_) => craft_update::PackageKind::PortableZip,
-        Install::AppImage(_) => craft_update::PackageKind::AppImage,
+        Install::MacApp(_) => lantern_update::PackageKind::Dmg,
+        Install::Msi(_) => lantern_update::PackageKind::Msi,
+        Install::Portable(_) => lantern_update::PackageKind::PortableZip,
+        Install::AppImage(_) => lantern_update::PackageKind::AppImage,
         Install::Package(kind, _) => *kind,
-        Install::Flatpak => craft_update::PackageKind::Flatpak,
-        Install::Standalone(_) if cfg!(windows) => craft_update::PackageKind::PortableZip,
-        Install::Standalone(_) => craft_update::PackageKind::TarGz,
+        Install::Flatpak => lantern_update::PackageKind::Flatpak,
+        Install::Standalone(_) if cfg!(windows) => lantern_update::PackageKind::PortableZip,
+        Install::Standalone(_) => lantern_update::PackageKind::TarGz,
     }
 }
 
@@ -318,8 +318,8 @@ pub fn installs_from(install: &Install, release: &Release, platform: Platform) -
     if matches!(install, Install::Msi(_)) {
         return msi_name(release, platform).is_some_and(|name| release.assets.iter().any(|asset| asset.name == name));
     }
-    let app = &craft_update::suite::LAUNCHER;
-    craft_update::pick_asset(&to_update_release(release, ""), &[app.id], to_update_platform(platform), &[update_kind(install)]).is_some()
+    let app = &lantern_update::suite::LAUNCHER;
+    lantern_update::pick_asset(&to_update_release(release, ""), &[app.id], to_update_platform(platform), &[update_kind(install)]).is_some()
 }
 
 #[cfg(any(windows, test))]
@@ -350,7 +350,7 @@ pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
 
     #[cfg(windows)]
     {
-        use craft_update::process::{command, spawn_detached};
+        use lantern_update::process::{command, spawn_detached};
 
         let Some((pid, msi, exe)) = parse_helper_args(args) else {
             return Some(Err("The Lantern update helper received invalid arguments.".into()));
@@ -374,7 +374,7 @@ fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::process::Command;
 
-    if !craft_update::process::wait_for_exit(pid, Duration::from_secs(60)) {
+    if !lantern_update::process::wait_for_exit(pid, Duration::from_secs(60)) {
         return Err("Lantern did not exit within 60 seconds. The update was not installed.".into());
     }
     let key = update_key().ok_or_else(manual_update_error)?;
@@ -497,7 +497,7 @@ mod tests {
 
     #[test]
     fn msi_updates_require_the_lantern_msi_for_this_architecture() {
-        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
+        use lantern_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
 
         let release = |name: &str| release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), name.to_owned())]);
         let install = Install::Msi(PathBuf::new());
@@ -545,7 +545,7 @@ mod tests {
         assert_eq!(kind(&Install::Portable(PathBuf::new())), PackageKind::PortableZip);
         assert_eq!(kind(&Install::MacApp(PathBuf::new())), PackageKind::Dmg);
         assert_eq!(kind(&Install::AppImage(PathBuf::new())), PackageKind::AppImage);
-        assert_eq!(kind(&Install::Package(craft_update::PackageKind::Rpm, PathBuf::new())), PackageKind::Rpm);
+        assert_eq!(kind(&Install::Package(lantern_update::PackageKind::Rpm, PathBuf::new())), PackageKind::Rpm);
         assert_eq!(kind(&Install::Flatpak), PackageKind::Flatpak);
         let standalone = if cfg!(windows) { PackageKind::PortableZip } else { PackageKind::TarGz };
         assert_eq!(kind(&Install::Standalone(PathBuf::new())), standalone);

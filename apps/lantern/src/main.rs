@@ -25,12 +25,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, channel, sync_chan
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use artcraft_launcher_core::protocol::Backend;
-use artcraft_launcher_native::single_instance::{self, Instance};
-use artcraft_launcher_native::{NativeBackend, login};
-use artcraft_launcher_ui_egui::i18n;
-use artcraft_launcher_ui_egui::theme::Tokens;
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings, TitleBar};
+use lantern_core::protocol::Backend;
+use lantern_native::single_instance::{self, Instance};
+use lantern_native::{NativeBackend, login};
+use lantern_ui_egui::i18n;
+use lantern_ui_egui::theme::Tokens;
+use lantern_ui_egui::{Host, LauncherUi, Settings, TitleBar};
 use eframe::wgpu::rwh::{HasDisplayHandle, RawDisplayHandle};
 
 const APP_ID: &str = "com.bluetwinklez.lantern";
@@ -63,10 +63,10 @@ fn main() -> ExitCode {
     }
     // Lantern offers the apps its catalog lists as community apps, not the bundled suite (the design
     // preview above keeps the suite its fixture describes).
-    artcraft_launcher_core::hosted_catalog::hide_suite();
+    lantern_core::hosted_catalog::hide_suite();
     // A copy of the launcher finishing a self-update: no window, log file or single-instance claim.
     #[cfg(windows)]
-    if let Some(done) = artcraft_launcher_native::self_update::finish(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+    if let Some(done) = lantern_native::self_update::finish(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
         return if done.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     // `std::env::args` panics on an argument that is not UTF-8, and the launcher is started with
@@ -94,7 +94,7 @@ fn main() -> ExitCode {
     if let Some(at) = args.iter().position(|a| a == "--install-msis")
         && let Some(manifest) = args.get(at + 1)
     {
-        return match artcraft_launcher_native::install::msi_session::run_elevated(std::path::Path::new(manifest)) {
+        return match lantern_native::install::msi_session::run_elevated(std::path::Path::new(manifest)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -111,7 +111,7 @@ fn main() -> ExitCode {
         spaces::set_dock_visibility(false, true, true, true);
     }
     // Detect system language in the background so the first frame can use it.
-    artcraft_launcher_ui_egui::i18n::detect_system_lang_in_background();
+    lantern_ui_egui::i18n::detect_system_lang_in_background();
 
     let wake: Wake = Arc::new(OnceLock::new());
     // A relaunched Wayland retry waits before claiming the instance port: the process that
@@ -137,7 +137,7 @@ fn main() -> ExitCode {
     // launcher running, so a second start doesn't rotate away the running one's log. Records
     // logged until now are written to it first.
     if let Some(logs) = logs {
-        match artcraft_launcher_native::paths::Paths::new() {
+        match lantern_native::paths::Paths::new() {
             Ok(paths) => match logs.attach_dir(&paths.logs()) {
                 Ok(path) => log::info!("Lantern {}, log file {}", env!("CARGO_PKG_VERSION"), path.display()),
                 Err(e) => {
@@ -154,7 +154,7 @@ fn main() -> ExitCode {
     // A moved or reinstalled launcher would otherwise leave the login entry pointing at the old path.
     login::refresh();
     if let Some(error) =
-        artcraft_launcher_native::paths::Paths::new().ok().and_then(|paths| artcraft_launcher_native::self_update::take_failure(&paths))
+        lantern_native::paths::Paths::new().ok().and_then(|paths| lantern_native::self_update::take_failure(&paths))
     {
         log::warn!("the last self-update didn't install: {error}");
     }
@@ -815,7 +815,7 @@ fn claim_notification_identity() -> &'static Result<(), String> {
 }
 
 /// A default-folder question (format and architecture) with the host's answer.
-type DefaultFolderAnswer = ((artcraft_launcher_core::PackageKind, Option<artcraft_launcher_core::Arch>), Option<String>);
+type DefaultFolderAnswer = ((lantern_core::PackageKind, Option<lantern_core::Arch>), Option<String>);
 
 struct DesktopHost {
     tray: bool,
@@ -865,13 +865,13 @@ impl Host for DesktopHost {
         login::set_enabled(on)
     }
 
-    fn load_app_icon(&self, app: &artcraft_launcher_core::CraftApp) -> Result<Option<egui::ColorImage>, String> {
+    fn load_app_icon(&self, app: &lantern_core::LanternApp) -> Result<Option<egui::ColorImage>, String> {
         custom_icons::load(app)
     }
-    fn change_app_icon(&mut self, app: &artcraft_launcher_core::CraftApp) -> Result<Option<egui::ColorImage>, String> {
+    fn change_app_icon(&mut self, app: &lantern_core::LanternApp) -> Result<Option<egui::ColorImage>, String> {
         custom_icons::change(app)
     }
-    fn reset_app_icon(&mut self, app: &artcraft_launcher_core::CraftApp) -> Result<(), String> {
+    fn reset_app_icon(&mut self, app: &lantern_core::LanternApp) -> Result<(), String> {
         custom_icons::reset(app)
     }
     fn pick_folder(&mut self, initial: Option<&str>) -> Option<String> {
@@ -882,12 +882,12 @@ impl Host for DesktopHost {
         dialog.pick_folder().and_then(|p| p.to_str().map(str::to_string))
     }
 
-    fn default_install_folder(&mut self, kind: artcraft_launcher_core::PackageKind, arch: Option<artcraft_launcher_core::Arch>) -> Option<String> {
+    fn default_install_folder(&mut self, kind: lantern_core::PackageKind, arch: Option<lantern_core::Arch>) -> Option<String> {
         if let Some((_, answer)) = self.default_folders.iter().find(|(question, _)| *question == (kind, arch)) {
             return answer.clone();
         }
-        let answer = artcraft_launcher_native::paths::Paths::new().ok().and_then(|paths| {
-            artcraft_launcher_native::install::default_folder(kind, arch, &paths).and_then(|folder| folder.to_str().map(str::to_string))
+        let answer = lantern_native::paths::Paths::new().ok().and_then(|paths| {
+            lantern_native::install::default_folder(kind, arch, &paths).and_then(|folder| folder.to_str().map(str::to_string))
         });
         self.default_folders.push(((kind, arch), answer.clone()));
         answer
@@ -971,7 +971,7 @@ impl Launcher {
         // removed from the 0.6 toolbar must be cleared at this later load boundary too.
         settings.migrate();
         // Every app is a community app here; hiding them would leave an empty window.
-        if artcraft_launcher_core::hosted_catalog::suite_hidden() {
+        if lantern_core::hosted_catalog::suite_hidden() {
             settings.hide_community_apps = false;
         }
         self.ui.settings = settings;
@@ -980,7 +980,7 @@ impl Launcher {
     /// Readies the launcher for a new window. Unless the launcher started in the tray, the first
     /// one brings the saved settings and the tray icon.
     fn open(&mut self, cc: &eframe::CreationContext<'_>, waker: &Arc<Waker>) -> Result<(), String> {
-        artcraft_launcher_ui_egui::framework::install(&cc.egui_ctx, APP_ID)?;
+        lantern_ui_egui::framework::install(&cc.egui_ctx, APP_ID)?;
         waker.set_window(Some(cc.egui_ctx.clone()));
         if !self.started {
             self.start(cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)), waker);
@@ -1026,7 +1026,7 @@ impl Launcher {
                 tray::TrayAction::Check => self.ui.check_now(),
                 // Straight to the browser: works while the window is hidden in the tray.
                 tray::TrayAction::Open(url) => {
-                    if let Err(e) = artcraft_launcher_native::process::open(std::ffi::OsStr::new(url)) {
+                    if let Err(e) = lantern_native::process::open(std::ffi::OsStr::new(url)) {
                         log::warn!("couldn't open {url}: {e}");
                     }
                 }
@@ -1270,11 +1270,11 @@ impl eframe::App for Shell<'_> {
                 OnClose::Quit => {}
             }
         }
-        artcraft_launcher_ui_egui::framework::close_path(ctx);
+        lantern_ui_egui::framework::close_path(ctx);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        artcraft_launcher_ui_egui::framework::before_ui(ui.ctx(), frame);
+        lantern_ui_egui::framework::before_ui(ui.ctx(), frame);
         self.launcher.ui.ui(ui, &mut self.launcher.host);
     }
 
@@ -1309,13 +1309,13 @@ fn should_hide_app_for_hidden_start(hidden: bool, close_to_tray: bool) -> bool {
 /// without a prompt from the first start. A marker in the data folder records that it was done, so
 /// a later choice to turn them off in Settings is kept.
 fn automatic_updates_on_once(settings: &mut Settings) {
-    let Ok(paths) = artcraft_launcher_native::paths::Paths::new() else { return };
+    let Ok(paths) = lantern_native::paths::Paths::new() else { return };
     let marker = paths.data.join("automatic-updates-default");
     if marker.exists() {
         return;
     }
     settings.auto_update = true;
-    if let Err(e) = artcraft_launcher_native::paths::write_atomic(&marker, b"on\n") {
+    if let Err(e) = lantern_native::paths::write_atomic(&marker, b"on\n") {
         log::warn!("couldn't record the automatic-update default ({e})");
     }
 }
@@ -1323,11 +1323,11 @@ fn automatic_updates_on_once(settings: &mut Settings) {
 /// Moves the launcher's folders and eframe's settings folder from their names before the rename to
 /// Lantern. Returns what it moved, for the log.
 fn migrate_from_old_name() -> Vec<String> {
-    let mut moved = artcraft_launcher_native::paths::migrate();
+    let mut moved = lantern_native::paths::migrate();
     if let (Some(old), Some(new)) = (eframe::storage_dir(OLD_APP_ID), eframe::storage_dir(APP_ID))
         && old.is_dir()
     {
-        moved.extend(artcraft_launcher_native::paths::merge_dir(&old, &new));
+        moved.extend(lantern_native::paths::merge_dir(&old, &new));
         if let Some(parent) = old.parent().filter(|p| p.file_name().is_some_and(|n| n == OLD_APP_ID)) {
             let _ = std::fs::remove_dir(parent);
         }
@@ -1343,7 +1343,7 @@ mod tests {
     use std::sync::mpsc::Sender;
     use std::time::Instant;
 
-    use artcraft_launcher_core::protocol::{Capabilities, Command, Event, Source};
+    use lantern_core::protocol::{Capabilities, Command, Event, Source};
     use eframe::wgpu::rwh::{AppKitDisplayHandle, WaylandDisplayHandle, WindowsDisplayHandle, XcbDisplayHandle, XlibDisplayHandle};
 
     use super::*;
@@ -1419,7 +1419,7 @@ mod tests {
         fn capabilities(&self) -> Capabilities {
             Capabilities { manage_apps: true, reveal_label: "Show in Files", self_update: false, desktop_shortcuts: false }
         }
-        fn platform(&self) -> Option<artcraft_launcher_core::Platform> {
+        fn platform(&self) -> Option<lantern_core::Platform> {
             None
         }
         fn now(&self) -> i64 {
@@ -1447,7 +1447,7 @@ mod tests {
 
     #[test]
     fn saved_filters_are_migrated_when_desktop_settings_load() {
-        use artcraft_launcher_ui_egui::settings::Filter;
+        use lantern_ui_egui::settings::Filter;
 
         let (mut launcher, _show, _) = launcher();
         // `start` also creates a native tray, which macOS requires on the main thread.

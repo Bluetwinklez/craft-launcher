@@ -2,8 +2,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
-fn app(id: &str) -> &'static CraftApp {
-    artcraft_launcher_core::SUITE.iter().find(|app| app.id == id).unwrap()
+fn app(id: &str) -> &'static LanternApp {
+    lantern_core::SUITE.iter().find(|app| app.id == id).unwrap()
 }
 
 fn read(p: &Path) -> Value {
@@ -26,7 +26,7 @@ fn the_app_list_has_every_app_with_a_cli_started_as_plain_mcp() {
     // Written in the gateway's format, which the gateway reads back the same.
     let list = dir.path().join("list");
     write_apps(&list, &apps).unwrap();
-    let (back, skipped) = craft_ai_agents::load(&list).unwrap().unwrap();
+    let (back, skipped) = lantern_ai_agents::load(&list).unwrap().unwrap();
     assert!(skipped.is_empty(), "{skipped:?}");
     assert_eq!(back, apps);
     let v = read(&list.join(APPS_FILE));
@@ -36,7 +36,7 @@ fn the_app_list_has_every_app_with_a_cli_started_as_plain_mcp() {
 #[cfg(target_os = "linux")]
 #[test]
 fn flatpak_apps_use_the_bundled_cli_in_the_detected_installation() {
-    use artcraft_launcher_core::{InstallSource, Installed};
+    use lantern_core::{InstallSource, Installed};
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().unwrap();
@@ -73,7 +73,7 @@ fi
     let entry = flatpak_entry(app, &installed, flatpak.clone(), Vec::new(), None, probe).unwrap();
     let list = dir.path().join("list");
     write_apps(&list, &[entry]).unwrap();
-    let (apps, skipped) = craft_ai_agents::load(&list).unwrap().unwrap();
+    let (apps, skipped) = lantern_ai_agents::load(&list).unwrap().unwrap();
     assert!(skipped.is_empty());
     let entry = &apps[0];
     assert_eq!(entry.id, "photocraft");
@@ -117,14 +117,14 @@ fn flatpak_agent_args_preserve_ordinary_feature_overrides() {
     let temp = tempfile::tempdir().unwrap();
     let config = temp.path();
     let dir = config.join("ArtCraft/mcp");
-    let models = craft_flags::AI_MODELS.id;
-    let mcp = craft_flags::AI_MCP.id;
-    let prefix = format!("--env={}=", craft_flags::ENV);
+    let models = lantern_flags::AI_MODELS.id;
+    let mcp = lantern_flags::AI_MCP.id;
+    let prefix = format!("--env={}=", lantern_flags::ENV);
     for (inherited, expected) in [(models.to_owned(), true), (format!("-{models}"), false), (format!("{mcp},-{models}"), false)] {
         let args = flatpak_consent_args(config, &dir, Some(&inherited)).unwrap();
         let value = args.iter().find_map(|arg| arg.strip_prefix(&prefix)).unwrap();
-        let flags = craft_flags::Flags::from_parts(None, Some(value));
-        assert!(flags.enabled(&craft_flags::AI_MCP));
+        let flags = lantern_flags::Flags::from_parts(None, Some(value));
+        assert!(flags.enabled(&lantern_flags::AI_MCP));
         assert_eq!(flags.forced(models), Some(expected));
     }
     assert!(!enabled(&dir));

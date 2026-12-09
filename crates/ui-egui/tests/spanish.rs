@@ -5,13 +5,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, Source};
-use artcraft_launcher_core::release::{Asset, Release};
-use artcraft_launcher_core::status::InstallSource;
-use artcraft_launcher_core::test_catalog::SUITE;
-use artcraft_launcher_core::{Arch, Installed, Os, Platform, version};
-use artcraft_launcher_ui_egui::settings::ViewMode;
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings};
+use lantern_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, Source};
+use lantern_core::release::{Asset, Release};
+use lantern_core::status::InstallSource;
+use lantern_core::test_catalog::SUITE;
+use lantern_core::{Arch, Installed, Os, Platform, version};
+use lantern_ui_egui::settings::ViewMode;
+use lantern_ui_egui::{Host, LauncherUi, Settings};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -23,11 +23,11 @@ struct Fake {
 }
 
 impl Backend for Fake {
-    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
-        &artcraft_launcher_core::test_catalog::SUITE
+    fn catalog_apps(&self) -> &'static [lantern_core::LanternApp] {
+        &lantern_core::test_catalog::SUITE
     }
-    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
-        artcraft_launcher_core::test_catalog::details(id)
+    fn catalog_details(&self, id: &str) -> Option<&'static lantern_core::details::AppDetails> {
+        lantern_core::test_catalog::details(id)
     }
 
     fn send(&mut self, _command: Command) {}
@@ -91,12 +91,12 @@ fn events() -> Vec<Event> {
 }
 
 fn harness(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let mut backend = Some(Fake { events: events(), clock: Rc::new(Cell::new(NOW)) });
     let settings =
-        Settings { view, notify: false, language: "es".into(), theme: artcraft_launcher_ui_egui::theme::ThemeChoice::Dark, ..Settings::default() };
+        Settings { view, notify: false, language: "es".into(), theme: lantern_ui_egui::theme::ThemeChoice::Dark, ..Settings::default() };
     Harness::builder()
-        .with_context_setup(artcraft_launcher_ui_egui::framework::install_headless)
+        .with_context_setup(lantern_ui_egui::framework::install_headless)
         .with_size(egui::vec2(1180.0, 900.0))
         .with_theme(egui::Theme::Dark)
         .build_ui_state(

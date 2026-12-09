@@ -1,9 +1,9 @@
 //! The Settings dialog: a large card in the shape of the app page (see `sheet.rs`), with the
 //! groups of settings in boxes, two columns once the window is wide enough.
 
-use artcraft_launcher_core::mcp_config::{McpConfigFormat, mcp_config};
-use artcraft_launcher_core::protocol::{Command, McpClientState};
-use artcraft_launcher_core::{Os, PackageKind};
+use lantern_core::mcp_config::{McpConfigFormat, mcp_config};
+use lantern_core::protocol::{Command, McpClientState};
+use lantern_core::{Os, PackageKind};
 use egui::{RichText, Ui, vec2};
 
 use crate::app::{Host, LauncherUi};
@@ -180,7 +180,7 @@ impl LauncherUi {
             ui.vertical(|ui| {
                 ui.set_width(sidebar);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let suite = !artcraft_launcher_core::hosted_catalog::suite_hidden();
+                let suite = !lantern_core::hosted_catalog::suite_hidden();
                 // Fonts, extensions, AI agents and Developer Builds (Advanced) belong to the suite.
                 if !suite && matches!(self.settings_category, Agents | Fonts | Extensions | Advanced) {
                     self.settings_category = General;
@@ -230,7 +230,7 @@ impl LauncherUi {
                     match self.settings_category {
                         General => {
                             self.settings_language(ui);
-                            if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                            if !lantern_core::hosted_catalog::suite_hidden() {
                                 ui.checkbox(&mut self.settings.hide_community_apps, tl!("Hide community apps"));
                             }
                             self.settings_background(ui, host);
@@ -265,8 +265,8 @@ impl LauncherUi {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if self.settings_category == Appearance {
                         context_card(ui, tl!("Preview"), 329.0, |ui| {
-                            let sample = artcraft_launcher_core::CraftApp::by_id("photocraft")
-                                .or_else(|| artcraft_launcher_core::hosted_catalog::apps().first());
+                            let sample = lantern_core::LanternApp::by_id("photocraft")
+                                .or_else(|| lantern_core::hosted_catalog::apps().first());
                             if let Some(app) = sample {
                                 let t = Tokens::get(ui.ctx());
                                 let icon_size = match self.settings.icon_size {
@@ -324,7 +324,7 @@ impl LauncherUi {
                         });
                         return;
                     }
-                    if self.settings_category == Appearance && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                    if self.settings_category == Appearance && !lantern_core::hosted_catalog::suite_hidden() {
                         context_card(ui, "ThemeCraft", 272.0, |ui| {
                             let t = Tokens::get(ui.ctx());
                             ui.label("Lantern");
@@ -378,7 +378,7 @@ impl LauncherUi {
                 this.settings_language(ui);
                 this.settings_updates(ui);
                 this.settings_appearance(ui);
-                if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                if !lantern_core::hosted_catalog::suite_hidden() {
                     this.settings_nightly(ui);
                     this.settings_agents(ui);
                 }
@@ -390,7 +390,7 @@ impl LauncherUi {
                 let (this, host) = &mut *state;
                 this.settings_install(ui, &mut **host);
                 #[cfg(not(target_arch = "wasm32"))]
-                if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                if !lantern_core::hosted_catalog::suite_hidden() {
                     this.settings_fonts(ui);
                 }
                 this.settings_background(ui, &mut **host);
@@ -441,7 +441,7 @@ impl LauncherUi {
     /// backend manages apps runs a pass over pending updates at once. The automatic-update checkbox
     /// is hidden on hosts that cannot manage apps.
     fn settings_updates(&mut self, ui: &mut Ui) {
-        let launcher_id = artcraft_launcher_core::catalog::LAUNCHER_ID;
+        let launcher_id = lantern_core::catalog::LAUNCHER_ID;
         self.request_versions(launcher_id);
         sheet::panel(ui, tl!("Updates"), |ui| {
             let mut every = self.settings.check_every;
@@ -489,7 +489,7 @@ impl LauncherUi {
             ui.checkbox(&mut self.settings.prereleases, tl!("Include pre-releases (betas and release candidates)"));
             note(ui, tl!("Betas and release candidates can replace your stable installation."));
             row(ui, tl!("Launcher version"), 200.0, &mut |ui, label| {
-                self.version_combo(ui, launcher_id, &artcraft_launcher_core::catalog::LAUNCHER, 200.0, label);
+                self.version_combo(ui, launcher_id, &lantern_core::catalog::LAUNCHER, 200.0, label);
                 self.version_lock(ui, launcher_id);
             });
             self.launcher_version_notes(ui);
@@ -701,7 +701,7 @@ impl LauncherUi {
         sheet::panel(ui, tl!("Custom app icons"), |ui| {
             for entry in &self.entries {
                 let app = entry.app;
-                if app.kind != artcraft_launcher_core::catalog::AppKind::Official {
+                if app.kind != lantern_core::catalog::AppKind::Official {
                     continue;
                 }
                 ui.push_id(app.id, |ui| {
@@ -869,11 +869,11 @@ impl LauncherUi {
     fn draw_client_row(&mut self, ui: &mut Ui, t: &Tokens, c: &McpClientState, can_add: bool) {
         if crate::views::wide_header(ui.ctx()) {
             let icon = match c.client {
-                artcraft_launcher_core::protocol::McpClient::ClaudeDesktop | artcraft_launcher_core::protocol::McpClient::ClaudeCode => {
+                lantern_core::protocol::McpClient::ClaudeDesktop | lantern_core::protocol::McpClient::ClaudeCode => {
                     egui::include_image!("../../../assets/agent-logos/claude.png")
                 }
-                artcraft_launcher_core::protocol::McpClient::Cursor => egui::include_image!("../../../assets/agent-logos/cursor.png"),
-                artcraft_launcher_core::protocol::McpClient::LmStudio => egui::include_image!("../../../assets/agent-logos/lmstudio.png"),
+                lantern_core::protocol::McpClient::Cursor => egui::include_image!("../../../assets/agent-logos/cursor.png"),
+                lantern_core::protocol::McpClient::LmStudio => egui::include_image!("../../../assets/agent-logos/lmstudio.png"),
             };
             egui::Frame::new().fill(t.surface).stroke(t.hairline()).inner_margin(10).show(ui, |ui| {
                 ui.set_width(ui.available_width());

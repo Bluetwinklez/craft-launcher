@@ -6,7 +6,7 @@ use super::*;
 /// dominated descriptor bodies unnecessary. A full last page never proves complete coverage.
 #[cfg(test)]
 pub(crate) fn lookup<'a>(
-    app: &CraftApp,
+    app: &LanternApp,
     platform: Platform,
     now: i64,
     fetch: &'a mut Fetch<'a>,
@@ -40,7 +40,7 @@ pub(crate) struct LookupPolicy<'a> {
 /// A compatible catalog result avoids release enumeration. Fallback uses the same cumulative
 /// request/byte/deadline budget, and `None` means the app retains its place in the next sweep.
 pub(crate) fn lookup_prefer_catalog<'a>(
-    app: &CraftApp,
+    app: &LanternApp,
     platform: Platform,
     now: i64,
     policy: LookupPolicy<'_>,
@@ -81,7 +81,7 @@ pub(crate) fn lookup_prefer_catalog<'a>(
     Some((outcome(scan(app, platform, &mut budget)), Origin::GitHub))
 }
 
-fn scan(app: &CraftApp, platform: Platform, budget: &mut Budget<'_>) -> Result<Option<VerifiedRelease>, NightlyHttpError> {
+fn scan(app: &LanternApp, platform: Platform, budget: &mut Budget<'_>) -> Result<Option<VerifiedRelease>, NightlyHttpError> {
     crate::nightly_profile::admit_new(app, platform).map_err(failure)?;
     let mut candidates = Vec::new();
     let mut seen = BTreeSet::new();
@@ -107,12 +107,12 @@ fn scan(app: &CraftApp, platform: Platform, budget: &mut Budget<'_>) -> Result<O
             if item["prerelease"].as_bool().is_none() {
                 return Err(failure("The Nightly page has indeterminate channel state."));
             }
-            let release = artcraft_launcher_core::release::parse_github_release(&item.to_string(), app.repo).map_err(failure)?;
+            let release = lantern_core::release::parse_github_release(&item.to_string(), app.repo).map_err(failure)?;
             let declared_nightly = release.prerelease && release.tag.split(['.', '-']).any(|part| part.eq_ignore_ascii_case("nightly"));
-            if !declared_nightly && !artcraft_launcher_core::release::is_nightly(&release) {
+            if !declared_nightly && !lantern_core::release::is_nightly(&release) {
                 continue;
             }
-            artcraft_launcher_core::release::canonical_nightly_version(&release)
+            lantern_core::release::canonical_nightly_version(&release)
                 .ok_or_else(|| failure("A Nightly candidate has a noncanonical or mismatched SemVer identity."))?;
             if !seen.insert(release.tag.clone()) {
                 return Err(failure("The Nightly pages repeated a release; coverage is indeterminate."));
@@ -131,7 +131,7 @@ fn scan(app: &CraftApp, platform: Platform, budget: &mut Budget<'_>) -> Result<O
     // Candidate identity errors above stay indeterminate; unlike ordinary selection, missing
     // checksum/descriptor evidence must reach verification instead of silently disappearing.
     for release in
-        artcraft_launcher_core::release::ranked_nightly_candidates(&candidates, artcraft_launcher_core::release::NightlySelection::Canonical)
+        lantern_core::release::ranked_nightly_candidates(&candidates, lantern_core::release::NightlySelection::Canonical)
     {
         if let Some(verified) = budget.verify(app, release.clone(), platform, true)? {
             budget.coverage_complete()?;
