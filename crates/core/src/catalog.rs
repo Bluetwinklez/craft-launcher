@@ -182,6 +182,7 @@ pub const LAUNCHER: CraftApp = CraftApp {
     // Its program and release assets are named `lantern` (`lantern.exe`, `lantern-<ver>-…`).
     former_ids: &["lantern"],
     msi_publisher: Some("Bluetwinklez"),
+    publisher: "Bluetwinklez",
     ..app(
         "artcraft-launcher",
         "Lantern",

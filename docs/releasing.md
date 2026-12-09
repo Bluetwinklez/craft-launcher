@@ -79,7 +79,7 @@ gh secret set CRAFT_HUB_UPDATE_KEY < lantern-update.key
 
 Move `lantern-update.key` to a secure offline location afterward and never commit it.
 
-If `LANTERN_UPDATE_KEY` is not set, the workflow emits a warning and uploads the build as a
+If `CRAFT_HUB_UPDATE_KEY` is not set, the workflow emits a warning and uploads the build as a
 workflow artifact without publishing a release. The tagged `vX.Y.Z` draft release flow
 (`.github/workflows/release.yml`) remains unchanged.
 

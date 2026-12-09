@@ -262,6 +262,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-env=LANTERN_CATALOG_CHANNEL={channel}");
     println!("cargo:rustc-env=LANTERN_CATALOG_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml");
     println!("cargo:rustc-env=LANTERN_SIGNATURE_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml.sig");
+    println!("cargo:rustc-env=LANTERN_NOTICES_URL={CATALOG_BASE}/{channel}/launcher-announcements.toml");
     fs::write(PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR missing")?).join("catalog-public-key.pem"), public_key)?;
     println!("cargo:rerun-if-env-changed=LANTERN_CATALOG_DIR");
     println!("cargo:rerun-if-env-changed=LANTERN_CATALOG_CACHE_DIR");
