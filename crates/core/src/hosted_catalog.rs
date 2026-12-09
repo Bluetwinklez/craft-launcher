@@ -45,9 +45,26 @@ const RESERVED_UPGRADES: &[&str] = &[
 ];
 
 static ACTIVE: OnceLock<Snapshot> = OnceLock::new();
+/// Set once by the desktop launcher: the bundled suite is left out of [`apps`], so only the apps
+/// the catalog lists as community apps are offered, checked and opened.
+static SUITE_HIDDEN: OnceLock<()> = OnceLock::new();
+
+/// Leaves the bundled suite out of [`apps`] for the rest of the process. Call before anything reads
+/// the catalog.
+pub fn hide_suite() {
+    let _ = SUITE_HIDDEN.set(());
+}
+
+/// Whether [`hide_suite`] was called: the suite's pages (Developer Builds, fonts, extensions, AI
+/// agents) are left out too.
+pub fn suite_hidden() -> bool {
+    SUITE_HIDDEN.get().is_some()
+}
 
 struct Snapshot {
     apps: Vec<CraftApp>,
+    /// `apps` without the suite, for [`hide_suite`].
+    community: Vec<CraftApp>,
     details: Vec<AppDetails>,
     metadata: HashMap<String, Metadata>,
     icons: HashMap<String, Vec<u8>>,
@@ -355,13 +372,20 @@ impl VerifiedCatalog {
                 mac_team: record.mac_team.map(intern),
             });
         }
-        Snapshot { apps, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons, retired: self.retired }
+        let community = apps.iter().filter(|app| app.kind == AppKind::Community).copied().collect();
+        Snapshot { apps, community, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons, retired: self.retired }
     }
 }
 
 /// Runtime catalog, with the compiled suite as the offline/invalid-response fallback.
 pub fn apps() -> &'static [CraftApp] {
-    ACTIVE.get().map_or(&SUITE, |s| s.apps.as_slice())
+    match (ACTIVE.get(), suite_hidden()) {
+        (Some(snapshot), true) => snapshot.community.as_slice(),
+        (Some(snapshot), false) => snapshot.apps.as_slice(),
+        // The compiled fallback is the suite alone.
+        (None, true) => &[],
+        (None, false) => &SUITE,
+    }
 }
 pub fn is_retired(id: &str) -> bool {
     ACTIVE.get().is_some_and(|snapshot| snapshot.retired.contains(id))

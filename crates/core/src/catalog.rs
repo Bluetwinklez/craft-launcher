@@ -186,7 +186,7 @@ pub const LAUNCHER: CraftApp = CraftApp {
     ..app(
         "artcraft-launcher",
         "Lantern",
-        "Installs and updates Craft apps",
+        "Installs and updates your apps",
         [[0x0f, 0x76, 0x6e], [0x0f, 0x76, 0x6e], [0xf2, 0xf1, 0xee]],
         "Bluetwinklez/lantern",
     )

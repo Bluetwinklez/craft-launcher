@@ -189,7 +189,8 @@ impl LauncherUi {
         let t = Tokens::get(ui.ctx());
         let h = header_height(ui.ctx());
         let wide = wide_header(ui.ctx());
-        let channel_width = self.channel_navigation_width(ui);
+        // Developer Builds are the suite's; without it there is nothing to switch to.
+        let channel_width = self.channel_navigation_width(ui).filter(|_| !artcraft_launcher_core::hosted_catalog::suite_hidden());
         let logo_h = if wide { 16.5 } else { 14.0 };
         let logo = vec2(logo_h * crate::icons::ARTCRAFT_LOGO_ASPECT, logo_h);
         // The Settings gear and the announcements bell are each one h-wide cell.
@@ -284,7 +285,7 @@ impl LauncherUi {
                         let gap = ((ui.available_width() - 480.0) * 0.5).max(12.0);
                         ui.add_space(gap);
                         self.apps_search(ui, (ui.available_width() - gap).clamp(0.0, 480.0));
-                    } else if ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
+                    } else if !artcraft_launcher_core::hosted_catalog::suite_hidden() && ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
                         widgets::rule(ui, h);
                         ui.add_space(16.0);
                         widgets::hud(ui, tl!("Craft App Suite"), t.muted);
@@ -310,14 +311,15 @@ impl LauncherUi {
         if compact {
             self.toolbar_compact_row(ui, &t, updates);
         }
-        if !wide_header(ui.ctx()) && self.page == Page::Apps && !self.settings.hide_community_apps {
+        if !wide_header(ui.ctx()) && self.page == Page::Apps && !self.settings.hide_community_apps && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
             ui.add_space(8.0);
             ui.horizontal(|ui| self.origin_tabs(ui));
         }
     }
 
     fn origin_tabs(&mut self, ui: &mut Ui) {
-        if !self.settings.hide_community_apps {
+        // Without the suite every app is a community app, so there is nothing to filter by.
+        if !self.settings.hide_community_apps && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
             let options = [(None, tl!("All apps")), (Some(AppKind::Official), tl!("Lantern")), (Some(AppKind::Community), tl!("Community"))];
             let cells = options.map(|(kind, label)| (kind, widgets::Cell { label, tip: label, count: None }));
             if wide_header(ui.ctx()) {
@@ -512,7 +514,7 @@ impl LauncherUi {
             .add(
                 egui::TextEdit::singleline(&mut self.search)
                     .id(field_id)
-                    .hint_text(if global { tl!("Search apps, fonts, extensions") } else { tl!("Search apps") })
+                    .hint_text(if global && !artcraft_launcher_core::hosted_catalog::suite_hidden() { tl!("Search apps, fonts, extensions") } else { tl!("Search apps") })
                     .desired_width(width)
                     .min_size(vec2(0.0, if global { 38.0 } else { theme::CONTROL_H }))
                     .align(egui::Align2::LEFT_CENTER)
@@ -575,7 +577,8 @@ impl LauncherUi {
                 })
                 .collect::<Vec<_>>(),
         )];
-        if global {
+        // Fonts and extensions are the suite's, and the extension marketplace is not asked without it.
+        if global && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let fonts = self.fonts.search(&query);
@@ -849,7 +852,13 @@ impl LauncherUi {
             choices.insert(1, (None, widgets::Cell { label: tl!("Nightly"), tip: tl!("Developer Builds"), count: None }));
         }
         let mut active = (!self.nightly.active).then_some(self.page);
-        let widths = if nightly_visible { &[78.0, 85.0, 76.0, 110.0][..] } else { &[106.0, 89.0, 154.0][..] };
+        let widths = if nightly_visible {
+            &[78.0, 85.0, 76.0, 110.0][..]
+        } else if choices.len() == 1 {
+            &[106.0][..]
+        } else {
+            &[106.0, 89.0, 154.0][..]
+        };
         let sizes: Vec<_> = widths.iter().map(|width| vec2(*width, 38.0)).collect();
         if widgets::cells_with_focus(ui, &mut active, &choices, 0.0, std::mem::take(&mut self.nightly.focus_tab), &sizes) {
             self.dialog = None;
@@ -2407,6 +2416,10 @@ enum PinDropAxis {
 
 /// The pages the toolbar's toggle offers, in order: the Craft App Suite, then Fonts (desktop only).
 fn pages() -> Vec<(Page, widgets::Cell<'static>)> {
+    if artcraft_launcher_core::hosted_catalog::suite_hidden() {
+        // Fonts and extensions are the suite's.
+        return vec![(Page::Apps, widgets::Cell { label: tl!("Apps"), tip: tl!("Apps"), count: None })];
+    }
     let mut pages = vec![(Page::Apps, widgets::Cell { label: tl!("Apps"), tip: tl!("Craft App Suite"), count: None })];
     if cfg!(not(target_arch = "wasm32")) {
         pages.push((Page::Fonts, widgets::Cell { label: tl!("Fonts"), tip: tl!("Fonts for every Craft app"), count: None }));

@@ -135,7 +135,7 @@ Copy-Item (Join-Path $Bin $GatewayExe) $Stage
 # WiX's stock bitmaps. Both must be 24-bit BMPs:
 #   - dialog, 493x312: the Welcome and Finish pages' backdrop. Their text sits on the right, so
 #     that stays white; the left panel is ours: the Lantern mark, the white name, a mono
-#     "Bluetwinklez" label and the Craft apps' icons in a hairline grid.
+#     "Bluetwinklez" label.
 #   - banner, 493x58: across the top of the inner pages. The page title is drawn over its left
 #     side, so that stays white; the right end is a dark cell with the mark.
 # No ArtCraft mark or wordmark is used (docs/brand/LICENSE-brand.txt: forks must remove them).
@@ -145,18 +145,18 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
   $accent = [System.Drawing.ColorTranslator]::FromHtml('#2d81ff')
   $muted = [System.Drawing.Color]::FromArgb(153, 242, 241, 238)
   $line = [System.Drawing.Color]::FromArgb(38, 242, 241, 238)
-  # Official apps in the signed catalog's order. Limit the art to its five-row grid.
-  $apps = @(Get-Content -LiteralPath (Join-Path $CatalogOutputDir 'installer-apps.txt') | Select-Object -First 20)
+  # Lantern does not offer the bundled suite, so the art shows no app grid: only the mark and name.
+  $apps = @()
   $mark = [System.Drawing.Image]::FromFile((Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\ai.storyteller.artcraft-launcher.png'))
   # Reuse the exact build's signature- and digest-verified icons, including offline overrides.
   # No independent catalog parser or network fetch is needed at packaging time.
-  $icons = $apps | ForEach-Object {
+  $icons = @($apps | ForEach-Object {
     $icon = Join-Path $CatalogOutputDir "app-icons\$_.png"
     if (-not (Test-Path -LiteralPath $icon -PathType Leaf)) {
       throw "Missing verified launcher icon $_ in $CatalogOutputDir; rebuild the launcher."
     }
     [System.Drawing.Image]::FromFile($icon)
-  }
+  })
   # The site's label face; GDI+ draws a variable font at its default instance (Regular).
   $fonts = New-Object System.Drawing.Text.PrivateFontCollection
   $fonts.AddFontFile((Join-Path $Root 'assets\fonts\GeistMono-Variable.ttf'))

@@ -16,7 +16,7 @@ fn main() {
         .set("ProductName", "Lantern")
         .set("FileDescription", "Lantern")
         .set("CompanyName", "Bluetwinklez")
-        .set("LegalCopyright", "Copyright (c) the ArtCraft Launcher authors and Bluetwinklez. MIT OR Apache-2.0.")
+        .set("LegalCopyright", "Copyright (c) Bluetwinklez and contributors. MIT OR Apache-2.0; see NOTICE.")
         .set("OriginalFilename", "lantern.exe")
         .set("InternalName", "lantern");
     if let Err(e) = res.compile() {
