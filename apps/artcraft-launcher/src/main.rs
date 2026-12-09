@@ -1304,7 +1304,7 @@ fn migrate_from_old_name() -> Vec<String> {
     if let (Some(old), Some(new)) = (eframe::storage_dir(OLD_APP_ID), eframe::storage_dir(APP_ID))
         && old.is_dir()
     {
-        artcraft_launcher_native::paths::merge_dir(&old, &new);
+        moved.extend(artcraft_launcher_native::paths::merge_dir(&old, &new));
         if let Some(parent) = old.parent().filter(|p| p.file_name().is_some_and(|n| n == OLD_APP_ID)) {
             let _ = std::fs::remove_dir(parent);
         }
@@ -1920,4 +1920,3 @@ mod tests {
         assert_eq!(setup.power_preference, expected);
     }
 }
-
