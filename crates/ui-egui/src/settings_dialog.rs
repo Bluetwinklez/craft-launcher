@@ -674,7 +674,7 @@ impl LauncherUi {
             ui.label(RichText::new(tl!("Questions, ideas and news from Lantern")).color(t.muted));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                const GITHUB_URL: &str = "https://github.com/Bluetwinklez/craft-launcher";
+                const GITHUB_URL: &str = "https://github.com/Bluetwinklez/lantern";
                 if widgets::button(ui, tl!("Visit Lantern on GitHub"), Kind::Primary, 0.0).on_hover_text(GITHUB_URL).clicked() {
                     widgets::open_external_link(ui.ctx(), GITHUB_URL);
                 }

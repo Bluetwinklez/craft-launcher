@@ -944,7 +944,7 @@ impl LauncherUi {
     }
 
     pub(crate) fn footer(&mut self, ui: &mut Ui) -> Option<egui::Response> {
-        const GITHUB_URL: &str = "https://github.com/Bluetwinklez/craft-launcher";
+        const GITHUB_URL: &str = "https://github.com/Bluetwinklez/lantern";
         let links = vec![widgets::IconLink {
             name: "GitHub",
             label: tl!("Visit Lantern on GitHub").to_string(),

@@ -60,7 +60,7 @@ impl Tray {
         let menu = Menu::new();
         menu.append_items(&[&show, &check, &PredefinedMenuItem::separator(), &website, &PredefinedMenuItem::separator(), &quit])
             .map_err(|e| e.to_string())?;
-        let links = [(website.id().clone(), "https://github.com/Bluetwinklez/craft-launcher")];
+        let links = [(website.id().clone(), "https://github.com/Bluetwinklez/lantern")];
         let image = load_icon()?;
         let builder = identity(TrayIconBuilder::new()).with_menu(Box::new(menu));
         // macOS draws the icon as a template image (recoloured for light and dark menu bars).

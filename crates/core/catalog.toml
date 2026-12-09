@@ -1,9 +1,9 @@
 catalog_sequence = 1
 
 [launcher]
-id = "craft-hub"
-name = "Craft Hub"
-repo = "Bluetwinklez/craft-launcher"
+id = "lantern"
+name = "Lantern"
+repo = "Bluetwinklez/lantern"
 
 [[apps]]
 id = "pdfcraft"
@@ -23,7 +23,7 @@ kind = "official"
 repo = "storytold/pdfcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/pdfcraft-b57406bf929777a733c97c3acd8a6cc6b1f519f5be56d232dff731e50e2cf656.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/pdfcraft-b57406bf929777a733c97c3acd8a6cc6b1f519f5be56d232dff731e50e2cf656.png"
 icon_sha256 = "b57406bf929777a733c97c3acd8a6cc6b1f519f5be56d232dff731e50e2cf656"
 
 [apps.details]
@@ -73,7 +73,7 @@ kind = "official"
 repo = "storytold/wordcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/wordcraft-11a877c55699750fdf4e3a6fd4c6abe8ca8ff048c621a7e92777c30e95cc422f.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/wordcraft-11a877c55699750fdf4e3a6fd4c6abe8ca8ff048c621a7e92777c30e95cc422f.png"
 icon_sha256 = "11a877c55699750fdf4e3a6fd4c6abe8ca8ff048c621a7e92777c30e95cc422f"
 
 [apps.details]
@@ -123,7 +123,7 @@ kind = "official"
 repo = "storytold/gridcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/gridcraft-7cc008678193d71bbe725bc5ea9dcd56dad45e7341d5b7f79ecf333dd6bd04f4.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/gridcraft-7cc008678193d71bbe725bc5ea9dcd56dad45e7341d5b7f79ecf333dd6bd04f4.png"
 icon_sha256 = "7cc008678193d71bbe725bc5ea9dcd56dad45e7341d5b7f79ecf333dd6bd04f4"
 
 [apps.details]
@@ -173,7 +173,7 @@ kind = "official"
 repo = "storytold/deckcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/deckcraft-bc69c6adfbf2e0f1d65ff83cfd970fda58a2ef211c7eae0ab9281ecf213be432.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/deckcraft-bc69c6adfbf2e0f1d65ff83cfd970fda58a2ef211c7eae0ab9281ecf213be432.png"
 icon_sha256 = "bc69c6adfbf2e0f1d65ff83cfd970fda58a2ef211c7eae0ab9281ecf213be432"
 
 [apps.details]
@@ -223,7 +223,7 @@ kind = "official"
 repo = "storytold/designcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/designcraft-0f5fef655a35dad2145b82089d85012ad9be181bc0105c81e693e63516e13185.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/designcraft-0f5fef655a35dad2145b82089d85012ad9be181bc0105c81e693e63516e13185.png"
 icon_sha256 = "0f5fef655a35dad2145b82089d85012ad9be181bc0105c81e693e63516e13185"
 
 [apps.details]
@@ -273,7 +273,7 @@ kind = "official"
 repo = "storytold/filmcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/filmcraft-aa00abfef77b52e5af3f8e885bbba3f2043c2e9c290e63ca6c1056d8ae1c1d6e.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/filmcraft-aa00abfef77b52e5af3f8e885bbba3f2043c2e9c290e63ca6c1056d8ae1c1d6e.png"
 icon_sha256 = "aa00abfef77b52e5af3f8e885bbba3f2043c2e9c290e63ca6c1056d8ae1c1d6e"
 
 [apps.details]
@@ -323,7 +323,7 @@ kind = "official"
 repo = "storytold/photocraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/photocraft-8deff4f054100affe10870b9eb3a774842eb30f36c3a79fa01898ef563ed321f.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/photocraft-8deff4f054100affe10870b9eb3a774842eb30f36c3a79fa01898ef563ed321f.png"
 icon_sha256 = "8deff4f054100affe10870b9eb3a774842eb30f36c3a79fa01898ef563ed321f"
 
 [apps.details]
@@ -369,7 +369,7 @@ kind = "official"
 repo = "storytold/vectorcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/vectorcraft-4e02d33ae5e5a566faa2b598846f4479526fd17359722720221627fe711b8cbe.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/vectorcraft-4e02d33ae5e5a566faa2b598846f4479526fd17359722720221627fe711b8cbe.png"
 icon_sha256 = "4e02d33ae5e5a566faa2b598846f4479526fd17359722720221627fe711b8cbe"
 
 [apps.details]
@@ -419,7 +419,7 @@ kind = "official"
 repo = "storytold/figcraft"
 publisher = "Learning Machines LLC"
 msi_publisher = "Learning Machines LLC"
-icon_url = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons/figcraft-e416a094e0390b191f73d39baac18f6d7114e3a48688d1b2d5e61df7cea55b83.png"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/figcraft-e416a094e0390b191f73d39baac18f6d7114e3a48688d1b2d5e61df7cea55b83.png"
 icon_sha256 = "e416a094e0390b191f73d39baac18f6d7114e3a48688d1b2d5e61df7cea55b83"
 
 [apps.details]

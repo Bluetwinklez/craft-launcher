@@ -49,9 +49,9 @@
          (build.rs embeds it), at a path every update keeps. -->
     <Icon Id="ArtCraftLauncherIcon.exe" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="ArtCraftLauncherIcon.exe" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Bluetwinklez/craft-launcher" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Bluetwinklez/craft-launcher/releases" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/Bluetwinklez/craft-launcher/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Bluetwinklez/lantern" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Bluetwinklez/lantern/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Bluetwinklez/lantern/issues" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="LocalProgramsFolder" Name="Programs">
