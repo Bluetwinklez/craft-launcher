@@ -157,7 +157,7 @@ fn suite_folders(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
     if app.id != artcraft_launcher_core::catalog::LAUNCHER_ID {
         return Vec::new();
     }
-    roots.iter().map(|root| root.join("Bluetwinklez").join("Craft Hub")).collect()
+    roots.iter().map(|root| root.join("Bluetwinklez").join(artcraft_launcher_core::catalog::LAUNCHER_REGISTRY_NAME)).collect()
 }
 
 /// The registry keys an MSI records its install folder in (value `InstallDir`). The launcher's package
@@ -1337,7 +1337,7 @@ mod tests {
     #[test]
     fn the_launcher_msi_installs_to_its_publisher_folder_and_the_apps_do_not() {
         let roots = roots();
-        let want: Vec<PathBuf> = roots.iter().map(|root| root.join("Bluetwinklez").join("Craft Hub")).collect();
+        let want: Vec<PathBuf> = roots.iter().map(|root| root.join("Bluetwinklez").join("Lantern")).collect();
         assert_eq!(suite_folders(&artcraft_launcher_core::catalog::LAUNCHER, &roots), want);
         let photo = CraftApp::by_id("photocraft").unwrap();
         assert!(suite_folders(photo, &roots).is_empty());
@@ -1347,7 +1347,7 @@ mod tests {
     fn the_launcher_records_its_folder_under_the_publisher_key() {
         assert_eq!(
             install_dir_keys(&artcraft_launcher_core::catalog::LAUNCHER),
-            [r"SOFTWARE\Craft Hub".to_string(), r"SOFTWARE\Bluetwinklez\Craft Hub".to_string()]
+            [r"SOFTWARE\Lantern".to_string(), r"SOFTWARE\Bluetwinklez\Lantern".to_string()]
         );
         let photo = CraftApp::by_id("photocraft").unwrap();
         assert_eq!(install_dir_keys(photo), [r"SOFTWARE\PhotoCraft".to_string()]);

@@ -5,12 +5,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-default-run = "craft-hub"
+default-run = "lantern"
 build = "build.rs"
 publish = false
 
 [[bin]]
-name = "craft-hub"
+name = "lantern"
 path = "src/main.rs"
 
 [lints]

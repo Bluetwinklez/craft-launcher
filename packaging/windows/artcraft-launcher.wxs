@@ -8,9 +8,9 @@
       -culture en-US -loc artcraft-launcher.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
       -d BinDir=... -d IconPath=... -d BannerBmp=... -d DialogBmp=... -o out.msi
 
-  Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\Bluetwinklez\Craft Hub, so
+  Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\Bluetwinklez\Lantern, so
   the launcher can update itself without elevation, plus a Start Menu shortcut. The shortcut
-  carries the AppUserModelID com.bluetwinklez.crafthub, which Windows needs to show toast
+  carries the AppUserModelID com.bluetwinklez.lantern, which Windows needs to show toast
   notifications from an unpackaged app and to group the taskbar button. No file associations.
 
   Double-clicked, it opens a setup wizard that names the version: Welcome; a folder page to pick
@@ -56,7 +56,7 @@
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="LocalProgramsFolder" Name="Programs">
         <Directory Id="CraftSuiteFolder" Name="Bluetwinklez">
-          <Directory Id="INSTALLFOLDER" Name="Craft Hub" />
+          <Directory Id="INSTALLFOLDER" Name="Lantern" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -67,7 +67,7 @@
          ArtCraftLauncherApp below; every version since 0.1.0 records it). -->
     <Property Id="INSTALLFOLDER" Secure="yes" />
     <Property Id="PREVIOUSINSTALLFOLDER" Secure="yes">
-      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="InstallDir" Type="raw" />
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="InstallDir" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLFOLDER" Action="CraftRestoreLauncherFolder" Value="[PREVIOUSINSTALLFOLDER]"
         Before="CostInitialize" Sequence="both" Condition="PREVIOUSINSTALLFOLDER AND NOT INSTALLFOLDER" />
@@ -77,7 +77,9 @@
          from a version that never asked (0.1.0, 0.1.1) adds none. A value given on the command
          line (msiexec ... INSTALLDESKTOPSHORTCUT=0 or 1) wins. -->
     <Property Id="PREVIOUSDESKTOPSHORTCUT">
-      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcutChoice" Type="raw" />
+      <!-- The key before the rename to Lantern, read once when the first Lantern-named MSI replaces it. -->
+      <RegistrySearch Id="PreviousDesktopShortcutBeforeRename" Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcutChoice" Type="raw" />
+      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="DesktopShortcutChoice" Type="raw" />
     </Property>
     <SetProperty Id="INSTALLDESKTOPSHORTCUT" Value="1" After="AppSearch" Sequence="first"
         Condition="NOT INSTALLDESKTOPSHORTCUT AND ((NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT PREVIOUSDESKTOPSHORTCUT) OR PREVIOUSDESKTOPSHORTCUT = &quot;1&quot;)" />
@@ -154,15 +156,15 @@
     <ComponentGroup Id="ArtCraftLauncherFiles">
       <Component Id="ArtCraftLauncherApp" Directory="INSTALLFOLDER" Guid="3525C5E1-B35E-45F0-96C5-D6B39E10B260">
         <File Id="ArtCraftLauncherNotice" Source="$(var.BinDir)\NOTICE" KeyPath="no" />
-        <File Id="ArtCraftLauncherExe" Source="$(var.BinDir)\craft-hub.exe" KeyPath="no" />
+        <File Id="ArtCraftLauncherExe" Source="$(var.BinDir)\lantern.exe" KeyPath="no" />
         <!-- The craft-ai-mcp gateway the launcher ships (Settings › AI agents). Every upgrade is a major
              upgrade, so a file added to this component is installed and removed with it. -->
         <File Id="ArtCraftLauncherMcpGatewayExe" Source="$(var.BinDir)\craft-ai-mcp.exe" KeyPath="no" />
         <!-- Read back by the next version's installer and by the launcher (self_update.rs). -->
-        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
-        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcutChoice" Value="[DESKTOPSHORTCUTCHOICE]" Type="string" />
-        <!-- Win+R "craft-hub". -->
-        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\craft-hub.exe" Value="[#ArtCraftLauncherExe]" Type="string" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="DesktopShortcutChoice" Value="[DESKTOPSHORTCUTCHOICE]" Type="string" />
+        <!-- Win+R "lantern". -->
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\lantern.exe" Value="[#ArtCraftLauncherExe]" Type="string" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveSuiteFolder" Directory="CraftSuiteFolder" On="uninstall" />
         <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
@@ -172,9 +174,9 @@
         <Shortcut Id="StartMenuShortcut" Name="Lantern"
             Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.lantern" />
         </Shortcut>
-        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
 
       <!-- Only when the folder page's box is ticked; removed on uninstall like everything else. -->
@@ -183,9 +185,9 @@
         <Shortcut Id="DesktopShortcut" Name="Lantern"
             Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.lantern" />
         </Shortcut>
-        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Craft Hub" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Bluetwinklez\Lantern" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

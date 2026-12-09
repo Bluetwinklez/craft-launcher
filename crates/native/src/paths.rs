@@ -12,7 +12,13 @@ pub struct Paths {
     pub cache: PathBuf,
 }
 
-const DIR: &str = if cfg!(any(target_os = "macos", target_os = "windows")) { "Craft Hub" } else { "craft-hub" };
+/// The launcher's own folder name under the per-user data and cache folders.
+pub const DIR: &str = if cfg!(any(target_os = "macos", target_os = "windows")) { "Lantern" } else { "lantern" };
+/// The folder name before the rename to Lantern; [`migrate`] moves what it holds.
+const OLD_DIR: &str = if cfg!(any(target_os = "macos", target_os = "windows")) { "Craft Hub" } else { "craft-hub" };
+/// The portable data folder beside the executable.
+const PORTABLE_DIR: &str = "LanternData";
+const OLD_PORTABLE_DIR: &str = "CraftHubData";
 
 impl Paths {
     pub fn new() -> Result<Self, String> {
@@ -31,7 +37,7 @@ impl Paths {
     /// still refused. Stable storage keeps [`Self::new`], so its records stay byte-for-byte.
     pub fn new_resolved() -> Result<Self, String> {
         let (base, own) = match portable_root() {
-            Some(root) => (root.parent().ok_or("the portable folder has no parent")?.to_path_buf(), PathBuf::from("CraftHubData")),
+            Some(root) => (root.parent().ok_or("the portable folder has no parent")?.to_path_buf(), PathBuf::from(PORTABLE_DIR)),
             None => {
                 let data = dirs::data_local_dir().ok_or("no per-user data folder on this system")?;
                 let cache = dirs::cache_dir().ok_or("no per-user cache folder on this system")?;
@@ -148,16 +154,108 @@ fn resolve_existing(path: &std::path::Path) -> PathBuf {
 }
 
 /// Portable mode: a `portable.txt` beside the executable keeps everything in
-/// `CraftHubData` next to it (the Windows portable zip ships one).
+/// `LanternData` next to it (the Windows portable zip ships one).
 pub fn portable_root() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    dir.join("portable.txt").is_file().then(|| dir.join("CraftHubData"))
+    dir.join("portable.txt").is_file().then(|| dir.join(PORTABLE_DIR))
+}
+
+/// Moves the launcher's files from the folders it used before the rename to Lantern (`Craft Hub`,
+/// `craft-hub`, `CraftHubData`) into today's, so an updated copy keeps its records, settings,
+/// cache and logs. Run first thing at start-up. Returns one line per folder it moved, for the log.
+pub fn migrate() -> Vec<String> {
+    let mut pairs = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(std::path::Path::parent) {
+        pairs.push((dir.join(OLD_PORTABLE_DIR), dir.join(PORTABLE_DIR)));
+    }
+    for base in [dirs::data_local_dir(), dirs::cache_dir()].into_iter().flatten() {
+        let pair = (base.join(OLD_DIR), base.join(DIR));
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
+        }
+    }
+    let mut moved = Vec::new();
+    for (old, new) in pairs {
+        if old.is_dir() {
+            merge_dir(&old, &new);
+            rename_prefixed(&new, "craft-hub-", "lantern-");
+            moved.push(format!("moved {} to {}", old.display(), new.display()));
+        }
+    }
+    moved
+}
+
+/// Moves everything in `old` into `new`: the whole folder when `new` doesn't exist yet, else each
+/// entry `new` lacks. What can't move (a file another program holds open) stays behind, and
+/// `old` is removed once empty.
+pub fn merge_dir(old: &std::path::Path, new: &std::path::Path) {
+    if !new.exists() && std::fs::rename(old, new).is_ok() {
+        return;
+    }
+    if std::fs::create_dir_all(new).is_err() {
+        return;
+    }
+    if let Ok(entries) = std::fs::read_dir(old) {
+        for entry in entries.flatten() {
+            let target = new.join(entry.file_name());
+            if !target.exists() && std::fs::rename(entry.path(), &target).is_err() {
+                log::warn!("couldn't move {} to {}", entry.path().display(), target.display());
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(old);
+}
+
+/// Renames each entry of `dir` whose name starts with `from` to start with `to` instead, unless
+/// that name is taken.
+fn rename_prefixed(dir: &std::path::Path, from: &str, to: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if let Some(rest) = name.to_str().and_then(|n| n.strip_prefix(from)) {
+            let target = dir.join(format!("{to}{rest}"));
+            if !target.exists() {
+                let _ = std::fs::rename(entry.path(), target);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_folder_moves_whole_when_the_new_one_is_missing() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        std::fs::create_dir_all(old.join("logs")).unwrap();
+        std::fs::write(old.join("manifest.json"), "{}").unwrap();
+        std::fs::write(old.join("craft-hub-stable-catalog.json"), "{}").unwrap();
+        merge_dir(&old, &new);
+        rename_prefixed(&new, "craft-hub-", "lantern-");
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "{}");
+        assert!(new.join("logs").is_dir());
+        assert!(new.join("lantern-stable-catalog.json").is_file());
+        assert!(!new.join("craft-hub-stable-catalog.json").exists());
+    }
+
+    #[test]
+    fn an_old_folder_merges_into_a_new_one_without_overwriting() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("manifest.json"), "old").unwrap();
+        std::fs::write(old.join("feed.json"), "old").unwrap();
+        std::fs::write(new.join("feed.json"), "new").unwrap();
+        merge_dir(&old, &new);
+        assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(new.join("feed.json")).unwrap(), "new", "today's file wins");
+        assert!(old.join("feed.json").exists(), "what couldn't move stays behind");
+    }
 
     #[test]
     fn nightly_paths_do_not_alias_stable_records_downloads_or_apps() {

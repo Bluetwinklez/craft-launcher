@@ -176,15 +176,11 @@ pub const ARTCRAFT_TEAM_ID: &str = "DJ6XS33FX8";
 pub const GITHUB_OWNER: &str = "storytold";
 
 /// Lantern itself, described like a Craft App so the release check and the version list use
-/// the same machinery. Its release assets are named `craft-hub-<ver>-…`; the internal id stays
+/// the same machinery. Its release assets are named `lantern-<ver>-…`; the internal id stays
 /// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
 pub const LAUNCHER: CraftApp = CraftApp {
-    // Its repository was Bluetwinklez/craft-launcher until the rename to Lantern: asked when the
-    // new name has no release yet, and redirected by GitHub after it.
-    former_repo: Some("Bluetwinklez/craft-launcher"),
-    former_ids: &["craft-hub"],
-    // Its installer was named Craft Hub until the rename to Lantern.
-    former_names: &["Craft Hub"],
+    // Its program and release assets are named `lantern` (`lantern.exe`, `lantern-<ver>-…`).
+    former_ids: &["lantern"],
     msi_publisher: Some("Bluetwinklez"),
     ..app(
         "artcraft-launcher",
@@ -195,10 +191,8 @@ pub const LAUNCHER: CraftApp = CraftApp {
     )
 };
 
-/// The name the launcher's MSI keeps its registry key and install folder under. It stays
-/// `Craft Hub` after the rename to Lantern, so installed copies keep finding themselves and keep
-/// updating in place.
-pub const LAUNCHER_REGISTRY_NAME: &str = "Craft Hub";
+/// The name the launcher's MSI keeps its registry key and install folder under.
+pub const LAUNCHER_REGISTRY_NAME: &str = "Lantern";
 
 /// The launcher's own repo, checked so it can say when a newer Lantern is out.
 pub const LAUNCHER_REPO: &str = "Bluetwinklez/lantern";

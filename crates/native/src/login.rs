@@ -14,6 +14,12 @@ use std::path::{Path, PathBuf};
 const ID: &str = "ai.storyteller.artcraft-launcher";
 /// The command-line flag a login start passes.
 pub const HIDDEN_FLAG: &str = "--hidden";
+/// The launcher's value in the Windows `Run` key.
+#[cfg(windows)]
+const RUN_VALUE: &str = "Lantern";
+/// Its value before the rename to Lantern; [`refresh`] replaces it.
+#[cfg(windows)]
+const OLD_RUN_VALUE: &str = "Craft Hub";
 /// The command the Flatpak exports (`command:` in `packaging/linux/flatpak/*.yml`).
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 const FLATPAK_COMMAND: &str = "artcraft-launcher";
@@ -48,7 +54,7 @@ pub fn is_enabled() -> bool {
     #[cfg(target_os = "macos")]
     return agent().is_ok_and(|p| p.exists());
     #[cfg(windows)]
-    return windows_run().and_then(|k| k.get_value::<String, _>("Craft Hub").ok()).is_some();
+    return windows_run().and_then(|k| k.get_value::<String, _>(RUN_VALUE).ok()).is_some();
     #[cfg(not(any(target_os = "macos", windows)))]
     return {
         let flatpak = this_flatpak();
@@ -86,9 +92,9 @@ pub fn set_enabled(on: bool) -> Result<(), String> {
             .map_err(|e| format!("couldn't change the startup list ({e})"))?;
         if on {
             let value = run_value(&program()?);
-            key.set_value("Craft Hub", &value).map_err(|e| format!("couldn't change the startup list ({e})"))
+            key.set_value(RUN_VALUE, &value).map_err(|e| format!("couldn't change the startup list ({e})"))
         } else {
-            match key.delete_value("Craft Hub") {
+            match key.delete_value(RUN_VALUE) {
                 Ok(()) => Ok(()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
                 Err(e) => Err(format!("couldn't change the startup list ({e})")),
@@ -254,7 +260,16 @@ fn repointed(stored: &str, exe: &std::path::Path, exists: impl Fn(&std::path::Pa
 pub fn refresh() {
     #[cfg(windows)]
     {
-        let Some(stored) = windows_run().and_then(|k| k.get_value::<String, _>("Craft Hub").ok()) else {
+        // A login entry from before the rename to Lantern becomes today's, pointing at this program.
+        if let Some(run) = windows_run_writable()
+            && run.get_value::<String, _>(OLD_RUN_VALUE).is_ok()
+        {
+            match set_enabled(true).and_then(|()| run.delete_value(OLD_RUN_VALUE).map_err(|e| e.to_string())) {
+                Ok(()) => log::info!("start at login moved from {OLD_RUN_VALUE} to {RUN_VALUE}"),
+                Err(e) => log::warn!("start at login not moved to {RUN_VALUE}: {e}"),
+            }
+        }
+        let Some(stored) = windows_run().and_then(|k| k.get_value::<String, _>(RUN_VALUE).ok()) else {
             return;
         };
         let exe = match program() {
@@ -272,6 +287,13 @@ pub fn refresh() {
             }
         }
     }
+}
+
+#[cfg(windows)]
+fn windows_run_writable() -> Option<winreg::RegKey> {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\Run", winreg::enums::KEY_READ | winreg::enums::KEY_WRITE)
+        .ok()
 }
 
 #[cfg(windows)]

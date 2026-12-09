@@ -1,4 +1,4 @@
-//! The Windows update helper: the launcher started with `--craft-hub-apply-update` does its step and
+//! The Windows update helper: the launcher started with `--lantern-apply-update` does its step and
 //! exits, without opening a window or claiming the single instance.
 
 #![cfg(windows)]
@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 #[test]
 fn the_update_helper_exits_without_opening_the_launcher() {
-    let mut helper = Command::new(env!("CARGO_BIN_EXE_craft-hub"))
-        .arg("--craft-hub-apply-update")
+    let mut helper = Command::new(env!("CARGO_BIN_EXE_lantern"))
+        .arg("--lantern-apply-update")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
