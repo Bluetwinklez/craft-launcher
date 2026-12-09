@@ -28,7 +28,7 @@ const SUMS_FILE: &str = "SHA256SUMS.txt";
 const SIGNATURE_FILE: &str = "SHA256SUMS.txt.sig";
 
 /// Where to download a new Lantern by hand.
-pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/craft-launcher/releases";
+pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/lantern/releases";
 
 /// Returns the launcher version, including the development override.
 pub fn current_version() -> Option<Version> {

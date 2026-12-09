@@ -11,7 +11,7 @@ use ed25519_dalek::{Signature, VerifyingKey, pkcs8::DecodePublicKey};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-const CATALOG_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog";
+const CATALOG_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog";
 const OFFICIAL: [&str; 9] = ["pdfcraft", "wordcraft", "gridcraft", "deckcraft", "designcraft", "filmcraft", "photocraft", "vectorcraft", "figcraft"];
 const SEED: &str = "tests/fixtures/catalog-seed";
 const MAX_CATALOG_BYTES: usize = 1 << 20;

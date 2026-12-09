@@ -18,7 +18,7 @@ use crate::details::{AppDetails, Feature, Shot};
 pub const CHANNEL: &str = env!("CRAFT_HUB_CATALOG_CHANNEL");
 pub const CATALOG_URL: &str = env!("CRAFT_HUB_CATALOG_URL");
 pub const SIGNATURE_URL: &str = env!("CRAFT_HUB_SIGNATURE_URL");
-pub const ICON_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/main/catalog/icons";
+pub const ICON_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons";
 pub const PUBLIC_KEY_PEM: &str = include_str!(concat!(env!("OUT_DIR"), "/catalog-public-key.pem"));
 /// Signed catalog bytes fetched and verified at build time from [`CATALOG_URL`].
 pub const BUILD_CATALOG_TOML: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalog.toml"));
@@ -183,9 +183,9 @@ impl VerifiedCatalog {
             || document.apps.len() > MAX_APPS
             || document.catalog_sequence == 0
             || document.catalog_sequence > i64::MAX as u64
-            || document.launcher.id != "craft-hub"
-            || document.launcher.name != "Craft Hub"
-            || document.launcher.repo != "Bluetwinklez/craft-launcher"
+            || document.launcher.id != "lantern"
+            || document.launcher.name != "Lantern"
+            || document.launcher.repo != "Bluetwinklez/lantern"
         {
             return Err("invalid catalog count, sequence, or launcher identity".into());
         }
@@ -437,7 +437,7 @@ fn upgrade_guid(value: &str) -> bool {
 fn valid_record(r: &Record) -> bool {
     if !identifier(&r.id)
         || r.id.as_bytes().first().is_none_or(|c| !c.is_ascii_lowercase())
-        || matches!(r.id.as_str(), "artcraft-launcher" | "craft-hub")
+        || matches!(r.id.as_str(), "artcraft-launcher" | "craft-hub" | "lantern")
         || !r.id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         || !safe_text(&r.name, 128)
         || r.name.ends_with([' ', '.'])

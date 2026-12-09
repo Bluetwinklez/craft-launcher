@@ -3099,7 +3099,7 @@ fn all_opened(h: &mut Harness<'_, Option<LauncherUi>>, label: &str) -> Vec<Strin
 fn links_open_the_right_pages() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    assert_eq!(click_opens(&mut h, "Visit Lantern on GitHub").as_deref(), Some("https://github.com/Bluetwinklez/craft-launcher"));
+    assert_eq!(click_opens(&mut h, "Visit Lantern on GitHub").as_deref(), Some("https://github.com/Bluetwinklez/lantern"));
     // Each card's own pages.
     let github = all_opened(&mut h, "GitHub");
     assert!(github.contains(&"https://github.com/storytold/photocraft".to_string()), "{github:?}");

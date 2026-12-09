@@ -179,6 +179,9 @@ pub const GITHUB_OWNER: &str = "storytold";
 /// the same machinery. Its release assets are named `craft-hub-<ver>-…`; the internal id stays
 /// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
 pub const LAUNCHER: CraftApp = CraftApp {
+    // Its repository was Bluetwinklez/craft-launcher until the rename to Lantern: asked when the
+    // new name has no release yet, and redirected by GitHub after it.
+    former_repo: Some("Bluetwinklez/craft-launcher"),
     former_ids: &["craft-hub"],
     // Its installer was named Craft Hub until the rename to Lantern.
     former_names: &["Craft Hub"],
@@ -188,7 +191,7 @@ pub const LAUNCHER: CraftApp = CraftApp {
         "Lantern",
         "Installs and updates Craft apps",
         [[0x0f, 0x76, 0x6e], [0x0f, 0x76, 0x6e], [0xf2, 0xf1, 0xee]],
-        "Bluetwinklez/craft-launcher",
+        "Bluetwinklez/lantern",
     )
 };
 
@@ -198,7 +201,7 @@ pub const LAUNCHER: CraftApp = CraftApp {
 pub const LAUNCHER_REGISTRY_NAME: &str = "Craft Hub";
 
 /// The launcher's own repo, checked so it can say when a newer Lantern is out.
-pub const LAUNCHER_REPO: &str = "Bluetwinklez/craft-launcher";
+pub const LAUNCHER_REPO: &str = "Bluetwinklez/lantern";
 /// The launcher's own asset stem.
 pub const LAUNCHER_ID: &str = "artcraft-launcher";
 

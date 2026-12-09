@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-/// Where Lantern's signed catalog and its icons are published (Bluetwinklez/craft-updater).
-pub const CATALOG_HOST: &str = "https://raw.githubusercontent.com/Bluetwinklez/craft-updater/";
+/// Where Lantern's signed catalog and its icons are published (Bluetwinklez/lantern-catalog).
+pub const CATALOG_HOST: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/";
 
 const USER_AGENT: &str = concat!("CraftHub/", env!("CARGO_PKG_VERSION"));
 /// Largest JSON or text answer we read.
