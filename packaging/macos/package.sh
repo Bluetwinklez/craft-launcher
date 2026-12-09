@@ -63,7 +63,7 @@ if [[ "$SKIP_BUILD" = 0 ]]; then
   args=()
   for t in "${TARGETS[@]}"; do args+=(--target "$t"); done
   # The launcher and the craft-ai-mcp gateway it ships (Settings › AI agents).
-  (cd "$ROOT" && cargo build --release --locked -p "$PKG" -p "$GATEWAY_PKG" "${args[@]}")
+  (cd "$ROOT" && cargo build --release --locked -p lantern -p "$GATEWAY_PKG" "${args[@]}")
 fi
 
 rm -rf "$WORK"
