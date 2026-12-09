@@ -67,7 +67,9 @@ pub struct Metadata {
 /// A signed Windows package identity and its release-asset names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommunityInstall {
-    pub authenticode_subject: String,
+    /// The certificate subject the MSI's Authenticode signature must carry; `None` for the catalog
+    /// owner's own unsigned apps, which are held to their repository, checksum and MSI identity.
+    pub authenticode_subject: Option<String>,
     pub upgrade_code: String,
     pub msi_asset: String,
     pub checksums: String,
@@ -413,7 +415,7 @@ pub(crate) fn check_signature(bytes: &[u8], signature: &[u8], max_bytes: usize, 
 impl Record {
     fn installation(&self) -> Option<CommunityInstall> {
         Some(CommunityInstall {
-            authenticode_subject: self.authenticode_subject.clone()?,
+            authenticode_subject: self.authenticode_subject.clone(),
             upgrade_code: self.upgrade_code.clone()?,
             msi_asset: self.msi_asset.clone()?,
             checksums: self.checksums.clone()?,
@@ -485,7 +487,7 @@ fn valid_record(r: &Record) -> bool {
             && r.mac_bundle_name.is_none()
             && r.installation().is_some_and(|identity| {
                 upgrade_guid(&identity.upgrade_code)
-                    && safe_text(&identity.authenticode_subject, 512)
+                    && identity.authenticode_subject.as_deref().is_none_or(|subject| safe_text(subject, 512))
                     && identity.msi_asset == format!("{}-{{version}}-windows-x64.msi", r.id)
                     && identity.checksums == "SHA256SUMS.txt"
             })
@@ -580,6 +582,16 @@ icon_url = "{ICON_BASE}/examplecraft-{hash}.png"
         let wrong = STANDARD.encode(SigningKey::from_bytes(&[7; 32]).sign(BUILD_CATALOG_TOML).to_bytes());
         assert!(VerifiedCatalog::verify(BUILD_CATALOG_TOML, wrong.as_bytes()).is_err());
         assert!(VerifiedCatalog::verify(BUILD_CATALOG_TOML, b"bad").is_err());
+    }
+
+    #[test]
+    fn an_own_app_may_name_no_certificate() {
+        let unsigned = community("Bluetwinklez").replace("authenticode_subject = \"CN=Example Corp\"\n", "");
+        let catalog = signed(&format!("{}{unsigned}", bundled().replace("catalog_sequence = 1", "catalog_sequence = 2"))).unwrap();
+        let snapshot = catalog.into_snapshot(HashMap::new(), HashMap::new());
+        let identity = snapshot.metadata["examplecraft"].installation.clone().unwrap();
+        assert_eq!(identity.authenticode_subject, None);
+        assert!(signed(&format!("{}{}", bundled(), community("Bluetwinklez").replace("CN=Example Corp", "CN=\u{7}"))).is_err());
     }
 
     #[test]
