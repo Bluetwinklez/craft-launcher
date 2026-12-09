@@ -61,6 +61,9 @@ fn main() -> ExitCode {
             }
         };
     }
+    // Lantern offers the apps its catalog lists as community apps, not the bundled suite (the design
+    // preview above keeps the suite its fixture describes).
+    artcraft_launcher_core::hosted_catalog::hide_suite();
     // A copy of the launcher finishing a self-update: no window, log file or single-instance claim.
     #[cfg(windows)]
     if let Some(done) = artcraft_launcher_native::self_update::finish(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
@@ -953,6 +956,7 @@ impl Launcher {
         if let Some(settings) = settings {
             self.restore_saved_settings(settings);
         }
+        automatic_updates_on_once(&mut self.ui.settings);
         self.waker = Some(waker.clone());
         let (wake, on_quit) = (waker.clone(), waker.clone());
         match tray::Tray::new(move || wake.wake(), move || on_quit.quit_from_tray()) {
@@ -966,6 +970,10 @@ impl Launcher {
         // `LauncherUi::new` sees defaults before the shell loads persisted settings. Filters
         // removed from the 0.6 toolbar must be cleared at this later load boundary too.
         settings.migrate();
+        // Every app is a community app here; hiding them would leave an empty window.
+        if artcraft_launcher_core::hosted_catalog::suite_hidden() {
+            settings.hide_community_apps = false;
+        }
         self.ui.settings = settings;
     }
 
@@ -1295,6 +1303,21 @@ fn should_restore_after_system_unhide(app_hidden_by_launcher: bool, app_hidden: 
 /// Returns whether a hidden startup without tray mode must hide the app for Dock/Finder reopening.
 fn should_hide_app_for_hidden_start(hidden: bool, close_to_tray: bool) -> bool {
     hidden && !close_to_tray
+}
+
+/// Turns on automatic updates (Lantern's own and the apps') once per computer, so updates install
+/// without a prompt from the first start. A marker in the data folder records that it was done, so
+/// a later choice to turn them off in Settings is kept.
+fn automatic_updates_on_once(settings: &mut Settings) {
+    let Ok(paths) = artcraft_launcher_native::paths::Paths::new() else { return };
+    let marker = paths.data.join("automatic-updates-default");
+    if marker.exists() {
+        return;
+    }
+    settings.auto_update = true;
+    if let Err(e) = artcraft_launcher_native::paths::write_atomic(&marker, b"on\n") {
+        log::warn!("couldn't record the automatic-update default ({e})");
+    }
 }
 
 /// Moves the launcher's folders and eframe's settings folder from their names before the rename to

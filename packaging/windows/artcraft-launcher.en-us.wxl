@@ -6,7 +6,7 @@
 -->
 <WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
   <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Welcome to [ProductName] [ArtCraftLauncherVersion]" />
-  <String Id="WelcomeDlgDescription" Value="Lantern installs, updates and opens the Craft App Suite: PhotoCraft, VectorCraft, FilmCraft and the rest of the open-source Craft apps.&#13;&#10;&#13;&#10;It installs for you only, so no administrator rights are needed. Click Next to continue." />
+  <String Id="WelcomeDlgDescription" Value="Lantern installs, updates and opens your apps, each checked against its signed catalog entry before it runs.&#13;&#10;&#13;&#10;It installs for you only, so no administrator rights are needed. Click Next to continue." />
   <!-- The folder page (ArtCraftInstallDirDlg). -->
   <String Id="InstallDirDlgTitle" Value="{\WixUI_Font_Title}Choose where to install" />
   <String Id="InstallDirDlgDescription" Value="Click Next to install to the default folder, or click Change to pick another." />

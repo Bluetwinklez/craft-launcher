@@ -180,8 +180,14 @@ impl LauncherUi {
             ui.vertical(|ui| {
                 ui.set_width(sidebar);
                 ui.spacing_mut().item_spacing.y = 0.0;
+                let suite = !artcraft_launcher_core::hosted_catalog::suite_hidden();
+                // Fonts, extensions, AI agents and Developer Builds (Advanced) belong to the suite.
+                if !suite && matches!(self.settings_category, Agents | Fonts | Extensions | Advanced) {
+                    self.settings_category = General;
+                }
                 for section in [General, Updates, Appearance, Storage, Agents, Fonts, Extensions, Advanced] {
-                    if (section == Agents && !self.mcp_agents.flag_on)
+                    if (!suite && matches!(section, Agents | Fonts | Extensions | Advanced))
+                        || (section == Agents && !self.mcp_agents.flag_on)
                         || (matches!(section, Storage | Agents | Fonts | Advanced) && !self.caps.manage_apps)
                     {
                         continue;
@@ -224,7 +230,9 @@ impl LauncherUi {
                     match self.settings_category {
                         General => {
                             self.settings_language(ui);
-                            ui.checkbox(&mut self.settings.hide_community_apps, tl!("Hide community apps"));
+                            if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                                ui.checkbox(&mut self.settings.hide_community_apps, tl!("Hide community apps"));
+                            }
                             self.settings_background(ui, host);
                             self.settings_community(ui);
                         }
@@ -257,7 +265,9 @@ impl LauncherUi {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if self.settings_category == Appearance {
                         context_card(ui, tl!("Preview"), 329.0, |ui| {
-                            if let Some(app) = artcraft_launcher_core::CraftApp::by_id("photocraft") {
+                            let sample = artcraft_launcher_core::CraftApp::by_id("photocraft")
+                                .or_else(|| artcraft_launcher_core::hosted_catalog::apps().first());
+                            if let Some(app) = sample {
                                 let t = Tokens::get(ui.ctx());
                                 let icon_size = match self.settings.icon_size {
                                     crate::settings::IconSize::Small => tl!("Small"),
@@ -314,7 +324,7 @@ impl LauncherUi {
                         });
                         return;
                     }
-                    if self.settings_category == Appearance {
+                    if self.settings_category == Appearance && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
                         context_card(ui, "ThemeCraft", 272.0, |ui| {
                             let t = Tokens::get(ui.ctx());
                             ui.label("Lantern");
@@ -368,8 +378,10 @@ impl LauncherUi {
                 this.settings_language(ui);
                 this.settings_updates(ui);
                 this.settings_appearance(ui);
-                this.settings_nightly(ui);
-                this.settings_agents(ui);
+                if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                    this.settings_nightly(ui);
+                    this.settings_agents(ui);
+                }
             },
             |ui| {
                 let Ok(mut state) = state.try_borrow_mut() else {
@@ -378,7 +390,9 @@ impl LauncherUi {
                 let (this, host) = &mut *state;
                 this.settings_install(ui, &mut **host);
                 #[cfg(not(target_arch = "wasm32"))]
-                this.settings_fonts(ui);
+                if !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+                    this.settings_fonts(ui);
+                }
                 this.settings_background(ui, &mut **host);
                 this.settings_community(ui);
             },

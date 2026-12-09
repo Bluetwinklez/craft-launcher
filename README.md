@@ -1,6 +1,6 @@
 # Lantern
 
-Lantern installs, updates and opens apps in the Craft App Suite (PhotoCraft, VectorCraft, FilmCraft, PDFCraft and more) on Windows x64.
+Lantern installs, updates and opens the apps in its signed catalog (Noesis, Feyzullah Ofis, Spotifast and more) on Windows x64.
 
 - **Platform:** Windows x64 only
 - **Repository:** <https://github.com/Bluetwinklez/craft-launcher>
