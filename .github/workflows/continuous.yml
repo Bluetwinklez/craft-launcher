@@ -43,6 +43,15 @@ jobs:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: ./packaging/windows/package.ps1 -Arch x64
+      - name: Lantern-named copies
+        # Until every install runs a Lantern that prefers lantern-* files, each release carries the
+        # same packages under both names; craft-hub-* goes once they all do.
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/release -File -Filter 'craft-hub-*' | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $_.DirectoryName ($_.Name -replace '^craft-hub-', 'lantern-'))
+          }
+          Get-ChildItem dist/release -File -Name
       - name: Checksums
         shell: pwsh
         run: |

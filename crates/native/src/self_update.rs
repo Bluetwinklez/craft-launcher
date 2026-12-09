@@ -45,8 +45,11 @@ pub fn current() -> Option<Install> {
     use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
     let exe = std::env::current_exe().ok()?;
-    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Bluetwinklez\Craft Hub").ok()?;
-    let install_dir: OsString = key.get_value("InstallDir").ok()?;
+    // Lantern's key, or the one its MSI used before the rename.
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    let install_dir: OsString = [r"Software\Bluetwinklez\Lantern", r"Software\Bluetwinklez\Craft Hub"]
+        .iter()
+        .find_map(|key| user.open_subkey(key).ok()?.get_value("InstallDir").ok())?;
     msi_install_at(&exe, Some(Path::new(&install_dir)))
 }
 
@@ -131,6 +134,8 @@ fn manual_update_error() -> String {
     format!("Lantern updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
 }
 
+/// The release's MSI for `platform`: `lantern-<version>-windows-<arch>.msi` when the release has
+/// it, else the `craft-hub-…` name every release had before the rename to Lantern.
 fn msi_name(release: &Release, platform: Platform) -> Option<String> {
     let arch = match (platform.os, platform.arch) {
         (Os::Windows, Arch::X64) => "x64",
@@ -138,7 +143,29 @@ fn msi_name(release: &Release, platform: Platform) -> Option<String> {
         _ => return None,
     };
     let version = release.tag.strip_prefix('v').unwrap_or(&release.tag);
+    let lantern = format!("lantern-{version}-windows-{arch}.msi");
+    if release.assets.iter().any(|asset| asset.name == lantern) {
+        return Some(lantern);
+    }
     Some(format!("craft-hub-{version}-windows-{arch}.msi"))
+}
+
+/// The program to start once an update is in: the one that was running, or, when the update moved
+/// it (a new install folder or program name), the one the install's registry key now names.
+#[cfg(windows)]
+fn restart_target(exe: &Path) -> PathBuf {
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+
+    if exe.is_file() {
+        return exe.to_path_buf();
+    }
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    [r"Software\Bluetwinklez\Lantern", r"Software\Bluetwinklez\Craft Hub"]
+        .iter()
+        .filter_map(|key| user.open_subkey(key).ok()?.get_value::<OsString, _>("InstallDir").ok())
+        .flat_map(|dir| ["lantern.exe", "craft-hub.exe"].map(|name| Path::new(&dir).join(name)))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| exe.to_path_buf())
 }
 
 #[cfg(any(windows, test))]
@@ -324,7 +351,7 @@ pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
         if let Err(error) = &result {
             record_failure(error);
         }
-        let restart = spawn_detached(command(exe)).map_err(|error| format!("Could not restart Lantern: {error}"));
+        let restart = spawn_detached(command(restart_target(&exe))).map_err(|error| format!("Could not restart Lantern: {error}"));
         if result.is_ok()
             && let Err(error) = &restart
         {
@@ -391,6 +418,7 @@ mod tests {
     use ed25519_dalek::{Signer, SigningKey};
 
     const MSI: &str = "craft-hub-1.0.42-windows-x64.msi";
+    const LANTERN_MSI: &str = "lantern-1.0.42-windows-x64.msi";
     const HASH: &str = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
 
     #[test]
@@ -436,6 +464,17 @@ mod tests {
 
     fn windows(arch: Arch) -> Platform {
         Platform { os: Os::Windows, arch }
+    }
+
+    #[test]
+    fn a_release_with_the_lantern_msi_updates_from_it() {
+        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
+
+        let both = release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), MSI.to_owned()), (HASH.to_owned(), LANTERN_MSI.to_owned())]);
+        assert_eq!(msi_name(&both, windows(Arch::X64)).as_deref(), Some(LANTERN_MSI), "the new name wins when both are there");
+        assert!(installs_from(&Install::Msi(PathBuf::new()), &both, windows(Arch::X64)));
+        let only_lantern = release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), LANTERN_MSI.to_owned())]);
+        assert!(installs_from(&Install::Msi(PathBuf::new()), &only_lantern, windows(Arch::X64)));
     }
 
     #[test]
