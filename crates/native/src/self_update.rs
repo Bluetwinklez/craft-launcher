@@ -162,6 +162,19 @@ fn restart_target(exe: &Path) -> PathBuf {
         .unwrap_or_else(|| exe.to_path_buf())
 }
 
+/// Removes the MSIs earlier updates left in `dir`, all but `keep`: each update downloads one and
+/// none is needed once it is installed.
+#[cfg(any(windows, test))]
+fn prune_msis(dir: &Path, keep: &str) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name != keep && Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 #[cfg(any(windows, test))]
 fn verified_sha256(sums: &[u8], sig: &[u8], key: &VerifyingKey, name: &str) -> Result<String, String> {
     let raw = sig.try_into().map_err(|_| "The update signature must be 64 bytes.")?;
@@ -226,6 +239,7 @@ pub fn update(
         let sig = http.get_bytes(&format!("{prefix}{SIGNATURE_FILE}"), 1024)?.ok_or("The update signature was not found.")?;
         let sha = verified_sha256(&sums, &sig, &key, &name)?;
         let msi = paths.cache.join("launcher-update").join(&name);
+        prune_msis(msi.parent().unwrap_or(&paths.cache), &name);
         http.download(&format!("{prefix}{name}"), &msi, 0, &sha, stop, &mut |transfer| {
             phase(match transfer {
                 Transfer::Bytes { done, total } => JobPhase::Downloading { done, total },
@@ -438,6 +452,19 @@ mod tests {
             let sig = key.sign(sums.as_bytes()).to_bytes();
             assert!(verified_sha256(sums.as_bytes(), &sig, &key.verifying_key(), MSI).is_err());
         }
+    }
+
+    #[test]
+    fn an_update_removes_the_msis_earlier_updates_left() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        for name in ["craft-hub-1.0.7-windows-x64.msi", "lantern-1.0.8-windows-x64.msi", MSI, "scheduled.txt"] {
+            fs::write(dir.path().join(name), "x")?;
+        }
+        prune_msis(dir.path(), MSI);
+        let mut left: Vec<_> = fs::read_dir(dir.path())?.flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [MSI, "scheduled.txt"]);
+        Ok(())
     }
 
     #[test]
