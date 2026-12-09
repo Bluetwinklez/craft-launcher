@@ -192,6 +192,11 @@ pub const LAUNCHER: CraftApp = CraftApp {
     )
 };
 
+/// The name the launcher's MSI keeps its registry key and install folder under. It stays
+/// `Craft Hub` after the rename to Lantern, so installed copies keep finding themselves and keep
+/// updating in place.
+pub const LAUNCHER_REGISTRY_NAME: &str = "Craft Hub";
+
 /// The launcher's own repo, checked so it can say when a newer Lantern is out.
 pub const LAUNCHER_REPO: &str = "Bluetwinklez/craft-launcher";
 /// The launcher's own asset stem.
