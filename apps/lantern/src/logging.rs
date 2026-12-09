@@ -27,8 +27,8 @@ pub const KEEP: usize = 2;
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 /// Records kept in memory until the log file is attached.
 pub const MAX_PENDING: usize = 512;
-/// The filter when `RUST_LOG` is unset (env_logger matches `artcraft_launcher` as a prefix).
-pub const DEFAULT_FILTER: &str = "warn,artcraft_launcher=info";
+/// The filter when `RUST_LOG` is unset (env_logger matches `lantern` as a prefix: the app and every lantern_* crate).
+pub const DEFAULT_FILTER: &str = "warn,lantern=info";
 
 fn numbered(dir: &Path, n: usize) -> PathBuf {
     if n == 0 { dir.join(LOG_FILE) } else { dir.join(format!("lantern.{n}.log")) }
@@ -395,14 +395,14 @@ mod tests {
         let record = |level, target: &'static str, msg: &'static str| {
             logger.log(&log::Record::builder().level(level).target(target).args(format_args!("{msg}")).build());
         };
-        record(log::Level::Info, "artcraft_launcher", "before the file");
+        record(log::Level::Info, "lantern", "before the file");
         let path = logs.attach_dir(&dir).unwrap();
         record(log::Level::Warn, "wgpu_hal::vulkan", "a real warning");
         record(log::Level::Info, "lantern_native::proxy", "proxy in use");
         record(log::Level::Info, "zbus::connection", "too chatty");
-        record(log::Level::Debug, "artcraft_launcher", "below info");
+        record(log::Level::Debug, "lantern", "below info");
         let text = read(&path);
-        assert!(text.contains("artcraft_launcher] before the file\n"), "{text}");
+        assert!(text.contains("lantern] before the file\n"), "{text}");
         assert!(text.contains("WARN  wgpu_hal::vulkan] a real warning\n"), "{text}");
         assert!(text.contains("lantern_native::proxy] proxy in use\n"), "{text}");
         assert!(!text.contains("too chatty") && !text.contains("below info") && !text.contains('\u{1b}'), "{text}");
