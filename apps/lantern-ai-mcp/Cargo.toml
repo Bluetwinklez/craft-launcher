@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "lantern-mcp"
 description = "The craft-ai-mcp gateway, built and shipped with the ArtCraft Launcher (Settings â€º AI agents)"
 version.workspace = true
