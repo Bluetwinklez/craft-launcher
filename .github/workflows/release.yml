@@ -1,4 +1,4 @@
-# Craft Hub release: Windows x64 only. A `vX.Y.Z` tag builds the MSI and the portable zip, writes
+# Lantern release: Windows x64 only. A `vX.Y.Z` tag builds the MSI and the portable zip, writes
 # SHA256SUMS.txt and creates a DRAFT release; publishing the draft is a manual step.
 # Without the signing secrets the packages are unsigned (sign.ps1 warns and skips).
 name: Release
@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ github.ref_name }}' --draft --title 'Craft Hub ${{ github.ref_name }}' --notes 'Windows x64. Verify the files against SHA256SUMS.txt.' (Get-ChildItem dist/release -File | ForEach-Object FullName)
+        run: gh release create '${{ github.ref_name }}' --draft --title 'Lantern ${{ github.ref_name }}' --notes 'Windows x64. Verify the files against SHA256SUMS.txt.' (Get-ChildItem dist/release -File | ForEach-Object FullName)
       - uses: actions/upload-artifact@v4
         with:
           name: craft-hub-windows-x64

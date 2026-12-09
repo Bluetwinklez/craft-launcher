@@ -55,8 +55,8 @@
 	Open	გახსნა
 	Open {version}	{version} ვერსიის გახსნა
 	Open {installed} without updating. {latest} stays available.	{installed} ვერსიის გახსნა განახლების გარეშე. {latest} ვერსია ხელმისაწვდომი რჩება.
-	{latest} is out, but Craft Hub can't install it over this copy.	{latest} უკვე გამოვიდა, მაგრამ Craft Hub ვერ დააინსტალირებს მას ამ ასლის ნაცვლად.
-	Craft Hub can't install version {version} over this copy.	Craft Hub ვერ დააინსტალირებს {version} ვერსიას ამ ასლის ნაცვლად.
+	{latest} is out, but Lantern can't install it over this copy.	{latest} უკვე გამოვიდა, მაგრამ Lantern ვერ დააინსტალირებს მას ამ ასლის ნაცვლად.
+	Lantern can't install version {version} over this copy.	Lantern ვერ დააინსტალირებს {version} ვერსიას ამ ასლის ნაცვლად.
 	Download for {os}	ჩამოტვირთვა {os}-ისთვის
 	Download	ჩამოტვირთვა
 	Coming soon	მალე
@@ -82,7 +82,7 @@
 	Add desktop shortcut	სამუშაო მაგიდის მალსახმობის დამატება
 	Uninstall…	დეინსტალაცია…
 	All releases	ყველა გამოშვება
-	Craft Hub {version} is available.	ხელმისაწვდომია Craft Hub {version}.
+	Lantern {version} is available.	ხელმისაწვდომია Lantern {version}.
 	Dismiss	უგულებელყოფა
 	Update and restart	განახლება და გადატვირთვა
 	A new version is available. Would you like to relaunch with the updated version?	ხელმისაწვდომია ახალი ვერსია. გსურთ განახლებული ვერსიით ხელახლა გაშვება?
@@ -93,7 +93,7 @@
 	Released {date}	გამოშვების თარიღი: {date}
 	Open on GitHub	GitHub-ზე გახსნა
 	Close	დახურვა
-	Craft Hub {version}	Craft Hub {version}
+	Lantern {version}	Lantern {version}
 	Only when I ask	მხოლოდ მოთხოვნისას
 	Automatically download and install updates	განახლებების ავტომატური ჩამოტვირთვა და ინსტალაცია
 	Ask for permission once when updating all apps	ყველა აპლიკაციის განახლებისას ნებართვის მოთხოვნა მხოლოდ ერთხელ
@@ -106,15 +106,15 @@
 	Updates always use the format an app was installed with.	განახლება ყოველთვის იმ ფორმატს იყენებს, რომლითაც აპლიკაცია დაინსტალირდა.
 	Running in the background	ფონურ რეჟიმში მუშაობა
 	Keep running in the tray when the window is closed	ფანჯრის დახურვის შემდეგ მუშაობის გაგრძელება შეტყობინებების არეში
-	Hide Craft Hub from the Dock while in the background	ფონურ რეჟიმში Craft Hub-ის Dock-იდან დამალვა
-	Craft Hub is still running	Craft Hub კვლავ მუშაობს
+	Hide Lantern from the Dock while in the background	ფონურ რეჟიმში Lantern-ის Dock-იდან დამალვა
+	Lantern is still running	Lantern კვლავ მუშაობს
 	It's in the tray: open it or quit it from the tray icon, or turn this off in the settings.	ის შეტყობინებების არეშია: გახსენით ან დახურეთ მისი ხატულით, ან გამორთეთ ეს ფუნქცია პარამეტრებში.
 	Show the window on the current desktop	ფანჯრის ჩვენება მიმდინარე სამუშაო მაგიდაზე
-	Start Craft Hub when I log in	Craft Hub-ის გაშვება სისტემაში შესვლისას
+	Start Lantern when I log in	Lantern-ის გაშვება სისტემაში შესვლისას
 	Community	საზოგადოება
-	Questions, ideas and news from Craft Hub	კითხვები, იდეები და სიახლეები Craft Hub-ისგან
+	Questions, ideas and news from Lantern	კითხვები, იდეები და სიახლეები Lantern-ისგან
 	Appearance	იერსახე
-	Quit Craft Hub	Craft Hub-იდან გასვლა
+	Quit Lantern	Lantern-იდან გასვლა
 	Done	მზადაა
 	Uninstall {name}?	{name}-ის დეინსტალაცია?
 	The app will be moved to the Trash. Your documents and settings stay.	აპლიკაცია ნაგავში გადავა. თქვენი დოკუმენტები და პარამეტრები შენარჩუნდება.
@@ -157,7 +157,7 @@
 	Update	განახლება
 	{name} icon	{name}-ის ხატულა
 	by {name}	ავტორი: {name}
-	Loading Craft Hub…	Craft Hub იტვირთება…
+	Loading Lantern…	Lantern იტვირთება…
 	Cancel update	განახლების გაუქმება
 	Stop waiting; the update can be started again later	ლოდინის შეწყვეტა; განახლების დაწყება მოგვიანებითაც შეიძლება
 	Download again	ხელახლა ჩამოტვირთვა
@@ -253,7 +253,7 @@ month	Dec	დეკ
 	Version {version} installed	დაინსტალირებულია ვერსია {version}
 	Version {latest}	ვერსია {latest}
 	No release published yet	გამოშვება ჯერ არ გამოქვეყნებულა
-	Craft Hub	Craft Hub
+	Lantern	Lantern
 	App	აპლიკაცია
 	Latest	უახლესი
 	Released	გამოვიდა
@@ -286,11 +286,11 @@ month	Dec	დეკ
 	Full changelog	ცვლილებების სრული სია
 	link	ბმული
 	No apps match	შესაბამისი აპლიკაცია ვერ მოიძებნა
-	Open Craft Hub to update.	განახლებისთვის გახსენით Craft Hub.
+	Open Lantern to update.	განახლებისთვის გახსენით Lantern.
 	{name} {v} is available	ხელმისაწვდომია {name} {v}
 	{count} updates are available	ხელმისაწვდომია {count} განახლება
 	These notes weren't fetched (GitHub's request limit was reached). They're on the release page.	ეს შენიშვნები ვერ ჩაიტვირთა (GitHub-ის მოთხოვნების ლიმიტი ამოიწურა). ისინი გამოშვების გვერდზეა.
-	When on, opening the launcher from the menu bar brings its window to the desktop you're on. When off, macOS switches you to the desktop the window was on.	ჩართვისას მენიუს ზოლიდან გახსნილი Craft Hub-ის ფანჯარა იმ სამუშაო მაგიდაზე გამოჩნდება, რომელზეც ახლა ხართ. გამორთვისას macOS გადაგიყვანთ იმ სამუშაო მაგიდაზე, სადაც ფანჯარა იყო.
+	When on, opening the launcher from the menu bar brings its window to the desktop you're on. When off, macOS switches you to the desktop the window was on.	ჩართვისას მენიუს ზოლიდან გახსნილი Lantern-ის ფანჯარა იმ სამუშაო მაგიდაზე გამოჩნდება, რომელზეც ახლა ხართ. გამორთვისას macOS გადაგიყვანთ იმ სამუშაო მაგიდაზე, სადაც ფანჯარა იყო.
 	Couldn't change the login item: {e}	სისტემაში შესვლისას გაშვების შეცვლა ვერ მოხერხდა: {e}
 
 # Contextual: table column headers
@@ -326,7 +326,7 @@ filter	Installed	დაინსტალირებული
 
 # Message templates (@msg): toasts from the backend. {placeholders} match any text.
 @msg	Couldn't open {name}: {e}	{name} ვერ გაიხსნა: {e}
-@msg	Craft Hub couldn't start its window on {backend}: {e}	Craft Hub-ის ფანჯარა ვერ გაეშვა {backend}-ზე: {e}
+@msg	Lantern couldn't start its window on {backend}: {e}	Lantern-ის ფანჯარა ვერ გაეშვა {backend}-ზე: {e}
 @msg	Download cancelled	ჩამოტვირთვა გაუქმდა
 @msg	{name} updated to {version}	{name} განახლდა ვერსიამდე {version}
 @msg	{name} installed: {version}	{name} დაინსტალირდა: {version}
@@ -357,7 +357,7 @@ filter	Installed	დაინსტალირებული
 @id	launcher.notes	რა არის ახალი
 @id	launcher.dismiss	უგულებელყოფა
 @id	settings.open	პარამეტრები
-@id	settings.quit	Craft Hub-იდან გასვლა
+@id	settings.quit	Lantern-იდან გასვლა
 @id	view.grid	ბადე
 @id	view.table	ცხრილი
 @id	filter.all	ყველა
@@ -381,14 +381,14 @@ filter	Installed	დაინსტალირებული
 @id	linux.preferred_kind	ახალი აპლიკაციების ინსტალაციის ფორმატი
 @id	tray.close_to_tray	ფანჯრის დახურვის შემდეგ მუშაობის გაგრძელება შეტყობინებების არეში
 @id	tray.show_on_current_desktop	ფანჯრის ჩვენება მიმდინარე სამუშაო მაგიდაზე
-@id	tray.login_item	Craft Hub-ის გაშვება სისტემაში შესვლისას
+@id	tray.login_item	Lantern-ის გაშვება სისტემაში შესვლისას
 @id	appearance.theme	იერსახე
 
 # Tray (menu bar) menu and tooltip
-	Show Craft Hub	Craft Hub-ის ჩვენება
+	Show Lantern	Lantern-ის ჩვენება
 	Check for Updates	განახლებების შემოწმება
-	Visit Craft Hub on GitHub	Craft Hub-ის გახსნა GitHub-ზე
-@plural	Craft Hub · {n} update available|Craft Hub · {n} updates available	Craft Hub · ხელმისაწვდომია {n} განახლება|Craft Hub · ხელმისაწვდომია {n} განახლება
+	Visit Lantern on GitHub	Lantern-ის გახსნა GitHub-ზე
+@plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · ხელმისაწვდომია {n} განახლება|Lantern · ხელმისაწვდომია {n} განახლება
 	Install folder	ინსტალაციის საქაღალდე
 	Default install folder	ნაგულისხმევი ინსტალაციის საქაღალდე
 	System default	სისტემის ნაგულისხმევი
@@ -401,7 +401,7 @@ filter	Installed	დაინსტალირებული
 @msg	couldn't use install folder {path}: {reason}	ინსტალაციის საქაღალდის ({path}) გამოყენება ვერ მოხერხდა: {reason}
 @msg	this release has no AppImage for a custom install folder	ამ გამოშვებას არჩეული ინსტალაციის საქაღალდისთვის AppImage არ აქვს
 @msg	custom install folders aren't supported on this system	ამ სისტემაზე ინსტალაციის საქაღალდის არჩევა არ არის მხარდაჭერილი
-@msg	{path} already exists and wasn't installed by Craft Hub	{path} უკვე არსებობს და ის Craft Hub-ს არ დაუინსტალირებია
+@msg	{path} already exists and wasn't installed by Lantern	{path} უკვე არსებობს და ის Lantern-ს არ დაუინსტალირებია
 @msg	couldn't move {path} to Trash ({reason}). Remove it in Finder instead.	{path} ნაგავში ვერ გადავიდა ({reason}). წაშალეთ ის Finder-ში.
 @msg	Desktop shortcut created for {name}	{name}-ის სამუშაო მაგიდის მალსახმობი შეიქმნა
 @msg	Couldn't create the desktop shortcut: {e}	სამუშაო მაგიდის მალსახმობის შექმნა ვერ მოხერხდა: {e}

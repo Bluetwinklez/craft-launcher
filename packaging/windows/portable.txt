@@ -1,9 +1,9 @@
-Craft Hub portable mode
+Lantern portable mode
 
-While this file sits next to artcraft-launcher.exe, Craft Hub keeps its settings, its
+While this file sits next to artcraft-launcher.exe, Lantern keeps its settings, its
 download cache and its record of installed apps in the CraftHubData folder beside it, and
-writes nothing to %APPDATA%. Copy the whole folder to move Craft Hub with its settings.
+writes nothing to %APPDATA%. Copy the whole folder to move Lantern with its settings.
 
-Delete this file to use the normal per-user settings folder (%APPDATA%\Craft Hub) instead.
-If CraftHubData can't be written (for example on a read-only drive), Craft Hub says
-so and uses %APPDATA%\Craft Hub instead.
+Delete this file to use the normal per-user settings folder (%APPDATA%\Lantern) instead.
+If CraftHubData can't be written (for example on a read-only drive), Lantern says
+so and uses %APPDATA%\Lantern instead.

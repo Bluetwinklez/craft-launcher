@@ -1,4 +1,4 @@
-//! Craft Hub's signed Windows MSI updates.
+//! Lantern's signed Windows MSI updates.
 
 use std::ffi::OsString;
 use std::fs;
@@ -27,7 +27,7 @@ const SUMS_FILE: &str = "SHA256SUMS.txt";
 #[cfg(windows)]
 const SIGNATURE_FILE: &str = "SHA256SUMS.txt.sig";
 
-/// Where to download a new Craft Hub by hand.
+/// Where to download a new Lantern by hand.
 pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/craft-launcher/releases";
 
 /// Returns the launcher version, including the development override.
@@ -128,7 +128,7 @@ pub fn take_failure(paths: &Paths) -> Option<String> {
 }
 
 fn manual_update_error() -> String {
-    format!("Craft Hub updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
+    format!("Lantern updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
 }
 
 fn msi_name(release: &Release, platform: Platform) -> Option<String> {
@@ -186,7 +186,7 @@ pub fn update(
     #[cfg(not(windows))]
     {
         let _ = (exe, key, release, repo, platform, http, paths, stop, phase, last);
-        Err(format!("Craft Hub self-update is available only on Windows. Download the new version from {RELEASES_URL}"))
+        Err(format!("Lantern self-update is available only on Windows. Download the new version from {RELEASES_URL}"))
     }
 
     #[cfg(windows)]
@@ -195,9 +195,9 @@ pub fn update(
         use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::valid_tag};
 
         if !valid_tag(&release.tag) {
-            return Err("The Craft Hub release tag is invalid.".into());
+            return Err("The Lantern release tag is invalid.".into());
         }
-        let name = msi_name(release, platform).ok_or("No Craft Hub MSI is available for this platform.")?;
+        let name = msi_name(release, platform).ok_or("No Lantern MSI is available for this platform.")?;
         let repo = if repo.is_empty() { LAUNCHER_REPO } else { repo };
         let prefix = format!("https://github.com/{repo}/releases/download/{}/", release.tag);
 
@@ -226,25 +226,25 @@ fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8]
     match fs::remove_dir_all(&helper_dir) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Could not remove the previous Craft Hub update helper: {error}")),
+        Err(error) => return Err(format!("Could not remove the previous Lantern update helper: {error}")),
     }
-    fs::create_dir_all(&helper_dir).map_err(|error| format!("Could not create the Craft Hub update helper folder: {error}"))?;
+    fs::create_dir_all(&helper_dir).map_err(|error| format!("Could not create the Lantern update helper folder: {error}"))?;
     let helper = helper_dir.join("craft-hub-updater.exe");
-    let current_exe = std::env::current_exe().map_err(|error| format!("Could not locate Craft Hub: {error}"))?;
-    fs::copy(current_exe, &helper).map_err(|error| format!("Could not copy the Craft Hub update helper: {error}"))?;
+    let current_exe = std::env::current_exe().map_err(|error| format!("Could not locate Lantern: {error}"))?;
+    fs::copy(current_exe, &helper).map_err(|error| format!("Could not copy the Lantern update helper: {error}"))?;
     fs::write(helper_dir.join(SUMS_FILE), sums).map_err(|error| format!("Could not stage the update checksum list: {error}"))?;
     fs::write(helper_dir.join(SIGNATURE_FILE), sig).map_err(|error| format!("Could not stage the update signature: {error}"))?;
 
     let update_dir = paths.data.join("launcher-update");
-    fs::create_dir_all(&update_dir).map_err(|error| format!("Could not create the Craft Hub update state folder: {error}"))?;
+    fs::create_dir_all(&update_dir).map_err(|error| format!("Could not create the Lantern update state folder: {error}"))?;
     let marker = update_dir.join("scheduled.txt");
-    fs::write(&marker, tag).map_err(|error| format!("Could not record the scheduled Craft Hub update: {error}"))?;
+    fs::write(&marker, tag).map_err(|error| format!("Could not record the scheduled Lantern update: {error}"))?;
 
     let mut cmd = command(&helper);
     cmd.args(helper_args(std::process::id(), msi, exe));
     if let Err(error) = spawn_detached(cmd) {
         let _ = fs::remove_file(marker);
-        return Err(format!("Could not start the Craft Hub update helper: {error}"));
+        return Err(format!("Could not start the Lantern update helper: {error}"));
     }
     Ok(())
 }
@@ -310,7 +310,7 @@ pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
 
     #[cfg(not(windows))]
     {
-        Some(Err("The Craft Hub MSI update helper requires Windows.".into()))
+        Some(Err("The Lantern MSI update helper requires Windows.".into()))
     }
 
     #[cfg(windows)]
@@ -318,13 +318,13 @@ pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
         use craft_update::process::{command, spawn_detached};
 
         let Some((pid, msi, exe)) = parse_helper_args(args) else {
-            return Some(Err("The Craft Hub update helper received invalid arguments.".into()));
+            return Some(Err("The Lantern update helper received invalid arguments.".into()));
         };
         let result = apply_msi(pid, &msi);
         if let Err(error) = &result {
             record_failure(error);
         }
-        let restart = spawn_detached(command(exe)).map_err(|error| format!("Could not restart Craft Hub: {error}"));
+        let restart = spawn_detached(command(exe)).map_err(|error| format!("Could not restart Lantern: {error}"));
         if result.is_ok()
             && let Err(error) = &restart
         {
@@ -340,14 +340,14 @@ fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
     use std::process::Command;
 
     if !craft_update::process::wait_for_exit(pid, Duration::from_secs(60)) {
-        return Err("Craft Hub did not exit within 60 seconds. The update was not installed.".into());
+        return Err("Lantern did not exit within 60 seconds. The update was not installed.".into());
     }
     let key = update_key().ok_or_else(manual_update_error)?;
-    let helper = std::env::current_exe().map_err(|error| format!("Could not locate the Craft Hub update helper: {error}"))?;
-    let staging = helper.parent().ok_or("The Craft Hub update helper has no parent directory.")?;
+    let helper = std::env::current_exe().map_err(|error| format!("Could not locate the Lantern update helper: {error}"))?;
+    let staging = helper.parent().ok_or("The Lantern update helper has no parent directory.")?;
     let sums = fs::read(staging.join(SUMS_FILE)).map_err(|error| format!("Could not read the staged update checksum list: {error}"))?;
     let sig = fs::read(staging.join(SIGNATURE_FILE)).map_err(|error| format!("Could not read the staged update signature: {error}"))?;
-    let name = msi.file_name().and_then(|name| name.to_str()).ok_or("The Craft Hub MSI filename is invalid.")?;
+    let name = msi.file_name().and_then(|name| name.to_str()).ok_or("The Lantern MSI filename is invalid.")?;
     let sha = verified_sha256(&sums, &sig, &key, name)?;
 
     // Hold the verified MSI open with read sharing only while Windows Installer uses it.
@@ -356,9 +356,9 @@ fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
         .read(true)
         .share_mode(FILE_SHARE_READ)
         .open(msi)
-        .map_err(|error| format!("Could not open the Craft Hub MSI: {error}"))?;
+        .map_err(|error| format!("Could not open the Lantern MSI: {error}"))?;
     if crate::http::sha256_file(msi)? != sha {
-        return Err("The Craft Hub MSI does not match the signed update checksum.".into());
+        return Err("The Lantern MSI does not match the signed update checksum.".into());
     }
 
     let system = winsafe::GetSystemDirectory().map_err(|error| format!("Could not locate Windows Installer: {error}"))?;
@@ -367,10 +367,10 @@ fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
         .arg(msi)
         .args(["/qn", "/norestart"])
         .status()
-        .map_err(|error| format!("Could not run Windows Installer for the Craft Hub update: {error}"))?;
+        .map_err(|error| format!("Could not run Windows Installer for the Lantern update: {error}"))?;
     match status.code() {
         Some(0 | 3010 | 1641) => Ok(()),
-        _ => Err(format!("Windows Installer could not apply the Craft Hub update ({status}).")),
+        _ => Err(format!("Windows Installer could not apply the Lantern update ({status}).")),
     }
 }
 
@@ -381,7 +381,7 @@ fn record_failure(error: &str) {
         fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("failed.txt"), error)).map_err(|err| err.to_string())
     };
     if let Err(err) = write_failure() {
-        log::warn!("Could not record the Craft Hub update failure: {err}");
+        log::warn!("Could not record the Lantern update failure: {err}");
     }
 }
 
@@ -475,7 +475,7 @@ mod tests {
 
     #[test]
     fn the_placeholder_key_keeps_self_update_disabled() {
-        const PLACEHOLDER: &str = "# Craft Hub update key: not generated yet";
+        const PLACEHOLDER: &str = "# Lantern update key: not generated yet";
         assert!(VerifyingKey::from_public_key_pem(PLACEHOLDER).is_err());
         if UPDATE_PUBLIC_KEY_PEM.trim() == PLACEHOLDER {
             assert!(update_key().is_none());

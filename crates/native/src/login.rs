@@ -1,4 +1,4 @@
-//! "Start Craft Hub when I log in".
+//! "Start Lantern when I log in".
 //!
 //! - macOS: a LaunchAgent in `~/Library/LaunchAgents`.
 //! - Windows: a value under `HKCU\…\CurrentVersion\Run`.

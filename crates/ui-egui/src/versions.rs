@@ -219,7 +219,7 @@ impl LauncherUi {
     /// have). The button can't explain on click, so its hover does.
     pub(crate) fn version_refusal(&self, entry: &crate::model::AppEntry, tag: &str) -> Option<String> {
         (entry.installed.is_some() && self.version_installs(entry, tag) == Some(false))
-            .then(|| crate::fmt(tl!("Craft Hub can't install version {version} over this copy."), &[("version", tag)]))
+            .then(|| crate::fmt(tl!("Lantern can't install version {version} over this copy."), &[("version", tag)]))
             .or_else(|| self.no_way_back(entry, tag))
     }
 

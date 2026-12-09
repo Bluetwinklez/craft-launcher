@@ -52,8 +52,8 @@
 	Open	Öffnen
 	Open {version}	{version} öffnen
 	Open {installed} without updating. {latest} stays available.	{installed} ohne Aktualisierung öffnen. {latest} bleibt verfügbar.
-	{latest} is out, but Craft Hub can't install it over this copy.	{latest} ist erschienen, aber Craft Hub kann es nicht über diese Installation installieren.
-	Craft Hub can't install version {version} over this copy.	Craft Hub kann Version {version} nicht über diese Installation installieren.
+	{latest} is out, but Lantern can't install it over this copy.	{latest} ist erschienen, aber Lantern kann es nicht über diese Installation installieren.
+	Lantern can't install version {version} over this copy.	Lantern kann Version {version} nicht über diese Installation installieren.
 	Download for {os}	Für {os} herunterladen
 	Download	Herunterladen
 	Coming soon	Demnächst
@@ -86,7 +86,7 @@
 	{name} wasn't opened: a quote in its launch options isn't closed.	{name} wurde nicht geöffnet: Ein Anführungszeichen in den Startoptionen wird nicht geschlossen.
 	Save	Speichern
 	All releases	Alle Versionen
-	Craft Hub {version} is available.	Craft Hub {version} ist verfügbar.
+	Lantern {version} is available.	Lantern {version} ist verfügbar.
 	Dismiss	Ausblenden
 	Update and restart	Aktualisieren und neu starten
 	A new version is available. Would you like to relaunch with the updated version?	Eine neue Version ist verfügbar. Mit der neuen Version neu starten?
@@ -97,7 +97,7 @@
 	Released {date}	Veröffentlicht am {date}
 	Open on GitHub	Auf GitHub öffnen
 	Close	Schließen
-	Craft Hub {version}	Craft Hub {version}
+	Lantern {version}	Lantern {version}
 	Only when I ask	Nur manuell
 	Automatically download and install updates	Updates automatisch herunterladen und installieren
 	Ask for permission once when updating all apps	Beim Aktualisieren aller Apps nur einmal nach Berechtigung fragen
@@ -110,15 +110,15 @@
 	Updates always use the format an app was installed with.	Updates verwenden immer das Format, mit dem eine App installiert wurde.
 	Running in the background	Im Hintergrund ausführen
 	Keep running in the tray when the window is closed	Beim Schließen des Fensters im Infobereich weiterlaufen
-	Hide Craft Hub from the Dock while in the background	Craft Hub im Hintergrund aus dem Dock ausblenden
-	Craft Hub is still running	Craft Hub läuft weiter
+	Hide Lantern from the Dock while in the background	Lantern im Hintergrund aus dem Dock ausblenden
+	Lantern is still running	Lantern läuft weiter
 	It's in the tray: open it or quit it from the tray icon, or turn this off in the settings.	Er ist im Infobereich: dort über das Symbol öffnen oder beenden, oder das in den Einstellungen abschalten.
 	Show the window on the current desktop	Fenster auf dem aktuellen Schreibtisch zeigen
-	Start Craft Hub when I log in	Craft Hub bei der Anmeldung starten
+	Start Lantern when I log in	Lantern bei der Anmeldung starten
 	Community	Community
-	Questions, ideas and news from Craft Hub	Fragen, Ideen und Neuigkeiten zu Craft Hub
+	Questions, ideas and news from Lantern	Fragen, Ideen und Neuigkeiten zu Lantern
 	Appearance	Erscheinungsbild
-	Quit Craft Hub	Craft Hub beenden
+	Quit Lantern	Lantern beenden
 	Done	Fertig
 	Uninstall {name}?	{name} deinstallieren?
 	The app will be moved to the Trash. Your documents and settings stay.	Die App wird in den Papierkorb verschoben. Deine Dokumente und Einstellungen bleiben erhalten.
@@ -161,7 +161,7 @@
 	Open link	Link öffnen
 	Update	Aktualisieren
 	{name} icon	{name}-Symbol
-	Loading Craft Hub…	Craft Hub wird geladen…
+	Loading Lantern…	Lantern wird geladen…
 	Cancel update	Update abbrechen
 	Stop waiting; the update can be started again later	Nicht mehr warten; das Update kann später erneut gestartet werden
 	Download again	Erneut herunterladen
@@ -249,7 +249,7 @@ month	Dec	Dez.
 	Version {version} installed	Version {version} installiert
 	Version {latest}	Version {latest}
 	No release published yet	Noch keine Version veröffentlicht
-	Craft Hub	Craft Hub
+	Lantern	Lantern
 	App	App
 	Latest	Neueste
 	Released	Veröffentlicht
@@ -282,7 +282,7 @@ month	Dec	Dez.
 	Full changelog	Vollständiges Änderungsprotokoll
 	link	Link
 	No apps match	Keine passenden Apps
-	Open Craft Hub to update.	Öffne Craft Hub, um zu aktualisieren.
+	Open Lantern to update.	Öffne Lantern, um zu aktualisieren.
 	{name} {v} is available	{name} {v} ist verfügbar
 	{count} updates are available	{count} Updates sind verfügbar
 	These notes weren't fetched (GitHub's request limit was reached). They're on the release page.	Diese Hinweise wurden nicht geladen (das Anfragelimit von GitHub ist erreicht). Sie stehen auf der Release-Seite.
@@ -307,7 +307,7 @@ filter	Installed	Installiert
 
 # Message templates (@msg): toasts from the backend. {placeholders} match any text.
 @msg	Couldn't open {name}: {e}	{name} konnte nicht geöffnet werden: {e}
-@msg	Craft Hub couldn't start its window on {backend}: {e}	Craft Hub konnte sein Fenster auf {backend} nicht starten: {e}
+@msg	Lantern couldn't start its window on {backend}: {e}	Lantern konnte sein Fenster auf {backend} nicht starten: {e}
 @msg	Download cancelled	Download abgebrochen
 @msg	{name} updated to {version}	{name} auf {version} aktualisiert
 @msg	{name} installed: {version}	{name} installiert: {version}
@@ -338,7 +338,7 @@ filter	Installed	Installiert
 @id	launcher.notes	Neuigkeiten
 @id	launcher.dismiss	Ausblenden
 @id	settings.open	Einstellungen
-@id	settings.quit	Craft Hub beenden
+@id	settings.quit	Lantern beenden
 @id	view.grid	Raster
 @id	view.table	Tabelle
 @id	filter.all	Alle
@@ -362,13 +362,13 @@ filter	Installed	Installiert
 @id	linux.preferred_kind	Neue Apps installieren als
 @id	tray.close_to_tray	Beim Schließen des Fensters im Infobereich weiterlaufen
 @id	tray.show_on_current_desktop	Fenster auf dem aktuellen Schreibtisch zeigen
-@id	tray.login_item	Craft Hub bei der Anmeldung starten
+@id	tray.login_item	Lantern bei der Anmeldung starten
 @id	appearance.theme	Erscheinungsbild
 
 # Tray (menu bar) menu and tooltip
-	Show Craft Hub	Craft Hub anzeigen
+	Show Lantern	Lantern anzeigen
 	Check for Updates	Nach Updates suchen
-	Visit Craft Hub on GitHub	Craft Hub auf GitHub besuchen
+	Visit Lantern on GitHub	Lantern auf GitHub besuchen
 	App details	App-Details
 	More actions for {name}	Weitere Aktionen für {name}
 	Close (Esc)	Schließen (Esc)
@@ -384,7 +384,7 @@ filter	Installed	Installiert
 	Next picture (→)	Nächstes Bild (→)
 	Loading pictures…	Bilder werden geladen…
 	Pictures couldn't be loaded. Reopen this page to try again.	Die Bilder konnten nicht geladen werden. Beim erneuten Öffnen der Seite wird es noch einmal versucht.
-@plural	Craft Hub · {n} update available|Craft Hub · {n} updates available	Craft Hub · {n} Update verfügbar|Craft Hub · {n} Updates verfügbar
+@plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} Update verfügbar|Lantern · {n} Updates verfügbar
 
 	Download size: {size}	Downloadgröße: {size}
 	Install folder	Installationsordner
@@ -399,7 +399,7 @@ filter	Installed	Installiert
 @msg	couldn't use install folder {path}: {reason}	Installationsordner {path} konnte nicht verwendet werden: {reason}
 @msg	this release has no AppImage for a custom install folder	diese Veröffentlichung enthält kein AppImage für einen eigenen Installationsordner
 @msg	custom install folders aren't supported on this system	eigene Installationsordner werden auf diesem System nicht unterstützt
-@msg	{path} already exists and wasn't installed by Craft Hub	{path} existiert bereits und wurde nicht von Craft Hub installiert
+@msg	{path} already exists and wasn't installed by Lantern	{path} existiert bereits und wurde nicht von Lantern installiert
 @msg	couldn't move {path} to Trash ({reason}). Remove it in Finder instead.	{path} konnte nicht in den Papierkorb verschoben werden ({reason}). Entfernen Sie es stattdessen im Finder.
 @msg	Desktop shortcut created for {name}	Desktop-Verknüpfung für {name} erstellt
 @msg	Couldn't create the desktop shortcut: {e}	Desktop-Verknüpfung konnte nicht erstellt werden: {e}
@@ -444,7 +444,7 @@ materialcraft	Combine noises, patterns and filters.	Rauschen, Muster und Filter 
 materialcraft	Live previews	Live-Vorschauen
 materialcraft	Preview materials in 2D and on 3D models.	Materialien in 2D und auf 3D-Modellen anzeigen.
 	Advanced	Erweitert
-	Migrate Flatpak bundles to Craft Hub OCI (experimental)	Flatpak-Bundles zu Craft Hub OCI migrieren (experimentell)
+	Migrate Flatpak bundles to Lantern OCI (experimental)	Flatpak-Bundles zu Lantern OCI migrieren (experimentell)
 	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	Craft-Apps beim Aktualisieren umstellen, wenn das passende Paket verfügbar ist. Andernfalls weiterhin Bundles verwenden.
 	The OCI repository is a preview with GPG verification disabled.	Das OCI-Repository ist eine Vorschau mit deaktivierter GPG-Prüfung.
 anicraft	2D vector animation	2D-Vektoranimation

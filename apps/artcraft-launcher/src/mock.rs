@@ -560,7 +560,7 @@ fn run(path: &Path, route: Option<String>, capture: Option<PathBuf>) -> Result<(
     let capturing = capture.is_some();
     let (result, outcome) = mpsc::channel();
     eframe::run_native(
-        "Craft Hub",
+        "Lantern",
         options,
         Box::new(move |cc| {
             framework::install(&cc.egui_ctx, "artcraft-launcher-preview")?;

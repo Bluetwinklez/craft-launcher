@@ -178,7 +178,7 @@ fn select_and_cache(cache: &Path, remote: Option<Result<SignedPair, String>>) ->
         }
         outcome => {
             if let Some(Err(why)) = outcome {
-                log::warn!("Craft Hub catalog unavailable: {why}");
+                log::warn!("Lantern catalog unavailable: {why}");
             }
             previous
                 .map(|(_, mut latest, archived)| {

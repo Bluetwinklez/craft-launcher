@@ -175,22 +175,24 @@ pub const ARTCRAFT_TEAM_ID: &str = "DJ6XS33FX8";
 /// only move an app within it; a community app installs from its own repo, pinned in [`SUITE`].
 pub const GITHUB_OWNER: &str = "storytold";
 
-/// Craft Hub itself, described like a Craft App so the release check and the version list use
+/// Lantern itself, described like a Craft App so the release check and the version list use
 /// the same machinery. Its release assets are named `craft-hub-<ver>-…`; the internal id stays
 /// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
 pub const LAUNCHER: CraftApp = CraftApp {
     former_ids: &["craft-hub"],
+    // Its installer was named Craft Hub until the rename to Lantern.
+    former_names: &["Craft Hub"],
     msi_publisher: Some("Bluetwinklez"),
     ..app(
         "artcraft-launcher",
-        "Craft Hub",
+        "Lantern",
         "Installs and updates Craft apps",
         [[0x0f, 0x76, 0x6e], [0x0f, 0x76, 0x6e], [0xf2, 0xf1, 0xee]],
         "Bluetwinklez/craft-launcher",
     )
 };
 
-/// The launcher's own repo, checked so it can say when a newer Craft Hub is out.
+/// The launcher's own repo, checked so it can say when a newer Lantern is out.
 pub const LAUNCHER_REPO: &str = "Bluetwinklez/craft-launcher";
 /// The launcher's own asset stem.
 pub const LAUNCHER_ID: &str = "artcraft-launcher";

@@ -2,7 +2,7 @@ catalog_sequence = 1
 
 [launcher]
 id = "craft-hub"
-name = "Craft Hub"
+name = "Lantern"
 repo = "Bluetwinklez/craft-launcher"
 
 [[apps]]

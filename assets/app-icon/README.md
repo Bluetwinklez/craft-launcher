@@ -1,6 +1,6 @@
-# Craft Hub app icon
+# Lantern app icon
 
-The app icon is the **Craft Hub mark**: a teal rounded square with a white hub and four spokes.
+The app icon is the **Lantern mark**: a teal rounded square with a white hub and four spokes.
 It is our own work, drawn for this fork. Source: [`assets/brand/craft-hub-mark.svg`](../brand/craft-hub-mark.svg).
 It replaces the ArtCraft "A" mark, which forks must remove (`docs/brand/LICENSE-brand.txt`).
 

@@ -1295,7 +1295,7 @@ impl NativeBackend {
         match self.shared.reserve_job(app.id, stop.clone()) {
             Admission::AlreadyActive => return None,
             Admission::Restarting => {
-                let error = "Craft Hub is restarting to finish its update. Try again once it's back.".into();
+                let error = "Lantern is restarting to finish its update. Try again once it's back.".into();
                 if self.shared.channel == artcraft_launcher_core::nightly::InstallChannel::Nightly {
                     self.shared.emit(Event::NightlyJobRefused { app: app.id.into(), operation: work.nightly_operation(), error });
                 } else {
@@ -1483,7 +1483,7 @@ impl NativeBackend {
         let refuse = || {
             self.shared.emit(Event::JobFinished {
                 app: id.clone(),
-                result: Err("this copy of Craft Hub can't update itself; download the new version instead".into()),
+                result: Err("this copy of Lantern can't update itself; download the new version instead".into()),
             });
         };
         if self.shared.self_install.get().cloned().flatten().is_none() || self.platform.is_none() {
@@ -2473,7 +2473,7 @@ fn restart_blocked(mut busy: Vec<&str>) -> String {
         _ => (busy.join(", "), "were", "them"),
     };
     format!(
-        "Craft Hub didn't restart to update: {names} {were} still installing. Answer or close any password prompt, \
+        "Lantern didn't restart to update: {names} {were} still installing. Answer or close any password prompt, \
          let {them} finish or cancel {them}, then press Update and restart again."
     )
 }

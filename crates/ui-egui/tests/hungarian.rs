@@ -145,7 +145,7 @@ fn hungarian_ui_translates_labels_dates_and_messages() {
     h.get_by_label("Képszerkesztés");
     h.get_by_label("Frissítés: 0.5.0");
     h.get_by_label_contains("Ellenőrzőösszeg ellenőrzése…");
-    h.get_by_label_contains("Ellenőrizve: 3 perce · Craft Hub catalog");
+    h.get_by_label_contains("Ellenőrizve: 3 perce · Lantern catalog");
     h.get_by_label("LightCraft frissítve. Verzió: 0.5.0");
 
     let mut table = harness(ViewMode::Table);
@@ -167,7 +167,7 @@ fn check_settings_layout() {
         h.run_steps(8);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
         let done = h.get_by_label("Kész").rect();
-        let quit = h.get_by_label("Kilépés a Craft Hubból").rect();
+        let quit = h.get_by_label("Kilépés a Lanternból").rect();
         assert!(screen.contains_rect(done), "{width}x{height}: Done is clipped: {done:?}");
         assert!(screen.contains_rect(quit), "{width}x{height}: Quit is clipped: {quit:?}");
         assert!(!done.intersects(quit));
@@ -179,14 +179,14 @@ fn check_settings_layout() {
         h.run_steps(8);
         let theme = h.get_by_label("Rendszerbeállítás szerint").rect();
         assert!(theme.bottom() < done.top(), "appearance controls must scroll above the fixed actions");
-        // The community section has one link: Craft Hub's GitHub page. The footer has the same
+        // The community section has one link: Lantern's GitHub page. The footer has the same
         // link as a 24px icon; keep only the settings body's button (34px, above Done).
-        if let Some(button) = h.query_all_by_label("Craft Hub megnyitása a GitHubon").find(|n| n.rect().height() > 30.0) {
+        if let Some(button) = h.query_all_by_label("Lantern megnyitása a GitHubon").find(|n| n.rect().height() > 30.0) {
             button.scroll_to_me();
         }
         h.run_steps(8);
         let links: Vec<_> = h
-            .query_all_by_label("Craft Hub megnyitása a GitHubon")
+            .query_all_by_label("Lantern megnyitása a GitHubon")
             .map(|n| n.rect())
             .filter(|r| r.bottom() < done.top() && r.height() > 30.0)
             .collect();

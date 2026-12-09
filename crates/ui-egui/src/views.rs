@@ -150,7 +150,7 @@ fn update_split<'a>(ui: &Ui, place: Place, main_w: f32, open: &'a str, update: &
 /// Why a newer release noted beside an installed copy isn't offered as an update: `newer` from
 /// [`LauncherUi::out_of_reach`].
 fn out_of_reach_tip(newer: Option<String>) -> Option<String> {
-    Some(fmt(tl!("{latest} is out, but Craft Hub can't install it over this copy."), &[("latest", &newer?)]))
+    Some(fmt(tl!("{latest} is out, but Lantern can't install it over this copy."), &[("latest", &newer?)]))
 }
 
 /// The width of the main button: what's left of `width` beside the square `⋯` menu.
@@ -231,15 +231,15 @@ impl LauncherUi {
             );
             if compact_brand {
                 egui::Image::new(crate::icons::hub_mark())
-                    .alt_text(tl!("Craft Hub"))
+                    .alt_text(tl!("Lantern"))
                     .paint_at(ui, Rect::from_center_size(cell.center(), vec2(28.0, 28.0)));
             } else {
                 let mark_size = if wide { 24.0 } else { 20.0 };
                 let left = if wide { cell.left() + 40.0 } else { cell.left() + 20.0 };
                 let mark_rect = Rect::from_center_size(egui::pos2(left + mark_size / 2.0, cell.center().y), vec2(mark_size, mark_size));
-                egui::Image::new(crate::icons::hub_mark()).alt_text(tl!("Craft Hub")).paint_at(ui, mark_rect);
+                egui::Image::new(crate::icons::hub_mark()).alt_text(tl!("Lantern")).paint_at(ui, mark_rect);
                 let title = ui.painter().layout_no_wrap(
-                    tl!("Craft Hub").to_string(),
+                    tl!("Lantern").to_string(),
                     egui::FontId::new(if wide { 16.5 } else { 14.5 }, theme::medium()),
                     t.ink_strong,
                 );
@@ -248,7 +248,7 @@ impl LauncherUi {
             }
             if wide {
                 let home = ui.interact(cell, ui.scope_id().with("brand-home"), Sense::click());
-                home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Craft Hub")));
+                home.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Lantern")));
                 if home.has_focus() {
                     ui.painter().rect_stroke(cell.shrink(2.0), 0.0, Stroke::new(1.0, t.focus), egui::StrokeKind::Inside);
                 }
@@ -318,7 +318,7 @@ impl LauncherUi {
 
     fn origin_tabs(&mut self, ui: &mut Ui) {
         if !self.settings.hide_community_apps {
-            let options = [(None, tl!("All apps")), (Some(AppKind::Official), tl!("Craft Hub")), (Some(AppKind::Community), tl!("Community"))];
+            let options = [(None, tl!("All apps")), (Some(AppKind::Official), tl!("Lantern")), (Some(AppKind::Community), tl!("Community"))];
             let cells = options.map(|(kind, label)| (kind, widgets::Cell { label, tip: label, count: None }));
             if wide_header(ui.ctx()) {
                 widgets::cells_with_focus(ui, &mut self.origin_filter, &cells, 0.0, false, &[vec2(96.0, 36.0), vec2(80.0, 36.0), vec2(136.0, 36.0)]);
@@ -340,7 +340,7 @@ impl LauncherUi {
                     widgets::tag(ui, tl!("Update"), t.accent, Color32::WHITE);
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(fmt(tl!("Craft Hub {version} is available."), &[("version", &r.version_label())]))
+                        RichText::new(fmt(tl!("Lantern {version} is available."), &[("version", &r.version_label())]))
                             .family(theme::medium())
                             .color(t.ink_strong),
                     );
@@ -947,8 +947,8 @@ impl LauncherUi {
         const GITHUB_URL: &str = "https://github.com/Bluetwinklez/craft-launcher";
         let links = vec![widgets::IconLink {
             name: "GitHub",
-            label: tl!("Visit Craft Hub on GitHub").to_string(),
-            tip: tl!("Visit Craft Hub on GitHub").to_string(),
+            label: tl!("Visit Lantern on GitHub").to_string(),
+            tip: tl!("Visit Lantern on GitHub").to_string(),
             url: GITHUB_URL,
         }];
         let icon = 13.0;

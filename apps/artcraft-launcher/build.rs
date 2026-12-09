@@ -13,8 +13,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/artcraft-launcher.ico")
-        .set("ProductName", "Craft Hub")
-        .set("FileDescription", "Craft Hub")
+        .set("ProductName", "Lantern")
+        .set("FileDescription", "Lantern")
         .set("CompanyName", "Bluetwinklez")
         .set("LegalCopyright", "Copyright (c) the ArtCraft Launcher authors and Bluetwinklez. MIT OR Apache-2.0.")
         .set("OriginalFilename", "craft-hub.exe")

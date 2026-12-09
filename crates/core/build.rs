@@ -212,7 +212,7 @@ fn load_verified_catalog(agent: &ureq::Agent, cache: &Path, key: &VerifyingKey, 
             Ok((bytes, sig))
         }
         Err(error) => {
-            println!("cargo:warning=Craft Hub catalog: {error}; using verified local catalog.");
+            println!("cargo:warning=Lantern catalog: {error}; using verified local catalog.");
             Ok((selected.1, selected.2))
         }
     }

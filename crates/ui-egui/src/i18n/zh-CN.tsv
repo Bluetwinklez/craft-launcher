@@ -37,8 +37,8 @@
 	Open	打开
 	Open {version}	打开 {version}
 	Open {installed} without updating. {latest} stays available.	打开 {installed}，不更新。{latest} 仍可稍后安装。
-	{latest} is out, but Craft Hub can't install it over this copy.	{latest} 已发布，但 Craft Hub 无法用它替换此副本。
-	Craft Hub can't install version {version} over this copy.	Craft Hub 无法用版本 {version} 替换此副本。
+	{latest} is out, but Lantern can't install it over this copy.	{latest} 已发布，但 Lantern 无法用它替换此副本。
+	Lantern can't install version {version} over this copy.	Lantern 无法用版本 {version} 替换此副本。
 	Download for {os}	下载 {os} 版
 	Download	下载
 	Coming soon	即将推出
@@ -68,7 +68,7 @@
 	{name} wasn't opened: a quote in its launch options isn't closed.	未打开 {name}：其启动选项中有引号未闭合。
 	Save	保存
 	All releases	所有版本
-	Craft Hub {version} is available.	Craft Hub {version} 已可更新。
+	Lantern {version} is available.	Lantern {version} 已可更新。
 	Dismiss	忽略
 	Update and restart	更新并重启
 	A new version is available. Would you like to relaunch with the updated version?	有新版本可用。是否使用更新后的版本重新启动？
@@ -79,7 +79,7 @@
 	Released {date}	发布于 {date}
 	Open on GitHub	在 GitHub 上打开
 	Close	关闭
-	Craft Hub {version}	Craft Hub {version}
+	Lantern {version}	Lantern {version}
 	Only when I ask	仅手动检查
 	Automatically download and install updates	自动下载并安装更新
 	Ask for permission once when updating all apps	更新所有应用时仅请求一次授权
@@ -92,15 +92,15 @@
 	Updates always use the format an app was installed with.	更新时始终使用应用原来的安装格式。
 	Running in the background	后台运行
 	Keep running in the tray when the window is closed	关闭窗口后继续在系统托盘中运行
-	Hide Craft Hub from the Dock while in the background	在后台运行时从 Dock 中隐藏 Craft Hub
-	Craft Hub is still running	Craft Hub 仍在运行
+	Hide Lantern from the Dock while in the background	在后台运行时从 Dock 中隐藏 Lantern
+	Lantern is still running	Lantern 仍在运行
 	It's in the tray: open it or quit it from the tray icon, or turn this off in the settings.	它已进入系统托盘：可通过托盘图标打开或退出，也可在设置中关闭此行为。
 	Show the window on the current desktop	在当前桌面显示窗口
-	Start Craft Hub when I log in	登录时启动 Craft Hub
+	Start Lantern when I log in	登录时启动 Lantern
 	Community	社区
-	Questions, ideas and news from Craft Hub	了解 Craft Hub 的问题、想法和动态
+	Questions, ideas and news from Lantern	了解 Lantern 的问题、想法和动态
 	Appearance	外观
-	Quit Craft Hub	退出 Craft Hub
+	Quit Lantern	退出 Lantern
 	Done	完成
 	Uninstall {name}?	卸载 {name}？
 	The app will be moved to the Trash. Your documents and settings stay.	应用将移到废纸篓。你的文档和设置会保留。
@@ -147,7 +147,7 @@ month	Dec	12月
 	Version {version} installed	已安装版本 {version}
 	Version {latest}	版本 {latest}
 	No release published yet	尚未发布版本
-	Craft Hub	Craft Hub
+	Lantern	Lantern
 	App	应用
 	Latest	最新
 	Released	发布日期
@@ -179,7 +179,7 @@ month	Dec	12月
 	Full changelog	完整更新日志
 	link	链接
 	No apps match	没有匹配的应用
-	Open Craft Hub to update.	打开 Craft Hub 进行更新。
+	Open Lantern to update.	打开 Lantern 进行更新。
 	{name} {v} is available	{name} {v} 已可更新
 	{count} updates are available	有 {count} 个可用更新
 	These notes weren't fetched (GitHub's request limit was reached). They're on the release page.	未能获取更新说明（已达到 GitHub 请求上限）。可前往版本发布页面查看。
@@ -210,7 +210,7 @@ filter	Installed	已安装
 @id	launcher.notes	更新内容
 @id	launcher.dismiss	忽略
 @id	settings.open	设置
-@id	settings.quit	退出 Craft Hub
+@id	settings.quit	退出 Lantern
 @id	view.grid	网格
 @id	view.table	表格
 @id	filter.all	全部
@@ -233,7 +233,7 @@ filter	Installed	已安装
 @id	linux.preferred_kind	新应用安装格式
 @id	tray.close_to_tray	关闭窗口后继续在系统托盘中运行
 @id	tray.show_on_current_desktop	在当前桌面显示窗口
-@id	tray.login_item	登录时启动 Craft Hub
+@id	tray.login_item	登录时启动 Lantern
 @id	appearance.theme	外观
 	Update	更新
 	New	新
@@ -244,10 +244,10 @@ filter	Installed	已安装
 	Restore	还原
 	Show in Finder	在访达中显示
 	Show in Explorer	在资源管理器中显示
-	Show Craft Hub	显示 Craft Hub
+	Show Lantern	显示 Lantern
 	Check for Updates	检查更新
-	Visit Craft Hub on GitHub	在 GitHub 上访问 Craft Hub
-@plural	Craft Hub · {n} update available|Craft Hub · {n} updates available	Craft Hub · 有 {n} 个可用更新
+	Visit Lantern on GitHub	在 GitHub 上访问 Lantern
+@plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · 有 {n} 个可用更新
 @plural	{n} app|{n} apps	{n} 个应用
 artcraft	AI image and video creation	AI 图像与视频创作
 photocraft	Image editing	图像编辑
@@ -270,7 +270,7 @@ loopcraft	Pattern-based music workstation	基于乐段编排的音乐工作站
 figcraft	Interface design and prototyping	界面设计与原型制作
 
 	Show in Files	在文件管理器中显示
-	Loading Craft Hub…	正在加载 Craft Hub…
+	Loading Lantern…	正在加载 Lantern…
 	Download cancelled	下载已取消
 	Automatically	自动
 	Checked {ago} · using {sources}	上次检查：{ago} · 来源：{sources}
@@ -341,7 +341,7 @@ figcraft	Interface design and prototyping	界面设计与原型制作
 
 # Message templates (@msg): toasts from the backend. {placeholders} match any text.
 @msg	Couldn't open {name}: {e}	无法打开 {name}：{e}
-@msg	Craft Hub couldn't start its window on {backend}: {e}	无法在 {backend} 上启动 Craft Hub 的窗口：{e}
+@msg	Lantern couldn't start its window on {backend}: {e}	无法在 {backend} 上启动 Lantern 的窗口：{e}
 @msg	Download cancelled	下载已取消
 @msg	{name} updated to {version}	{name} 已更新至 {version}
 @msg	{name} installed: {version}	{name} 已安装：{version}
@@ -367,7 +367,7 @@ figcraft	Interface design and prototyping	界面设计与原型制作
 @msg	couldn't use install folder {path}: {reason}	无法使用安装文件夹 {path}：{reason}
 @msg	this release has no AppImage for a custom install folder	此版本没有可用于自定义安装文件夹的 AppImage
 @msg	custom install folders aren't supported on this system	此系统不支持自定义安装文件夹
-@msg	{path} already exists and wasn't installed by Craft Hub	{path} 已存在，且并非由 Craft Hub 安装
+@msg	{path} already exists and wasn't installed by Lantern	{path} 已存在，且并非由 Lantern 安装
 @msg	couldn't move {path} to Trash ({reason}). Remove it in Finder instead.	无法将 {path} 移到废纸篓（{reason}）。请在 Finder 中移除。
 @msg	Desktop shortcut created for {name}	已为 {name} 创建桌面快捷方式
 @msg	Couldn't create the desktop shortcut: {e}	无法创建桌面快捷方式：{e}
@@ -412,7 +412,7 @@ materialcraft	Combine noises, patterns and filters.	组合噪声、图案和滤�
 materialcraft	Live previews	实时预览
 materialcraft	Preview materials in 2D and on 3D models.	在二维视图和三维模型上预览材质。
 	Advanced	高级
-	Migrate Flatpak bundles to Craft Hub OCI (experimental)	将 Flatpak 软件包迁移到 Craft Hub OCI（实验性）
+	Migrate Flatpak bundles to Lantern OCI (experimental)	将 Flatpak 软件包迁移到 Lantern OCI（实验性）
 	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	更新时，如果有对应的软件包，则迁移 Craft 官方应用；否则继续使用独立软件包。
 	The OCI repository is a preview with GPG verification disabled.	OCI 仓库目前处于预览阶段，GPG 验证已禁用。
 anicraft	2D vector animation	二维矢量动画

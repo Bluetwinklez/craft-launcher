@@ -150,7 +150,7 @@ fn exe_candidates(app: &CraftApp, location: Option<&Path>, program_files: &[Path
     dirs.flat_map(|d| app.stems().map(move |s| d.join(format!("{s}.exe")))).collect()
 }
 
-/// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezCraft Hub`.
+/// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezLantern`.
 /// Craft apps have no such folder.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn suite_folders(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
