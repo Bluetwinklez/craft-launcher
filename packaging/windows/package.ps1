@@ -29,7 +29,8 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 # ---- app-specific values ----------------------------------------------------------------------
-$Pkg = 'artcraft-launcher'          # cargo package (and the .wxs/.wxl/.ico file stem)
+$Pkg = 'artcraft-launcher'          # the .wxs/.wxl/.ico file stem
+$CargoPkg = 'lantern'             # cargo package
 $Stem = 'lantern'                  # binary and release asset stem
 $GatewayPkg = 'lantern-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
@@ -75,7 +76,7 @@ if (-not $SkipBuild) {
   # Cargo reports the exact core build-script OUT_DIR, including for a fresh cached build.
   # Keep compiler diagnostics visible, but select the verified outputs from this build only.
   Invoke-Native "cargo build ($Target)" {
-    cargo build --release --locked -p $Pkg -p $GatewayPkg --target $Target --message-format=json-render-diagnostics |
+    cargo build --release --locked -p $CargoPkg -p $GatewayPkg --target $Target --message-format=json-render-diagnostics |
       ForEach-Object {
         $message = $_ | ConvertFrom-Json
         if ($message.reason -eq 'compiler-message') { Write-Host $message.message.rendered }

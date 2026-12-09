@@ -23,7 +23,7 @@ fn compare(expected: &Path, actual: &Path) -> Result<f64, String> {
 
 fn binary() -> Result<PathBuf, String> {
     let output = super::cargo()
-        .args(["build", "-p", "artcraft-launcher", "--message-format=json-render-diagnostics"])
+        .args(["build", "-p", "lantern", "--message-format=json-render-diagnostics"])
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|e| e.to_string())?;
@@ -34,7 +34,7 @@ fn binary() -> Result<PathBuf, String> {
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .find_map(|message| {
-            (message.pointer("/target/name")?.as_str()? == "artcraft-launcher")
+            (message.pointer("/target/name")?.as_str()? == "lantern")
                 .then(|| message.get("executable")?.as_str().map(PathBuf::from))
                 .flatten()
         })
