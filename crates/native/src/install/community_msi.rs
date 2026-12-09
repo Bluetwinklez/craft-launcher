@@ -100,7 +100,15 @@ pub(super) fn check(path: &Path, sha256: &str, app: &CraftApp, identity: &Commun
 
 pub(crate) fn related_products(identity: &CommunityInstall) -> Result<Vec<String>, String> {
     let upgrade = format!("{{{}}}", identity.upgrade_code);
-    let products = powershell(RELATED_PRODUCTS, "LANTERN_MSI_UPGRADE", upgrade.as_ref())?;
+    let products = match powershell(RELATED_PRODUCTS, "LANTERN_MSI_UPGRADE", upgrade.as_ref()) {
+        Ok(products) => products,
+        // PowerShell can be missing, slow or locked down (Constrained Language Mode refuses COM objects);
+        // an installed app must not look uninstalled because of that.
+        Err(e) => {
+            log::warn!("asking Windows Installer through PowerShell failed ({e}); reading its registration instead");
+            return crate::msi_context::related_products_in_registry(&upgrade);
+        }
+    };
     Ok(products.lines().map(str::trim).filter(|code| crate::msi_context::valid_product_code(code)).map(str::to_owned).collect())
 }
 

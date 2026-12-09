@@ -494,12 +494,10 @@ pub mod windows {
         let m = msi_installs(app).into_iter().next()?;
         let location = m
             .exe
-            .or_else(|| {
-                artcraft_launcher_core::hosted_catalog::community_install(app.id)
-                    .is_none()
-                    .then(|| exe_in_any_scope(app, m.version.as_ref()))
-                    .flatten()
-            })
+            // A per-user install can leave its uninstall record in the machine's hive with no folder in
+            // it (seen with per-user packages installed from an administrator account), so the usual
+            // folders of every scope are tried, preferring the copy whose version is the record's.
+            .or_else(|| exe_in_any_scope(app, m.version.as_ref()))
             .map_or_else(|| app.name.to_string(), |p| location_text(&p));
         Some(Installed {
             version: m.version,
