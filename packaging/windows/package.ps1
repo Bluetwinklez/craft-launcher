@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
-    craft-hub-<version>-windows-<arch>.msi                    per-user installer with a setup wizard (WiX v5)
-    craft-hub-<version>-windows-<arch>-portable.zip           craft-hub.exe + portable.txt
+    lantern-<version>-windows-<arch>.msi                    per-user installer with a setup wizard (WiX v5)
+    lantern-<version>-windows-<arch>-portable.zip           lantern.exe + portable.txt
 
   The binary links the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -30,7 +30,7 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 # ---- app-specific values ----------------------------------------------------------------------
 $Pkg = 'artcraft-launcher'          # cargo package (and the .wxs/.wxl/.ico file stem)
-$Stem = 'craft-hub'                  # binary and release asset stem
+$Stem = 'lantern'                  # binary and release asset stem
 $GatewayPkg = 'artcraft-launcher-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
 $AppName = 'Lantern'              # display name
@@ -245,8 +245,8 @@ foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUT
   $p = Join-Path $Root $f
   if (Test-Path $p) { Copy-Item $p $Portable }
 }
-# portable.txt beside craft-hub.exe switches on portable mode: settings and the download
-# cache go to CraftHubData\ next to the exe instead of %APPDATA%.
+# portable.txt beside lantern.exe switches on portable mode: settings and the download
+# cache go to LanternData\ next to the exe instead of %APPDATA%.
 Copy-Item (Join-Path $PSScriptRoot 'portable.txt') $Portable
 $Zip = Join-Path $Dist "$Stem-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue

@@ -1,7 +1,7 @@
 # Lantern continuous updates: Windows x64 only. Every push to `main` builds a `v1.0.<run>`
-# MSI and portable zip, writes SHA256SUMS.txt, signs it with CRAFT_HUB_UPDATE_KEY (Ed25519),
+# MSI and portable zip, writes SHA256SUMS.txt, signs it with LANTERN_UPDATE_KEY (Ed25519),
 # publishes it as the latest GitHub Release and keeps the 5 newest `v1.0.*` releases.
-# Without CRAFT_HUB_UPDATE_KEY the job warns and uploads the artifact without publishing.
+# Without LANTERN_UPDATE_KEY the job warns and uploads the artifact without publishing.
 name: Continuous
 
 on:
@@ -43,15 +43,6 @@ jobs:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: ./packaging/windows/package.ps1 -Arch x64
-      - name: Lantern-named copies
-        # Until every install runs a Lantern that prefers lantern-* files, each release carries the
-        # same packages under both names; craft-hub-* goes once they all do.
-        shell: pwsh
-        run: |
-          Get-ChildItem dist/release -File -Filter 'craft-hub-*' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $_.DirectoryName ($_.Name -replace '^craft-hub-', 'lantern-'))
-          }
-          Get-ChildItem dist/release -File -Name
       - name: Checksums
         shell: pwsh
         run: |
@@ -76,7 +67,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $openssl -PathType Leaf)) {
             throw "openssl not found on PATH or at $openssl"
           }
-          $keyFile = Join-Path $env:RUNNER_TEMP 'craft-hub-update-key.pem'
+          $keyFile = Join-Path $env:RUNNER_TEMP 'lantern-update-key.pem'
           $sigFile = 'dist/release/SHA256SUMS.txt.sig'
           try {
             [System.IO.File]::WriteAllText($keyFile, $env:UPDATE_SIGNING_KEY, [System.Text.UTF8Encoding]::new($false))
@@ -124,5 +115,5 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: craft-hub-continuous-windows-x64
+          name: lantern-continuous-windows-x64
           path: dist/release/

@@ -15,9 +15,9 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{AppKind, CraftApp, SUITE};
 use crate::details::{AppDetails, Feature, Shot};
 
-pub const CHANNEL: &str = env!("CRAFT_HUB_CATALOG_CHANNEL");
-pub const CATALOG_URL: &str = env!("CRAFT_HUB_CATALOG_URL");
-pub const SIGNATURE_URL: &str = env!("CRAFT_HUB_SIGNATURE_URL");
+pub const CHANNEL: &str = env!("LANTERN_CATALOG_CHANNEL");
+pub const CATALOG_URL: &str = env!("LANTERN_CATALOG_URL");
+pub const SIGNATURE_URL: &str = env!("LANTERN_SIGNATURE_URL");
 pub const ICON_BASE: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons";
 pub const PUBLIC_KEY_PEM: &str = include_str!(concat!(env!("OUT_DIR"), "/catalog-public-key.pem"));
 /// Signed catalog bytes fetched and verified at build time from [`CATALOG_URL`].

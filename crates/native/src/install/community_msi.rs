@@ -9,7 +9,7 @@ use serde::Deserialize;
 const READ_PACKAGE: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-$path = $env:CRAFT_HUB_CHECK_MSI
+$path = $env:LANTERN_CHECK_MSI
 $signature = Get-AuthenticodeSignature -LiteralPath $path
 $signed = $signature.Status -eq 'Valid' -and $null -ne $signature.SignerCertificate
 $subject = if ($signed) { $signature.SignerCertificate.Subject } else { '' }
@@ -36,7 +36,7 @@ const RELATED_PRODUCTS: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $installer = New-Object -ComObject WindowsInstaller.Installer
-$list = $installer.GetType().InvokeMember('RelatedProducts', 'GetProperty', $null, $installer, @($env:CRAFT_HUB_MSI_UPGRADE))
+$list = $installer.GetType().InvokeMember('RelatedProducts', 'GetProperty', $null, $installer, @($env:LANTERN_MSI_UPGRADE))
 foreach ($code in $list) { [Console]::WriteLine($code) }
 "#;
 
@@ -93,14 +93,14 @@ fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, ver
 pub(super) fn check(path: &Path, sha256: &str, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<super::msi_batch::Held, String> {
     let path = super::msi_path(path)?;
     let held = super::msi_batch::hold(&path, sha256)?;
-    let observed = powershell(READ_PACKAGE, "CRAFT_HUB_CHECK_MSI", path.as_os_str())?;
+    let observed = powershell(READ_PACKAGE, "LANTERN_CHECK_MSI", path.as_os_str())?;
     compare(&serde_json::from_str(&observed).map_err(|e| format!("invalid Windows Installer metadata: {e}"))?, app, identity, version)?;
     Ok(held)
 }
 
 pub(crate) fn related_products(identity: &CommunityInstall) -> Result<Vec<String>, String> {
     let upgrade = format!("{{{}}}", identity.upgrade_code);
-    let products = powershell(RELATED_PRODUCTS, "CRAFT_HUB_MSI_UPGRADE", upgrade.as_ref())?;
+    let products = powershell(RELATED_PRODUCTS, "LANTERN_MSI_UPGRADE", upgrade.as_ref())?;
     Ok(products.lines().map(str::trim).filter(|code| crate::msi_context::valid_product_code(code)).map(str::to_owned).collect())
 }
 

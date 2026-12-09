@@ -109,7 +109,7 @@ fn build_agent() -> ureq::Agent {
         .https_only(true)
         .timeout_global(Some(Duration::from_secs(20)))
         .max_redirects(0)
-        .user_agent(concat!("craft-hub/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("lantern/", env!("CARGO_PKG_VERSION")))
         .build();
     ureq::Agent::new_with_config(config)
 }
@@ -127,7 +127,7 @@ fn fetch_bytes(agent: &ureq::Agent, url: &str, max_bytes: usize) -> Result<Vec<u
 }
 
 fn cache_dir(out_dir: &Path) -> PathBuf {
-    if let Ok(explicit) = env::var("CRAFT_HUB_CATALOG_CACHE_DIR")
+    if let Ok(explicit) = env::var("LANTERN_CATALOG_CACHE_DIR")
         && !explicit.trim().is_empty()
     {
         return PathBuf::from(explicit);
@@ -139,7 +139,7 @@ fn cache_dir(out_dir: &Path) -> PathBuf {
             && let Some(profile_dir) = ancestor.parent()
             && let Some(target_dir) = profile_dir.parent()
         {
-            return target_dir.join("craft-hub-catalog-cache");
+            return target_dir.join("lantern-catalog-cache");
         }
         ancestor = parent.to_path_buf();
     }
@@ -185,7 +185,7 @@ fn load_verified_catalog(agent: &ureq::Agent, cache: &Path, key: &VerifyingKey, 
     {
         selected = (manifest.catalog_sequence, bytes, sig);
     }
-    if let Ok(override_dir) = env::var("CRAFT_HUB_CATALOG_DIR") {
+    if let Ok(override_dir) = env::var("LANTERN_CATALOG_DIR") {
         let dir = PathBuf::from(override_dir);
         let bytes = fs::read(dir.join("launcher-catalog.toml"))?;
         let sig = fs::read(dir.join("launcher-catalog.toml.sig"))?;
@@ -228,7 +228,7 @@ fn load_verified_icon(agent: &ureq::Agent, cache: &Path, app: &App) -> Result<Ve
     }
 
     let filename = format!("{}-{}.png", app.id, app.icon_sha256);
-    let local = env::var_os("CRAFT_HUB_CATALOG_DIR").map(PathBuf::from).and_then(|p| p.parent().map(|p| p.join("icons")));
+    let local = env::var_os("LANTERN_CATALOG_DIR").map(PathBuf::from).and_then(|p| p.parent().map(|p| p.join("icons")));
     for directory in local.into_iter().chain([Path::new(SEED).join("icons")]) {
         if let Ok(bytes) = fs::read(directory.join(&filename))
             && bytes.len() <= MAX_ICON_BYTES
@@ -252,21 +252,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed=assets/launcher-catalog-test-public-key.pem");
     println!("cargo:rerun-if-changed=catalog.toml");
     println!("cargo:rerun-if-changed={SEED}");
-    println!("cargo:rerun-if-env-changed=CRAFT_HUB_CATALOG_CHANNEL");
-    let channel = env::var("CRAFT_HUB_CATALOG_CHANNEL").unwrap_or_else(|_| "stable".into());
+    println!("cargo:rerun-if-env-changed=LANTERN_CATALOG_CHANNEL");
+    let channel = env::var("LANTERN_CATALOG_CHANNEL").unwrap_or_else(|_| "stable".into());
     let public_key = match channel.as_str() {
         "stable" => include_str!("assets/launcher-catalog-public-key.pem"),
         "test" => include_str!("assets/launcher-catalog-test-public-key.pem"),
-        _ => return Err("CRAFT_HUB_CATALOG_CHANNEL must be stable or test".into()),
+        _ => return Err("LANTERN_CATALOG_CHANNEL must be stable or test".into()),
     };
-    println!("cargo:rustc-env=CRAFT_HUB_CATALOG_CHANNEL={channel}");
-    println!("cargo:rustc-env=CRAFT_HUB_CATALOG_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml");
-    println!("cargo:rustc-env=CRAFT_HUB_SIGNATURE_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml.sig");
+    println!("cargo:rustc-env=LANTERN_CATALOG_CHANNEL={channel}");
+    println!("cargo:rustc-env=LANTERN_CATALOG_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml");
+    println!("cargo:rustc-env=LANTERN_SIGNATURE_URL={CATALOG_BASE}/{channel}/launcher-catalog.toml.sig");
     fs::write(PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR missing")?).join("catalog-public-key.pem"), public_key)?;
-    println!("cargo:rerun-if-env-changed=CRAFT_HUB_CATALOG_DIR");
-    println!("cargo:rerun-if-env-changed=CRAFT_HUB_CATALOG_CACHE_DIR");
+    println!("cargo:rerun-if-env-changed=LANTERN_CATALOG_DIR");
+    println!("cargo:rerun-if-env-changed=LANTERN_CATALOG_CACHE_DIR");
     // The override directory's catalog, signature and icons can change under an unchanged value.
-    if let Ok(override_dir) = env::var("CRAFT_HUB_CATALOG_DIR")
+    if let Ok(override_dir) = env::var("LANTERN_CATALOG_DIR")
         && !override_dir.trim().is_empty()
     {
         println!("cargo:rerun-if-changed={override_dir}");

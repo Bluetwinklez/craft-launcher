@@ -1,4 +1,4 @@
-Lantern app icon (every file in this directory and assets/brand/craft-hub-mark*)
+Lantern app icon (every file in this directory and assets/brand/lantern-mark*)
 
 Original work by Bluetwinklez for Lantern, licensed like the rest of this repository
 (MIT OR Apache-2.0). It contains no ArtCraft mark.

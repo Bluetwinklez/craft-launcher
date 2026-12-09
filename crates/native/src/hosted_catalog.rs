@@ -68,7 +68,7 @@ fn fetcher() -> ureq::Agent {
             .https_only(true)
             .max_redirects(0)
             .timeout_global(Some(Duration::from_secs(12)))
-            .user_agent(concat!("craft-hub/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("lantern/", env!("CARGO_PKG_VERSION")))
             .build(),
     )
 }
@@ -94,7 +94,7 @@ fn fetch_pair(agent: &ureq::Agent) -> Result<SignedPair, String> {
 
 pub fn load_once(http: Option<&Http>, paths: &Paths) {
     LOADED.call_once(|| {
-        let cache = paths.feed_cache().with_file_name(format!("craft-hub-{CHANNEL}-catalog.json"));
+        let cache = paths.feed_cache().with_file_name(format!("lantern-{CHANNEL}-catalog.json"));
         let agent = http.map(|_| fetcher());
         let remote = agent.as_ref().map(fetch_pair);
         let result = select_and_cache(&cache, remote);

@@ -57,5 +57,5 @@ jobs:
         run: gh release create '${{ github.ref_name }}' --draft --title 'Lantern ${{ github.ref_name }}' --notes 'Windows x64. Verify the files against SHA256SUMS.txt.' (Get-ChildItem dist/release -File | ForEach-Object FullName)
       - uses: actions/upload-artifact@v4
         with:
-          name: craft-hub-windows-x64
+          name: lantern-windows-x64
           path: dist/release/

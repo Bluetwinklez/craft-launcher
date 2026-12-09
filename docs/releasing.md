@@ -66,20 +66,20 @@ publishes a `v1.0.<run>` GitHub Release for Windows x64. The workflow signs `SHA
 `SHA256SUMS.txt.sig` using the `CRAFT_HUB_UPDATE_KEY` repository secret (an Ed25519 private key in
 PEM format) and keeps the 5 newest `v1.0.*` releases.
 
-Craft Hub copies installed via the MSI verify `SHA256SUMS.txt.sig` against the embedded
+Lantern copies installed via the MSI verify `SHA256SUMS.txt.sig` against the embedded
 `crates/native/update-public-key.pem` public key, silently install the new MSI, and relaunch.
 
 To generate and configure the signing key:
 
 ```sh
-openssl genpkey -algorithm ed25519 -out craft-hub-update.key
-openssl pkey -in craft-hub-update.key -pubout -out crates/native/update-public-key.pem
-gh secret set CRAFT_HUB_UPDATE_KEY < craft-hub-update.key
+openssl genpkey -algorithm ed25519 -out lantern-update.key
+openssl pkey -in lantern-update.key -pubout -out crates/native/update-public-key.pem
+gh secret set CRAFT_HUB_UPDATE_KEY < lantern-update.key
 ```
 
-Move `craft-hub-update.key` to a secure offline location afterward and never commit it.
+Move `lantern-update.key` to a secure offline location afterward and never commit it.
 
-If `CRAFT_HUB_UPDATE_KEY` is not set, the workflow emits a warning and uploads the build as a
+If `LANTERN_UPDATE_KEY` is not set, the workflow emits a warning and uploads the build as a
 workflow artifact without publishing a release. The tagged `vX.Y.Z` draft release flow
 (`.github/workflows/release.yml`) remains unchanged.
 

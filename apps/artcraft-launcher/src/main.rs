@@ -33,15 +33,23 @@ use artcraft_launcher_ui_egui::theme::Tokens;
 use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings, TitleBar};
 use eframe::wgpu::rwh::{HasDisplayHandle, RawDisplayHandle};
 
-const APP_ID: &str = "com.bluetwinklez.crafthub";
+const APP_ID: &str = "com.bluetwinklez.lantern";
+/// The id before the rename to Lantern: eframe kept its settings under it.
+const OLD_APP_ID: &str = "com.bluetwinklez.crafthub";
 const SETTINGS_KEY: &str = "settings";
 
 type Wake = Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>;
 
 fn main() -> ExitCode {
+    // Before anything opens a file: an update from before the rename to Lantern brings its
+    // records, settings, cache and logs along.
+    let moved = migrate_from_old_name();
     // First, so the panic report and every start-up warning are recorded (`logging`).
     let logs = logging::install();
     logging::install_panic_hook();
+    for line in moved {
+        log::info!("{line}");
+    }
     let cli: Vec<_> = std::env::args_os().skip(1).collect();
     if cli.iter().any(|arg| arg == "--mock-state" || arg == "--mock-route" || arg == "--mock-capture") {
         let result = mock::run_cli(cli);
@@ -74,7 +82,7 @@ fn main() -> ExitCode {
         })
         .collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("craft-hub {}", env!("CARGO_PKG_VERSION"));
+        println!("lantern {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
     // An elevated copy running one batch of MSI installs ("update all" behind one permission
@@ -1289,6 +1297,22 @@ fn should_hide_app_for_hidden_start(hidden: bool, close_to_tray: bool) -> bool {
     hidden && !close_to_tray
 }
 
+/// Moves the launcher's folders and eframe's settings folder from their names before the rename to
+/// Lantern. Returns what it moved, for the log.
+fn migrate_from_old_name() -> Vec<String> {
+    let mut moved = artcraft_launcher_native::paths::migrate();
+    if let (Some(old), Some(new)) = (eframe::storage_dir(OLD_APP_ID), eframe::storage_dir(APP_ID))
+        && old.is_dir()
+    {
+        artcraft_launcher_native::paths::merge_dir(&old, &new);
+        if let Some(parent) = old.parent().filter(|p| p.file_name().is_some_and(|n| n == OLD_APP_ID)) {
+            let _ = std::fs::remove_dir(parent);
+        }
+        moved.push(format!("moved {} to {}", old.display(), new.display()));
+    }
+    moved
+}
+
 #[cfg(test)]
 mod tests {
     use std::ptr::NonNull;
@@ -1896,3 +1920,4 @@ mod tests {
         assert_eq!(setup.power_preference, expected);
     }
 }
+

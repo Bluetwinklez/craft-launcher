@@ -909,8 +909,8 @@ version = "0.20.4"
 html_url = "https://github.com/Bluetwinklez/lantern/releases/tag/v0.20.4"
 prerelease = false
 [[launcher.releases.stable.assets]]
-name = "craft-hub-0.20.4-macos-universal.dmg"
-download_url = "https://github.com/Bluetwinklez/lantern/releases/download/v0.20.4/craft-hub-0.20.4-macos-universal.dmg"
+name = "lantern-0.20.4-macos-universal.dmg"
+download_url = "https://github.com/Bluetwinklez/lantern/releases/download/v0.20.4/lantern-0.20.4-macos-universal.dmg"
 sha256 = "{HASH}"
 
 [[apps]]

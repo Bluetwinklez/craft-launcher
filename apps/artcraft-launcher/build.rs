@@ -1,4 +1,4 @@
-//! Windows only: embed the app icon and version info (VERSIONINFO) into `craft-hub.exe`.
+//! Windows only: embed the app icon and version info (VERSIONINFO) into `lantern.exe`.
 //!
 //! On every other target this does nothing. A missing resource compiler is a warning, so a
 //! cross-compile from macOS or Linux still links, unless `ARTCRAFT_LAUNCHER_REQUIRE_WINRES=1` (set
@@ -17,13 +17,13 @@ fn main() {
         .set("FileDescription", "Lantern")
         .set("CompanyName", "Bluetwinklez")
         .set("LegalCopyright", "Copyright (c) the ArtCraft Launcher authors and Bluetwinklez. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "craft-hub.exe")
-        .set("InternalName", "craft-hub");
+        .set("OriginalFilename", "lantern.exe")
+        .set("InternalName", "lantern");
     if let Err(e) = res.compile() {
         if std::env::var_os("ARTCRAFT_LAUNCHER_REQUIRE_WINRES").is_some() {
             println!("cargo:warning=embedding Windows resources failed: {e}");
             std::process::exit(1);
         }
-        println!("cargo:warning=craft-hub.exe built without icon/version resources: {e}");
+        println!("cargo:warning=lantern.exe built without icon/version resources: {e}");
     }
 }

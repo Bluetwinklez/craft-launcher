@@ -20,7 +20,10 @@ use crate::paths::Paths;
 
 pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
-const APPLY_FLAG: &str = "--craft-hub-apply-update";
+const APPLY_FLAG: &str = "--lantern-apply-update";
+/// The registry key Lantern's MSI records its install folder in (value `InstallDir`).
+#[cfg(windows)]
+const INSTALL_KEY: &str = r"Software\Bluetwinklez\Lantern";
 const UPDATE_PUBLIC_KEY_PEM: &str = include_str!("../update-public-key.pem");
 #[cfg(windows)]
 const SUMS_FILE: &str = "SHA256SUMS.txt";
@@ -45,11 +48,7 @@ pub fn current() -> Option<Install> {
     use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
     let exe = std::env::current_exe().ok()?;
-    // Lantern's key, or the one its MSI used before the rename.
-    let user = RegKey::predef(HKEY_CURRENT_USER);
-    let install_dir: OsString = [r"Software\Bluetwinklez\Lantern", r"Software\Bluetwinklez\Craft Hub"]
-        .iter()
-        .find_map(|key| user.open_subkey(key).ok()?.get_value("InstallDir").ok())?;
+    let install_dir: OsString = RegKey::predef(HKEY_CURRENT_USER).open_subkey(INSTALL_KEY).ok()?.get_value("InstallDir").ok()?;
     msi_install_at(&exe, Some(Path::new(&install_dir)))
 }
 
@@ -134,8 +133,7 @@ fn manual_update_error() -> String {
     format!("Lantern updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
 }
 
-/// The release's MSI for `platform`: `lantern-<version>-windows-<arch>.msi` when the release has
-/// it, else the `craft-hub-…` name every release had before the rename to Lantern.
+/// The release's MSI for `platform`: `lantern-<version>-windows-<arch>.msi`.
 fn msi_name(release: &Release, platform: Platform) -> Option<String> {
     let arch = match (platform.os, platform.arch) {
         (Os::Windows, Arch::X64) => "x64",
@@ -143,11 +141,7 @@ fn msi_name(release: &Release, platform: Platform) -> Option<String> {
         _ => return None,
     };
     let version = release.tag.strip_prefix('v').unwrap_or(&release.tag);
-    let lantern = format!("lantern-{version}-windows-{arch}.msi");
-    if release.assets.iter().any(|asset| asset.name == lantern) {
-        return Some(lantern);
-    }
-    Some(format!("craft-hub-{version}-windows-{arch}.msi"))
+    Some(format!("lantern-{version}-windows-{arch}.msi"))
 }
 
 /// The program to start once an update is in: the one that was running, or, when the update moved
@@ -159,12 +153,12 @@ fn restart_target(exe: &Path) -> PathBuf {
     if exe.is_file() {
         return exe.to_path_buf();
     }
-    let user = RegKey::predef(HKEY_CURRENT_USER);
-    [r"Software\Bluetwinklez\Lantern", r"Software\Bluetwinklez\Craft Hub"]
-        .iter()
-        .filter_map(|key| user.open_subkey(key).ok()?.get_value::<OsString, _>("InstallDir").ok())
-        .flat_map(|dir| ["lantern.exe", "craft-hub.exe"].map(|name| Path::new(&dir).join(name)))
-        .find(|candidate| candidate.is_file())
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(INSTALL_KEY)
+        .and_then(|key| key.get_value::<OsString, _>("InstallDir"))
+        .map(|dir| Path::new(&dir).join("lantern.exe"))
+        .ok()
+        .filter(|candidate| candidate.is_file())
         .unwrap_or_else(|| exe.to_path_buf())
 }
 
@@ -256,7 +250,7 @@ fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8]
         Err(error) => return Err(format!("Could not remove the previous Lantern update helper: {error}")),
     }
     fs::create_dir_all(&helper_dir).map_err(|error| format!("Could not create the Lantern update helper folder: {error}"))?;
-    let helper = helper_dir.join("craft-hub-updater.exe");
+    let helper = helper_dir.join("lantern-updater.exe");
     let current_exe = std::env::current_exe().map_err(|error| format!("Could not locate Lantern: {error}"))?;
     fs::copy(current_exe, &helper).map_err(|error| format!("Could not copy the Lantern update helper: {error}"))?;
     fs::write(helper_dir.join(SUMS_FILE), sums).map_err(|error| format!("Could not stage the update checksum list: {error}"))?;
@@ -417,8 +411,7 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
 
-    const MSI: &str = "craft-hub-1.0.42-windows-x64.msi";
-    const LANTERN_MSI: &str = "lantern-1.0.42-windows-x64.msi";
+    const MSI: &str = "lantern-1.0.42-windows-x64.msi";
     const HASH: &str = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
 
     #[test]
@@ -450,7 +443,7 @@ mod tests {
     #[test]
     fn helper_arguments_round_trip_and_reject_malformed_input() {
         let msi = Path::new("update folder").join(MSI);
-        let exe = Path::new("Craft Hub").join("craft-hub.exe");
+        let exe = Path::new("Lantern").join("lantern.exe");
         let args = helper_args(42, &msi, &exe);
         assert_eq!(parse_helper_args(&args), Some((42, msi, exe)));
         assert!(parse_helper_args(&args[..3]).is_none());
@@ -467,34 +460,23 @@ mod tests {
     }
 
     #[test]
-    fn a_release_with_the_lantern_msi_updates_from_it() {
-        use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
-
-        let both = release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), MSI.to_owned()), (HASH.to_owned(), LANTERN_MSI.to_owned())]);
-        assert_eq!(msi_name(&both, windows(Arch::X64)).as_deref(), Some(LANTERN_MSI), "the new name wins when both are there");
-        assert!(installs_from(&Install::Msi(PathBuf::new()), &both, windows(Arch::X64)));
-        let only_lantern = release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), LANTERN_MSI.to_owned())]);
-        assert!(installs_from(&Install::Msi(PathBuf::new()), &only_lantern, windows(Arch::X64)));
-    }
-
-    #[test]
     fn msi_names_use_the_version_and_supported_windows_architecture() {
         let release = Release { tag: "v1.0.42".into(), ..Release::default() };
         assert_eq!(msi_name(&release, windows(Arch::X64)).as_deref(), Some(MSI));
-        assert_eq!(msi_name(&release, windows(Arch::Arm64)).as_deref(), Some("craft-hub-1.0.42-windows-arm64.msi"));
+        assert_eq!(msi_name(&release, windows(Arch::Arm64)).as_deref(), Some("lantern-1.0.42-windows-arm64.msi"));
         assert!(msi_name(&release, windows(Arch::X86)).is_none());
         assert!(msi_name(&release, Platform { os: Os::Linux, arch: Arch::X64 }).is_none());
     }
 
     #[test]
-    fn msi_updates_require_the_craft_hub_msi_for_this_architecture() {
+    fn msi_updates_require_the_lantern_msi_for_this_architecture() {
         use artcraft_launcher_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
 
         let release = |name: &str| release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), name.to_owned())]);
         let install = Install::Msi(PathBuf::new());
         assert!(installs_from(&install, &release(MSI), windows(Arch::X64)));
         assert!(!installs_from(&install, &release(MSI), windows(Arch::Arm64)));
-        assert!(!installs_from(&install, &release("craft-hub-1.0.42-windows-x64-portable.zip"), windows(Arch::X64)));
+        assert!(!installs_from(&install, &release("lantern-1.0.42-windows-x64-portable.zip"), windows(Arch::X64)));
         assert!(!installs_from(&install, &release("artcraft-launcher-1.0.42-windows-x64.msi"), windows(Arch::X64)));
     }
 
@@ -502,7 +484,7 @@ mod tests {
     fn msi_install_requires_the_registered_directory() -> std::io::Result<()> {
         let installed = tempfile::tempdir()?;
         let other = tempfile::tempdir()?;
-        let exe = installed.path().join("craft-hub.exe");
+        let exe = installed.path().join("lantern.exe");
         let mut trailing_separator = installed.path().as_os_str().to_os_string();
         trailing_separator.push(std::path::MAIN_SEPARATOR_STR);
         assert_eq!(msi_install_at(&exe, Some(installed.path())), Some(Install::Msi(exe.clone())));
