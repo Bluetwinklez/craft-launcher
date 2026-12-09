@@ -284,10 +284,10 @@ impl LauncherUi {
                         let gap = ((ui.available_width() - 480.0) * 0.5).max(12.0);
                         ui.add_space(gap);
                         self.apps_search(ui, (ui.available_width() - gap).clamp(0.0, 480.0));
-                    } else if ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Apps"), t.muted).size().x {
+                    } else if ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
                         widgets::rule(ui, h);
                         ui.add_space(16.0);
-                        widgets::hud(ui, tl!("Apps"), t.muted);
+                        widgets::hud(ui, tl!("Craft App Suite"), t.muted);
                     }
                 });
             });
