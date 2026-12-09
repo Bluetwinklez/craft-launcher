@@ -59,7 +59,7 @@ fn assert_writes_denied(directory: &Path) {
 }
 
 fn fresh_backend(paths: &Paths) -> NativeBackend {
-    let mut backend = NativeBackend::with_paths(artcraft_launcher_core::nightly::InstallChannel::Nightly, || {}, paths.clone());
+    let mut backend = NativeBackend::with_paths(lantern_core::nightly::InstallChannel::Nightly, || {}, paths.clone());
     backend.spawn = Arc::new(|task| task());
     let deadline = Instant::now() + Duration::from_secs(5);
     while backend.shared.detecting.load(Ordering::SeqCst) {
@@ -372,7 +372,7 @@ fn review_probe_preexisting_backend_reloads_new_record_and_preserves_other_apps(
         path: temp.path().join("other-app/program"),
         files: vec![],
         version: "2.0.0".into(),
-        kind: artcraft_launcher_core::PackageKind::AppImage,
+        kind: lantern_core::PackageKind::AppImage,
         installed_at: 1,
         needs_root: false,
     };
@@ -463,7 +463,7 @@ fn review_probe_obsolete_detection_does_not_overwrite_worker_commit() {
     let temp = tempfile::tempdir().unwrap();
     let (paths, record) = baseline(temp.path());
     let backend = fresh_backend(&paths);
-    let app = CraftApp::by_id(APP).unwrap();
+    let app = LanternApp::by_id(APP).unwrap();
     let installed = crate::nightly::owned_installation(app, &record, &paths, backend.platform.unwrap()).unwrap();
     publish_detected(app, Some(installed.clone()), &backend.shared, backend.platform);
     let mut stale = nightly_detection_snapshot(&backend.shared, app);
@@ -567,7 +567,7 @@ fn nested_install_with_action(
         files: payload.iter().map(|(path, _)| root.join(path)).collect(),
         version: if previous.is_some() { "1.0.0-nightly.20261122.123456.1.gabcdefabcdef" } else { "1.0.0-nightly.20261121.123456.1.gabcdefabcdef" }
             .into(),
-        kind: artcraft_launcher_core::PackageKind::PortableZip,
+        kind: lantern_core::PackageKind::PortableZip,
         installed_at: 1,
         needs_root: false,
     };
@@ -741,7 +741,7 @@ fn review_lifecycle_real_detector_cannot_hide_same_record_restored_by_failed_rem
     let temp = tempfile::tempdir().unwrap();
     let (paths, record) = baseline(temp.path());
     let backend = Arc::new(fresh_backend(&paths));
-    let app = CraftApp::by_id(APP).unwrap();
+    let app = LanternApp::by_id(APP).unwrap();
     let installed = crate::nightly::owned_installation(app, &record, &paths, backend.platform.unwrap()).unwrap();
     assert_eq!(backend.installed(APP), Some(installed.clone()), "ordinary no-mutation detection must publish the valid retained copy");
     let (staged_tx, staged_rx) = mpsc::channel();
@@ -801,7 +801,7 @@ fn review_startup_refresh_reports_each_apps_own_failure() {
     std::fs::write(paths.manifest(), b"{ unreadable").unwrap();
     let backend = fresh_backend(&paths);
     let platform = backend.platform.unwrap();
-    let expected: Vec<&str> = artcraft_launcher_core::hosted_catalog::apps()
+    let expected: Vec<&str> = lantern_core::hosted_catalog::apps()
         .iter()
         .filter(|app| app.has_separate_nightly_channel() && app.runs_on(platform.os))
         .filter(|app| crate::nightly_profile::for_app(app, platform).is_ok())
@@ -832,7 +832,7 @@ fn review_unreadable_manifest_keeps_the_last_known_copy_instead_of_publishing_no
     let temp = tempfile::tempdir().unwrap();
     let (paths, record) = baseline(temp.path());
     let backend = fresh_backend(&paths);
-    let app = CraftApp::by_id(APP).unwrap();
+    let app = LanternApp::by_id(APP).unwrap();
     let installed = crate::nightly::owned_installation(app, &record, &paths, backend.platform.unwrap()).unwrap();
     assert_eq!(backend.installed(APP), Some(installed.clone()));
     std::fs::write(paths.manifest(), b"{ unreadable").unwrap();

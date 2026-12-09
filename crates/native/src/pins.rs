@@ -1,4 +1,4 @@
-//! Keeps the shared version-choice file ([`craft_update::pins`]) in step with the launcher's
+//! Keeps the shared version-choice file ([`lantern_update::pins`]) in step with the launcher's
 //! settings, so an app's own update check knows when the launcher keeps it on another version.
 //!
 //! Invariants:
@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use artcraft_launcher_core::protocol::VersionTrack;
-use craft_update::pins::{Pins, VersionTrack as SharedTrack};
+use lantern_core::protocol::VersionTrack;
+use lantern_update::pins::{Pins, VersionTrack as SharedTrack};
 
 fn shared(track: &VersionTrack) -> SharedTrack {
     match track {
@@ -58,7 +58,7 @@ pub fn sync(path: &Path, versions: &BTreeMap<String, VersionTrack>) -> Result<bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft_update::pins::Choice;
+    use lantern_update::pins::Choice;
 
     fn versions(entries: &[(&str, VersionTrack)]) -> BTreeMap<String, VersionTrack> {
         entries.iter().map(|(id, t)| (id.to_string(), t.clone())).collect()

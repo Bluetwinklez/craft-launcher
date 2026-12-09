@@ -11,14 +11,14 @@
 
 use std::path::Path;
 
-use artcraft_launcher_core::CraftApp;
+use lantern_core::LanternApp;
 
 /// The key that marks an entry as written by the launcher.
 pub const MARKER: &str = "X-ArtCraft-Launcher=true";
 
 /// The menu categories and the window class each app's own `.desktop` file declares.
-pub fn meta(app: &CraftApp) -> (&'static str, Option<&'static str>) {
-    if let Some(meta) = artcraft_launcher_core::hosted_catalog::metadata(app.id) {
+pub fn meta(app: &LanternApp) -> (&'static str, Option<&'static str>) {
+    if let Some(meta) = lantern_core::hosted_catalog::metadata(app.id) {
         return (meta.desktop_categories.as_str(), Some(meta.startup_wm_class.as_str()));
     }
     match app.id {
@@ -78,7 +78,7 @@ fn value(s: &str) -> String {
 
 /// The entry for `app` installed as the AppImage `appimage`; `icon` when its icon is installed
 /// under the app's id. `None` when the path can't be put in an `Exec=` line.
-pub fn render(app: &CraftApp, appimage: &Path, icon: bool) -> Option<String> {
+pub fn render(app: &LanternApp, appimage: &Path, icon: bool) -> Option<String> {
     let exec = exec_quote(appimage)?;
     let (categories, wm_class) = meta(app);
     let mut text = String::from("[Desktop Entry]\nType=Application\n");
@@ -145,8 +145,8 @@ mod tests {
 
     use super::*;
 
-    fn app(id: &str) -> &'static CraftApp {
-        CraftApp::by_id(id).unwrap()
+    fn app(id: &str) -> &'static LanternApp {
+        LanternApp::by_id(id).unwrap()
     }
 
     #[test]

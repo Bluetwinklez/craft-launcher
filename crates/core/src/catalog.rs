@@ -15,7 +15,7 @@ pub enum AppKind {
 
 /// One app in the suite.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CraftApp {
+pub struct LanternApp {
     /// Machine name: repo, binary, package and asset stem (`photocraft`).
     pub id: &'static str,
     /// Display name (`PhotoCraft`).
@@ -57,7 +57,7 @@ pub struct CraftApp {
     pub mac_team: Option<&'static str>,
 }
 
-impl CraftApp {
+impl LanternApp {
     /// This app has a separate Nightly destination on every host, even where installation refuses.
     /// Every official Craft App in the signed catalog uses the separate Nightly channel; community
     /// apps and the launcher itself keep the ordinary version picker.
@@ -130,7 +130,7 @@ impl CraftApp {
             .chain(self.former_names.iter().copied().filter(move |&n| n != primary && n != self.name))
     }
 
-    pub fn by_id(id: &str) -> Option<&'static CraftApp> {
+    pub fn by_id(id: &str) -> Option<&'static LanternApp> {
         crate::hosted_catalog::apps().iter().find(|a| a.id == id)
     }
 }
@@ -141,8 +141,8 @@ const fn app(
     tagline: &'static str,
     [color, ink_light, ink_dark]: [[u8; 3]; 3],
     repo: &'static str,
-) -> CraftApp {
-    CraftApp {
+) -> LanternApp {
+    LanternApp {
         id,
         name,
         tagline,
@@ -178,7 +178,7 @@ pub const GITHUB_OWNER: &str = "storytold";
 /// Lantern itself, described like a Craft App so the release check and the version list use
 /// the same machinery. Its release assets are named `lantern-<ver>-…`; the internal id stays
 /// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
-pub const LAUNCHER: CraftApp = CraftApp {
+pub const LAUNCHER: LanternApp = LanternApp {
     // Its program and release assets are named `lantern` (`lantern.exe`, `lantern-<ver>-…`).
     former_ids: &["lantern"],
     msi_publisher: Some("Bluetwinklez"),
@@ -258,26 +258,26 @@ mod tests {
     #[test]
     fn upstream_only_apps_are_not_bundled_or_resolved_as_cards() {
         for id in ["solidcraft", "mailcraft", "texturecraft", "materialcraft", "anicraft", "craft-anything"] {
-            assert!(CraftApp::by_id(id).is_none(), "{id}");
+            assert!(LanternApp::by_id(id).is_none(), "{id}");
         }
-        let grid = CraftApp::by_id("gridcraft").unwrap();
+        let grid = LanternApp::by_id("gridcraft").unwrap();
         assert_eq!(grid.bundle_id(), "ai.storyteller.gridcraft");
         assert_eq!(grid.mac_team, Some(ARTCRAFT_TEAM_ID));
     }
 
     #[test]
     fn pdfcraft_also_answers_to_printcraft() {
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         assert_eq!(pdf.stems().collect::<Vec<_>>(), ["pdfcraft", "printcraft"]);
         assert_eq!(pdf.names().collect::<Vec<_>>(), ["PdfCraft", "PrintCraft"]);
         assert_eq!(pdf.website(), "https://github.com/storytold/pdfcraft");
-        assert_eq!(CraftApp::by_id("wordcraft").unwrap().website(), "https://github.com/storytold/wordcraft");
+        assert_eq!(LanternApp::by_id("wordcraft").unwrap().website(), "https://github.com/storytold/wordcraft");
     }
 
     /// Apps can specify custom macOS bundle names and platform support.
     #[test]
     fn mac_bundle_names_and_platform_support() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
         assert_eq!(photo.mac_bundle_name(), "PhotoCraft");
         assert_eq!(photo.mac_bundle_names().collect::<Vec<_>>(), ["PhotoCraft"]);
         assert!(photo.runs_on(crate::Os::FreeBsd));
@@ -285,7 +285,7 @@ mod tests {
         assert!(photo.runs_on(crate::Os::MacOs));
         assert!(photo.runs_on(crate::Os::Windows));
 
-        let custom = CraftApp {
+        let custom = LanternApp {
             former_names: &["ArtCraft"],
             mac_bundle_name: Some("ArtCraft"),
             ..app(

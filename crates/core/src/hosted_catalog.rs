@@ -12,7 +12,7 @@ use ed25519_dalek::{Signature, VerifyingKey, pkcs8::DecodePublicKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::catalog::{AppKind, CraftApp, SUITE};
+use crate::catalog::{AppKind, LanternApp, SUITE};
 use crate::details::{AppDetails, Feature, Shot};
 
 pub const CHANNEL: &str = env!("LANTERN_CATALOG_CHANNEL");
@@ -62,9 +62,9 @@ pub fn suite_hidden() -> bool {
 }
 
 struct Snapshot {
-    apps: Vec<CraftApp>,
+    apps: Vec<LanternApp>,
     /// `apps` without the suite, for [`hide_suite`].
-    community: Vec<CraftApp>,
+    community: Vec<LanternApp>,
     details: Vec<AppDetails>,
     metadata: HashMap<String, Metadata>,
     icons: HashMap<String, Vec<u8>>,
@@ -351,7 +351,7 @@ impl VerifiedCatalog {
             }
             // A pinned app keeps its compiled repos, whichever of them the website names.
             let pinned = SUITE.iter().find(|a| a.id == record.id);
-            apps.push(CraftApp {
+            apps.push(LanternApp {
                 repo: pinned.map_or_else(|| intern(record.repo), |a| a.repo),
                 former_repo: pinned.and_then(|a| a.former_repo),
                 id: intern(record.id),
@@ -378,7 +378,7 @@ impl VerifiedCatalog {
 }
 
 /// Runtime catalog, with the compiled suite as the offline/invalid-response fallback.
-pub fn apps() -> &'static [CraftApp] {
+pub fn apps() -> &'static [LanternApp] {
     match (ACTIVE.get(), suite_hidden()) {
         (Some(snapshot), true) => snapshot.community.as_slice(),
         (Some(snapshot), false) => snapshot.apps.as_slice(),

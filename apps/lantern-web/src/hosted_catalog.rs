@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use artcraft_launcher_core::hosted_catalog::{
+use lantern_core::hosted_catalog::{
     CATALOG_URL, MAX_CATALOG_BYTES, MAX_ICON_BYTES, MAX_SIGNATURE_BYTES, SIGNATURE_URL, VerifiedCatalog, valid_icon,
 };
 use wasm_bindgen::JsCast;
@@ -51,7 +51,7 @@ pub async fn refresh_once() {
         }
         let mut icons = HashMap::new();
         for (id, url, digest) in catalog.icons() {
-            if artcraft_launcher_core::catalog::app_icon_png(id).is_some_and(|b| valid_icon(b, digest)) {
+            if lantern_core::catalog::app_icon_png(id).is_some_and(|b| valid_icon(b, digest)) {
                 continue;
             }
             // The browser's HTTP cache keeps content-addressed icons; hashes are checked every time.

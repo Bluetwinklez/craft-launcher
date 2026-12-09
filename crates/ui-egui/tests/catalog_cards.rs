@@ -1,6 +1,6 @@
-use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event};
-use artcraft_launcher_core::{Arch, Os, Platform};
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings, settings::ViewMode};
+use lantern_core::protocol::{Backend, Capabilities, Command, Event};
+use lantern_core::{Arch, Os, Platform};
+use lantern_ui_egui::{Host, LauncherUi, Settings, settings::ViewMode};
 use egui_kittest::{Harness, kittest::Queryable};
 
 struct OfflineBackend;
@@ -31,7 +31,7 @@ impl Host for NoHost {}
 fn check_cards(expected: &[&str]) {
     let settings = Settings { view: ViewMode::Grid, language: "en".into(), notify: false, ..Settings::default() };
     let mut harness = Harness::builder()
-        .with_context_setup(artcraft_launcher_ui_egui::framework::install_headless)
+        .with_context_setup(lantern_ui_egui::framework::install_headless)
         .with_size(egui::vec2(1440.0, 1200.0))
         .build_ui_state(
             move |ui, state: &mut Option<LauncherUi>| {
@@ -61,10 +61,10 @@ fn check_cards(expected: &[&str]) {
 fn windows_grid_shows_the_signed_catalog() {
     let official = ["PdfCraft", "WordCraft", "GridCraft", "DeckCraft", "DesignCraft", "FilmCraft", "PhotoCraft", "VectorCraft", "FigCraft"];
     check_cards(&official);
-    if artcraft_launcher_core::hosted_catalog::CHANNEL == "test" {
+    if lantern_core::hosted_catalog::CHANNEL == "test" {
         let bytes = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml");
         let sig = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml.sig");
-        let catalog = artcraft_launcher_core::hosted_catalog::VerifiedCatalog::verify(bytes, sig).unwrap();
+        let catalog = lantern_core::hosted_catalog::VerifiedCatalog::verify(bytes, sig).unwrap();
         catalog.activate(Default::default());
         let mut expected = official.to_vec();
         expected.push("Lantern Test App");

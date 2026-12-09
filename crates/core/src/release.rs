@@ -265,7 +265,7 @@ pub fn ranked_nightly_candidates<'a>(releases: impl IntoIterator<Item = &'a Rele
 pub struct ReleaseQuery {
     pub repo: String,
     pub separate_nightly: bool,
-    /// The app's [`former_repo`](crate::CraftApp::former_repo), asked when `repo` has no release.
+    /// The app's [`former_repo`](crate::LanternApp::former_repo), asked when `repo` has no release.
     pub former_repo: Option<String>,
     /// Who is waiting for the answer, when the GitHub budget runs short.
     pub priority: Priority,
@@ -289,7 +289,7 @@ pub enum Priority {
 }
 
 impl ReleaseQuery {
-    pub fn for_app(app: &crate::CraftApp, repo: impl Into<String>) -> Self {
+    pub fn for_app(app: &crate::LanternApp, repo: impl Into<String>) -> Self {
         Self {
             repo: repo.into(),
             separate_nightly: app.has_separate_nightly_channel(),
@@ -332,7 +332,7 @@ pub fn is_nightly_track(track: &crate::protocol::VersionTrack) -> bool {
 }
 
 /// Ordinary settings for separately channelled apps cannot redirect their stable updater.
-pub fn ordinary_track_allowed(app: &crate::CraftApp, track: &crate::protocol::VersionTrack) -> bool {
+pub fn ordinary_track_allowed(app: &crate::LanternApp, track: &crate::protocol::VersionTrack) -> bool {
     !app.has_separate_nightly_channel() || !is_nightly_track(track)
 }
 
@@ -909,7 +909,7 @@ mod tests {
     }
     #[test]
     fn a_feed_repo_rename_or_a_missing_prerelease_flag_cannot_bring_photocraft_nightlies_back() {
-        let app = crate::CraftApp::by_id("photocraft").unwrap();
+        let app = crate::LanternApp::by_id("photocraft").unwrap();
         let feed =
             crate::feed::Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#).unwrap();
         let query = ReleaseQuery::for_app(app, feed.repo_for(app));

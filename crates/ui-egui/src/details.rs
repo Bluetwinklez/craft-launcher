@@ -3,13 +3,13 @@
 //! and screenshots come from `core::details`; the live facts (version, date, download size, release
 //! notes) from the app's latest GitHub release.
 
-use artcraft_launcher_core::CraftApp;
+use lantern_core::LanternApp;
 use std::sync::Arc;
 
-use artcraft_launcher_core::details::AppDetails;
-use artcraft_launcher_core::platform::pick_asset;
-use artcraft_launcher_core::protocol::Command;
-use artcraft_launcher_core::status::AppStatus;
+use lantern_core::details::AppDetails;
+use lantern_core::platform::pick_asset;
+use lantern_core::protocol::Command;
+use lantern_core::status::AppStatus;
 use egui::{Color32, CornerRadius, Id, Margin, Order, Rect, RichText, Sense, Stroke, Ui, emath::easing, pos2, vec2};
 
 use crate::app::LauncherUi;
@@ -75,7 +75,7 @@ impl Picture {
         match result {
             // The backend already enforces the pixel budget; re-check here so bytes can never
             // reach egui's image loader (which allocates from the JPEG header) unvalidated.
-            Ok(bytes) if artcraft_launcher_core::details::screenshot_within_budget(&bytes) => Self::Ready(bytes.into()),
+            Ok(bytes) if lantern_core::details::screenshot_within_budget(&bytes) => Self::Ready(bytes.into()),
             Ok(_) => Self::Failed("the picture's dimensions are too large".into()),
             Err(why) => Self::Failed(why),
         }
@@ -854,7 +854,7 @@ fn step_button(ui: &mut Ui, left: bool, tip: &str, t: &Tokens) -> bool {
 
 /// The app's links as a row of buttons each as wide as its label; the ↗ says each opens the
 /// browser, like the links on the cards.
-fn link_buttons(ui: &mut Ui, app: &CraftApp) {
+fn link_buttons(ui: &mut Ui, app: &LanternApp) {
     let links = [(tl!("Website"), app.website()), (tl!("GitHub"), app.repo_url()), (tl!("Releases"), app.releases_url())];
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
@@ -867,7 +867,7 @@ fn link_buttons(ui: &mut Ui, app: &CraftApp) {
 }
 
 /// The numbered feature cells.
-fn features(ui: &mut Ui, details: &AppDetails, app: &CraftApp, t: &Tokens) {
+fn features(ui: &mut Ui, details: &AppDetails, app: &LanternApp, t: &Tokens) {
     widgets::eyebrow(ui, "01", tl!("Features"));
     ui.add_space(4.0);
     for (i, f) in details.features.iter().enumerate() {

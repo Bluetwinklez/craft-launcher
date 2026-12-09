@@ -700,7 +700,7 @@ impl Preparation<'_> {
                 let executable = self.lease.adapter.record_executable(record.kind);
                 let root = record_root(record, &self.lease.paths.apps().join(self.lease.adapter.app()), &executable)?;
                 let allowed_kind = record.kind == self.lease.adapter.kind()
-                    || (self.lease.adapter.os() == artcraft_launcher_core::Os::Linux && record.kind == artcraft_launcher_core::PackageKind::AppImage);
+                    || (self.lease.adapter.os() == lantern_core::Os::Linux && record.kind == lantern_core::PackageKind::AppImage);
                 if !allowed_kind
                     || record.needs_root
                     || record.path != root.join(&executable)

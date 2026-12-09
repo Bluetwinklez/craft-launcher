@@ -293,7 +293,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Installer artwork uses the same verified catalog order, with no hard-coded app list.
     let installer_apps = manifest.apps.iter().filter(|app| app.kind == "official").map(|app| app.id.as_str()).collect::<Vec<_>>().join("\n");
     fs::write(out.join("installer-apps.txt"), installer_apps)?;
-    let mut apps = format!("pub const SUITE: [CraftApp; {}] = [\n", manifest.apps.len());
+    let mut apps = format!("pub const SUITE: [LanternApp; {}] = [\n", manifest.apps.len());
     let count = manifest.apps.iter().filter(|a| a.details.is_some()).count();
     let mut details = format!("pub const DETAILS: [AppDetails; {count}] = [\n");
     let mut icons = String::from("fn bundled_app_icon_png(id: &str) -> Option<&'static [u8]> {\n    Some(match id {\n");
@@ -311,7 +311,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         writeln!(
             apps,
-            "CraftApp {{ id: {:?}, name: {:?}, tagline: {:?}, color: {:?}, ink_light: {:?}, ink_dark: {:?}, repo: {:?}, former_repo: {}, former_ids: {}, former_names: {}, kind: AppKind::{kind}, publisher: {:?}, msi_publisher: {}, bundle: {}, former_bundles: {}, site: {}, mac_team: {}, mac_bundle_name: {} }},",
+            "LanternApp {{ id: {:?}, name: {:?}, tagline: {:?}, color: {:?}, ink_light: {:?}, ink_dark: {:?}, repo: {:?}, former_repo: {}, former_ids: {}, former_names: {}, kind: AppKind::{kind}, publisher: {:?}, msi_publisher: {}, bundle: {}, former_bundles: {}, site: {}, mac_team: {}, mac_bundle_name: {} }},",
             app.id,
             app.name,
             app.tagline,

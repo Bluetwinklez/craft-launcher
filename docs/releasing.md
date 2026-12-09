@@ -13,7 +13,7 @@ Release asset names are fixed; the launcher's own self-update and the README rel
 | macOS | `artcraft-launcher-<ver>-macos-universal.dmg` |
 | Linux | `artcraft-launcher-<ver>-linux-{x86_64,aarch64}.{AppImage,AppImage.zsync,deb,rpm,tar.gz,flatpak}`, `artcraft-launcher-<ver>-linux-riscv64.{deb,rpm,tar.gz}` |
 | FreeBSD | `artcraft-launcher-<ver>-freebsd-x86_64.tar.gz` |
-| Web | `artcraft-launcher-web-<ver>.zip` |
+| Web | `lantern-web-<ver>.zip` |
 
 Packaging facts the code relies on:
 

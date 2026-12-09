@@ -5,8 +5,8 @@
 
 use std::path::Path;
 
-use artcraft_launcher_core::version;
-use artcraft_launcher_native::detect::windows::executable_version;
+use lantern_core::version;
+use lantern_native::detect::windows::executable_version;
 
 #[test]
 fn the_launchers_own_product_version_is_read_from_its_exe() {

@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use artcraft_launcher_core::protocol::{
+use lantern_core::protocol::{
     Backend, BackendOptions, CANCELLED, Capabilities, Command, Event, INSTALL_CANCELLED, JobPhase, LatestRelease, McpAgents, PAUSED, Source,
     is_paused,
 };
-use artcraft_launcher_core::release::Release;
-use artcraft_launcher_core::status::AppStatus;
-use artcraft_launcher_core::{Arch, PackageKind, Platform};
+use lantern_core::release::Release;
+use lantern_core::status::AppStatus;
+use lantern_core::{Arch, PackageKind, Platform};
 
 use crate::i18n::set_current;
 use crate::model::AppEntry;
@@ -59,13 +59,13 @@ pub trait Host {
     fn reduce_motion(&self) -> bool {
         false
     }
-    fn load_app_icon(&self, _app: &artcraft_launcher_core::CraftApp) -> Result<Option<egui::ColorImage>, String> {
+    fn load_app_icon(&self, _app: &lantern_core::LanternApp) -> Result<Option<egui::ColorImage>, String> {
         Ok(None)
     }
-    fn change_app_icon(&mut self, _app: &artcraft_launcher_core::CraftApp) -> Result<Option<egui::ColorImage>, String> {
+    fn change_app_icon(&mut self, _app: &lantern_core::LanternApp) -> Result<Option<egui::ColorImage>, String> {
         Ok(None)
     }
-    fn reset_app_icon(&mut self, _app: &artcraft_launcher_core::CraftApp) -> Result<(), String> {
+    fn reset_app_icon(&mut self, _app: &lantern_core::LanternApp) -> Result<(), String> {
         Ok(())
     }
     fn pick_folder(&mut self, _initial: Option<&str>) -> Option<String> {
@@ -143,7 +143,7 @@ pub(crate) enum Dialog {
         path: String,
     },
     /// Going back to `chosen` can only put `fallback` back if it fails (see
-    /// [`Event::GoBackFallback`](artcraft_launcher_core::protocol::Event::GoBackFallback)).
+    /// [`Event::GoBackFallback`](lantern_core::protocol::Event::GoBackFallback)).
     GoBackFallback {
         app: String,
         installed: String,
@@ -151,7 +151,7 @@ pub(crate) enum Dialog {
         fallback: String,
     },
     Settings,
-    LauncherUpdate(artcraft_launcher_core::Release),
+    LauncherUpdate(lantern_core::Release),
     Versions(String),
     LaunchFlags {
         app: String,
@@ -189,7 +189,7 @@ pub struct LauncherUi {
     pub(crate) mcp_requested: bool,
     /// The MCP client just added here, which only loads the entry when it starts: Settings offers
     /// to restart it until that is done or the entry is removed.
-    pub(crate) mcp_restart_offer: Option<artcraft_launcher_core::protocol::McpClient>,
+    pub(crate) mcp_restart_offer: Option<lantern_core::protocol::McpClient>,
     pub(crate) caps: Capabilities,
     pub(crate) platform: Option<Platform>,
     pub(crate) checking: bool,
@@ -200,16 +200,16 @@ pub struct LauncherUi {
     pub(crate) version_requests: std::collections::HashSet<String>,
     /// While the Choose version dialog is open: its app and the choice it had before, put back
     /// unless the dialog's Install keeps the new one.
-    pub(crate) version_before: Option<(String, artcraft_launcher_core::protocol::VersionTrack)>,
+    pub(crate) version_before: Option<(String, lantern_core::protocol::VersionTrack)>,
     /// The `InstallChosen` last sent for an app, while its job runs or its download is paused, so
     /// Resume asks for the same release by name again rather than the track's.
     pub(crate) chosen_installs: std::collections::HashMap<String, Command>,
     /// The launcher's own update, while it downloads and installs.
-    pub(crate) launcher_job: Option<artcraft_launcher_core::protocol::JobPhase>,
+    pub(crate) launcher_job: Option<lantern_core::protocol::JobPhase>,
     /// The new launcher is in place: quit so it can start.
     restart_requested: bool,
     /// Announcements from the signed notices file, listed in the header's bell until dismissed.
-    pub(crate) announcements: Vec<artcraft_launcher_core::notices::Notice>,
+    pub(crate) announcements: Vec<lantern_core::notices::Notice>,
     /// The bell's panel is open.
     pub(crate) bell_open: bool,
     /// Announcements that were unread when the panel opened: they keep a dot while it is open.
@@ -217,13 +217,13 @@ pub struct LauncherUi {
     pub(crate) notice_pages: std::collections::BTreeMap<String, Page>,
     pub(crate) bell_new: std::collections::BTreeSet<String>,
     /// Alerts from the signed notices file, shown as popups until acknowledged.
-    pub(crate) alerts: Vec<artcraft_launcher_core::notices::Notice>,
+    pub(crate) alerts: Vec<lantern_core::notices::Notice>,
     pub(crate) extensions: crate::extensions::Extensions,
     pub(crate) search: String,
     pub(crate) search_open: bool,
     pub(crate) search_focused: bool,
     pub(crate) search_index: usize,
-    pub(crate) origin_filter: Option<artcraft_launcher_core::catalog::AppKind>,
+    pub(crate) origin_filter: Option<lantern_core::catalog::AppKind>,
     pub(crate) toasts: Vec<Toast>,
     pub(crate) dialog: Option<Dialog>,
     /// Release-note text scale for this session, independent of the main UI zoom.
@@ -411,12 +411,12 @@ impl LauncherUi {
     /// Limit a preview session to its fixture's app IDs and use a font catalogue without a system installer.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn use_preview_catalog(&mut self, ids: &[String]) {
-        use craft_font_manager::{Catalog, FontEnv, Options, craft_font_catalog::Os, store::NoStore};
+        use lantern_font_manager::{Catalog, FontEnv, Options, craft_font_catalog::Os, store::NoStore};
         use std::sync::Arc;
         self.entries.retain(|e| ids.iter().any(|id| id == e.app.id));
         self.entries.sort_by_key(|e| ids.iter().position(|id| id == e.app.id));
         let catalog = Catalog::new(FontEnv { os: Os::None, ..Default::default() }).with_font_service(false);
-        let index = craft_font_manager::index::bundled().map_err(|error| error.to_string());
+        let index = lantern_font_manager::index::bundled().map_err(|error| error.to_string());
         self.use_font_options(Options::new(Arc::new(catalog), Arc::new(NoStore), index));
     }
 
@@ -437,7 +437,7 @@ impl LauncherUi {
                 self.settings.theme = if route.contains("theme=light") { ThemeChoice::Light } else { ThemeChoice::Dark };
                 self.settings.view = if route.ends_with("view=list") { ViewMode::Table } else { ViewMode::Grid };
             }
-            "/apps?origin=community" => self.origin_filter = Some(artcraft_launcher_core::catalog::AppKind::Community),
+            "/apps?origin=community" => self.origin_filter = Some(lantern_core::catalog::AppKind::Community),
             "/apps?search=txtur" => {
                 self.search = "txtur".into();
                 self.search_open = true;
@@ -455,7 +455,7 @@ impl LauncherUi {
                 if route.ends_with("/downloading")
                     && let Some(entry) = self.entry_mut("photocraft")
                 {
-                    entry.job = Some(artcraft_launcher_core::protocol::JobPhase::Downloading { done: 127_926_272, total: 327_155_712 });
+                    entry.job = Some(lantern_core::protocol::JobPhase::Downloading { done: 127_926_272, total: 327_155_712 });
                 }
             }
             "/settings/appearance" | "/settings/ai-agents" | "/settings/advanced?modal=nightly-opt-in" => {
@@ -624,7 +624,7 @@ impl LauncherUi {
                 UiAction::Launch(id) => {
                     let flags = self.settings.launch_flags.get(id).map_or("", String::as_str);
                     // The dialog only saves flags that split, but the settings file can be edited by hand.
-                    let Ok(args) = artcraft_launcher_core::args::split(flags) else {
+                    let Ok(args) = lantern_core::args::split(flags) else {
                         let name = self.entry(id).map_or(id.as_str(), |e| e.app.name).to_string();
                         let text = crate::i18n::fmt(tl!("{name} wasn't opened: a quote in its launch options isn't closed."), &[("name", &name)]);
                         self.queue_toast(text, true);
@@ -705,7 +705,7 @@ impl LauncherUi {
     pub(crate) fn custom_install_folders(&self) -> bool {
         self.caps.manage_apps
             && self.platform.is_some_and(|p| {
-                matches!(p.os, artcraft_launcher_core::Os::Windows | artcraft_launcher_core::Os::MacOs | artcraft_launcher_core::Os::Linux)
+                matches!(p.os, lantern_core::Os::Windows | lantern_core::Os::MacOs | lantern_core::Os::Linux)
             })
             && !crate::settings::is_flatpak_sandbox()
     }
@@ -729,7 +729,7 @@ impl LauncherUi {
     /// it queues `Install` immediately, including for an already installed app (update/reinstall)
     /// and for a community app, whose package chooses its own folder.
     pub(crate) fn install_app(&mut self, id: &str) {
-        let no_folder = |e: &AppEntry| e.installed.is_some() || e.app.kind == artcraft_launcher_core::catalog::AppKind::Community;
+        let no_folder = |e: &AppEntry| e.installed.is_some() || e.app.kind == lantern_core::catalog::AppKind::Community;
         if !self.custom_install_folders() || self.entry(id).is_some_and(no_folder) {
             self.act_command(Command::Install { app: id.to_string() });
             return;
@@ -760,7 +760,7 @@ impl LauncherUi {
             self.custom_icons_loaded = true;
             let mut failures = Vec::new();
             for entry in &self.entries {
-                if entry.app.kind == artcraft_launcher_core::catalog::AppKind::Official {
+                if entry.app.kind == lantern_core::catalog::AppKind::Official {
                     match host.load_app_icon(entry.app) {
                         Ok(Some(image)) => crate::icons::set_custom(ctx, entry.app.id, Some(image)),
                         Err(message) => failures.push(format!("{}: {message}", entry.app.name)),
@@ -947,7 +947,7 @@ impl LauncherUi {
     }
 
     // A failed check keeps the release we already know about (and where it came from).
-    fn on_latest(&mut self, app: String, latest: LatestRelease, from: artcraft_launcher_core::protocol::Origin) {
+    fn on_latest(&mut self, app: String, latest: LatestRelease, from: lantern_core::protocol::Origin) {
         if let Some(e) = self.entry_mut(&app)
             && !(matches!(latest, LatestRelease::Failed(_)) && matches!(e.latest, Some(LatestRelease::Found(_))))
         {
@@ -958,7 +958,7 @@ impl LauncherUi {
 
     // Routes a job phase to the launcher's own slot or to the app card it belongs to.
     fn on_progress(&mut self, app: String, phase: JobPhase) {
-        if app == artcraft_launcher_core::catalog::LAUNCHER_ID {
+        if app == lantern_core::catalog::LAUNCHER_ID {
             self.launcher_job = Some(phase);
             if matches!(self.dialog, Some(Dialog::LauncherUpdate(_))) {
                 self.dialog = None;
@@ -971,12 +971,12 @@ impl LauncherUi {
 
     /// Summarizes a job's end as a toast; cancellations have their own messages.
     fn on_job_finished(&mut self, app: String, result: Result<String, String>) {
-        let launcher = app == artcraft_launcher_core::catalog::LAUNCHER_ID;
+        let launcher = app == lantern_core::catalog::LAUNCHER_ID;
         // What the job was doing when it ended says what a cancellation called off.
         let last = if launcher { self.launcher_job.take() } else { self.entry(&app).and_then(|e| e.job) };
         if let Some(e) = self.entry_mut(&app) {
             e.job = None;
-            e.interrupted = matches!(&result, Err(reason) if reason == artcraft_launcher_core::protocol::PAUSED_BY_CONNECTION);
+            e.interrupted = matches!(&result, Err(reason) if reason == lantern_core::protocol::PAUSED_BY_CONNECTION);
         }
         let kept = self.entry(&app).is_some_and(|e| e.ready);
         // A paused job is resumed by the same request, so the request is kept: every pause
@@ -1104,7 +1104,7 @@ impl LauncherUi {
             && let Some(r) = &self.launcher_update
             && self.launcher_job.is_none()
         {
-            let id = artcraft_launcher_core::catalog::LAUNCHER_ID.to_string();
+            let id = lantern_core::catalog::LAUNCHER_ID.to_string();
             let v = r.version_label();
             if !self.auto_update_attempted.contains(&(id.clone(), v.clone())) {
                 log::info!("auto-update: queuing launcher self-update to {v}");
@@ -1327,7 +1327,7 @@ impl LauncherUi {
     }
 
     /// Supply a read-only local catalog and installed inventory for a deterministic preview.
-    pub fn preview_extensions(&mut self, catalog: artcraft_launcher_core::extensions::CatalogPage, installed: Vec<String>) {
+    pub fn preview_extensions(&mut self, catalog: lantern_core::extensions::CatalogPage, installed: Vec<String>) {
         self.extensions.fixture(catalog, installed);
     }
 
@@ -1348,13 +1348,13 @@ impl LauncherUi {
 
     /// Builds the Fonts page from `options` instead of the user's fonts and font store (tests).
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn use_font_options(&mut self, options: craft_font_manager::Options) {
+    pub fn use_font_options(&mut self, options: lantern_font_manager::Options) {
         self.fonts = crate::fonts::FontsTab::with_options(options);
     }
 
     /// The Fonts page's panel, once the page has shown.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn fonts_panel(&self) -> Option<&craft_font_manager::FontsPanel> {
+    pub fn fonts_panel(&self) -> Option<&lantern_font_manager::FontsPanel> {
         self.fonts.panel()
     }
 
@@ -1368,7 +1368,7 @@ impl LauncherUi {
     /// while community apps are hidden. The page's status and publisher filters do not apply.
     pub(crate) fn searchable(&self, entry: &AppEntry) -> bool {
         (self.in_filter(entry, Filter::All) || (self.settings.filter == Filter::Hidden && self.in_filter(entry, Filter::Hidden)))
-            && !(self.settings.hide_community_apps && entry.app.kind == artcraft_launcher_core::catalog::AppKind::Community)
+            && !(self.settings.hide_community_apps && entry.app.kind == lantern_core::catalog::AppKind::Community)
             && self.platform.is_none_or(|p| entry.app.runs_on(p.os))
     }
 
@@ -1415,7 +1415,7 @@ impl LauncherUi {
             .enumerate()
             .filter(|(_, e)| {
                 self.in_filter(e, self.settings.filter)
-                    && !(self.settings.hide_community_apps && e.app.kind == artcraft_launcher_core::catalog::AppKind::Community)
+                    && !(self.settings.hide_community_apps && e.app.kind == lantern_core::catalog::AppKind::Community)
                     && (self.settings.hide_community_apps || self.origin_filter.is_none_or(|kind| kind == e.app.kind))
                     && self.platform.is_none_or(|p| e.app.runs_on(p.os))
                     && (needle.is_empty()
@@ -1492,7 +1492,7 @@ impl LauncherUi {
     /// "Lantern catalog", "GitHub" or "Lantern catalog and GitHub": the services behind the releases on
     /// screen right now. `None` until something has loaded.
     pub(crate) fn sources_label(&self) -> Option<String> {
-        use artcraft_launcher_core::protocol::Origin;
+        use lantern_core::protocol::Origin;
         let mut api = false;
         let mut github = false;
         for e in &self.entries {
@@ -1643,7 +1643,7 @@ mod tests {
     #[test]
     fn design_transfer_transitions_follow_backend_events() {
         use crate::model::TransferState::*;
-        use artcraft_launcher_core::protocol::{PAUSED_BY_CONNECTION, PausedDownload};
+        use lantern_core::protocol::{PAUSED_BY_CONNECTION, PausedDownload};
         let (mut launcher, _, _) = launcher();
         let id = "photocraft";
         let app = || id.to_owned();
@@ -1672,9 +1672,9 @@ mod tests {
         assert_eq!(state(&launcher), Installing);
         launcher.handle(Event::Detected {
             app: app(),
-            installed: Some(artcraft_launcher_core::Installed {
+            installed: Some(lantern_core::Installed {
                 version: None,
-                source: artcraft_launcher_core::InstallSource::Msi,
+                source: lantern_core::InstallSource::Msi,
                 location: String::new(),
                 package: None,
                 externally_managed: false,
@@ -1714,7 +1714,7 @@ mod tests {
         assert!(ui.handle(Event::CatalogUpdated));
         assert_eq!(
             ui.entries.iter().map(|e| e.app.id).collect::<Vec<_>>(),
-            artcraft_launcher_core::hosted_catalog::apps().iter().map(|a| a.id).collect::<Vec<_>>()
+            lantern_core::hosted_catalog::apps().iter().map(|a| a.id).collect::<Vec<_>>()
         );
         assert!(ui.entry(id).unwrap().detected);
         assert_eq!(sent.borrow().as_slice(), &[Command::Detect]);
@@ -2070,12 +2070,12 @@ mod tests {
     /// both while Developer Builds are off and after Developer Builds are enabled.
     fn nightly_only_app_is_hidden_from_stable_even_when_developer_builds_are_enabled() {
         let (mut ui, sent, _ctx) = launcher();
-        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap()));
+        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap()));
         assert!(ui.visible_ids().contains(&"soundcraft"));
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::None,
-            from: artcraft_launcher_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::ArtCraftApi,
         });
         assert!(!ui.settings.nightly_enabled);
         assert!(!ui.visible_ids().contains(&"soundcraft"), "nightly-only app should be hidden while Developer Builds are off");
@@ -2095,8 +2095,8 @@ mod tests {
     /// or when they are community apps without a separate Nightly channel.
     fn nightly_only_app_stays_visible_when_unchecked_offline_installed_or_community() {
         let (mut ui, _sent, _ctx) = launcher();
-        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap()));
-        ui.entries.push(AppEntry::new(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap()));
+        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap()));
+        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("solidcraft").unwrap()));
         assert!(!ui.settings.nightly_enabled);
 
         // Unchecked (latest == None) stays visible.
@@ -2106,16 +2106,16 @@ mod tests {
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::Failed("offline".into()),
-            from: artcraft_launcher_core::protocol::Origin::GitHub,
+            from: lantern_core::protocol::Origin::GitHub,
         });
         assert!(ui.visible_ids().contains(&"soundcraft"));
 
         // Confirmed no stable release, but already installed on Stable -> stays visible.
         ui.handle(Event::Detected {
             app: "soundcraft".into(),
-            installed: Some(artcraft_launcher_core::Installed {
-                version: artcraft_launcher_core::version::parse("0.1.0"),
-                source: artcraft_launcher_core::InstallSource::Launcher,
+            installed: Some(lantern_core::Installed {
+                version: lantern_core::version::parse("0.1.0"),
+                source: lantern_core::InstallSource::Launcher,
                 location: String::new(),
                 package: None,
                 externally_managed: false,
@@ -2126,7 +2126,7 @@ mod tests {
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::None,
-            from: artcraft_launcher_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::ArtCraftApi,
         });
         assert!(ui.visible_ids().contains(&"soundcraft"));
 
@@ -2138,7 +2138,7 @@ mod tests {
         ui.handle(Event::Latest {
             app: "solidcraft".into(),
             latest: LatestRelease::None,
-            from: artcraft_launcher_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::ArtCraftApi,
         });
         assert!(ui.visible_ids().contains(&"solidcraft"));
     }
@@ -2148,8 +2148,8 @@ mod tests {
     /// "Coming soon".
     fn nightly_only_status_text_distinguishes_official_from_community() {
         set_current(crate::i18n::Lang::EN);
-        let official = AppEntry::new(artcraft_launcher_core::test_catalog::app("soundcraft").unwrap());
-        let community = AppEntry::new(artcraft_launcher_core::test_catalog::app("solidcraft").unwrap());
+        let official = AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap());
+        let community = AppEntry::new(lantern_core::test_catalog::app("solidcraft").unwrap());
         assert_eq!(crate::model::entry_status_text(&official, &AppStatus::NoRelease, true), ("Nightly only".into(), crate::model::Tone::Info));
         assert_eq!(crate::model::entry_status_text(&community, &AppStatus::NoRelease, true), ("Coming soon".into(), crate::model::Tone::Faint));
     }

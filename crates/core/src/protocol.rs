@@ -500,7 +500,7 @@ pub struct Capabilities {
 /// The UI's view of a backend.
 pub trait Backend {
     /// Entries presented by this backend, in display order.
-    fn catalog_apps(&self) -> &'static [crate::CraftApp] {
+    fn catalog_apps(&self) -> &'static [crate::LanternApp] {
         crate::hosted_catalog::apps()
     }
 

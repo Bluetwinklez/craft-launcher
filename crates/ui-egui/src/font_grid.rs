@@ -1,11 +1,11 @@
 //! The desktop font library. Installation uses the same verified font store as the list view.
-use craft_font_store::preview::{Instance, PreviewKey, Previews, Subset};
+use lantern_font_store::preview::{Instance, PreviewKey, Previews, Subset};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, mpsc};
 
-use craft_font_manager::Catalog;
-use craft_font_manager::index::Index;
-use craft_font_manager::store::Installer;
+use lantern_font_manager::Catalog;
+use lantern_font_manager::index::Index;
+use lantern_font_manager::store::Installer;
 use egui::{FontFamily, RichText, Ui};
 use serde::Deserialize;
 
@@ -41,7 +41,7 @@ fn share(installer: &dyn Installer, family: &str, files: &[std::path::PathBuf]) 
     }
     let share = installer.shares(family, files);
     installer.set_available_to_all_choice(family, files, share).map_err(|e| e.to_string())?;
-    if share && let craft_font_manager::store::MadeAvailable::Refused(_) = installer.make_available(family, files).map_err(|e| e.to_string())? {
+    if share && let lantern_font_manager::store::MadeAvailable::Refused(_) = installer.make_available(family, files).map_err(|e| e.to_string())? {
         return Ok(false);
     }
     Ok(true)
@@ -155,7 +155,7 @@ impl FontGrid {
                             category: f.categories.first().map(|s| s.replace('_', " ").to_lowercase()).unwrap_or_default(),
                             styles_count: f.files.len(),
                             variable: f.files.iter().any(|file| !file.axes.is_empty()),
-                            source: craft_font_manager::index::source_label(&index, f).0.to_owned(),
+                            source: lantern_font_manager::index::source_label(&index, f).0.to_owned(),
                             installed: false,
                             favourite: false,
                         })
@@ -170,7 +170,7 @@ impl FontGrid {
             return;
         }
         self.installed_generation = Some(generation);
-        let installed = craft_font_manager::installed::group(&catalog.faces());
+        let installed = lantern_font_manager::installed::group(&catalog.faces());
         let names: BTreeSet<_> = installed.iter().map(|f| f.name.as_str()).collect();
         let mut known = BTreeSet::new();
         self.families.retain(|f| self.index.as_ref().is_some_and(|index| index.family(&f.family).is_some()));
@@ -266,7 +266,7 @@ impl FontGrid {
         }
         let pool = self.previews.get_or_insert_with(|| {
             let ctx = ui.ctx().clone();
-            Previews::new(Arc::clone(store) as Arc<dyn craft_font_store::PreviewStore>).on_ready(move || ctx.request_repaint())
+            Previews::new(Arc::clone(store) as Arc<dyn lantern_font_store::PreviewStore>).on_ready(move || ctx.request_repaint())
         });
         let now = ui.input(|i| i.time);
         if now >= self.check_preview_after {
@@ -577,7 +577,7 @@ impl FontGrid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft_font_manager::store::{Call, FakeStore};
+    use lantern_font_manager::store::{Call, FakeStore};
 
     /// Installs Abel from the grid into a fake store in a folder named for `name`, after `prepare`
     /// sets the store up, and returns the store and the job's result.
@@ -589,7 +589,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("font-grid-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let index = craft_font_manager::index::bundled().unwrap();
+        let index = lantern_font_manager::index::bundled().unwrap();
         let abel = index.family("Abel").unwrap().clone();
         let files = abel.files.iter().map(|f| (f.path.clone(), epaint_default_fonts::UBUNTU_LIGHT.to_vec())).collect();
         let fake = Arc::new(FakeStore::new(&dir, files));
@@ -644,7 +644,7 @@ mod tests {
     #[test]
     fn a_refused_copy_from_the_grid_is_reported() {
         let (fake, result) = install_abel("refused", true, |fake| {
-            let conflict = craft_font_manager::store::Conflict { postscript: Some("Abel-Regular".into()), path: "/fonts/Abel-Regular.ttf".into() };
+            let conflict = lantern_font_manager::store::Conflict { postscript: Some("Abel-Regular".into()), path: "/fonts/Abel-Regular.ttf".into() };
             fake.refuse_next(vec![conflict]);
         });
         assert_eq!(result, Ok(Installed::CopyRefused), "the refused copy was not reported");
@@ -656,7 +656,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("font-grid-notice-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let index = craft_font_manager::index::bundled().unwrap();
+        let index = lantern_font_manager::index::bundled().unwrap();
         let abel = index.family("Abel").unwrap().clone();
         let files = abel.files.iter().map(|f| (f.path.clone(), epaint_default_fonts::UBUNTU_LIGHT.to_vec())).collect();
         let fake = Arc::new(FakeStore::new(&dir, files));

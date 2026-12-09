@@ -7,15 +7,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
-use artcraft_launcher_core::protocol::{
+use lantern_core::protocol::{
     Backend, CANCELLED, Capabilities, Command, Event, INSTALL_CANCELLED, JobPhase, LatestRelease, Origin, PausedDownload, Source,
 };
-use artcraft_launcher_core::release::{Asset, Release};
-use artcraft_launcher_core::status::InstallSource;
-use artcraft_launcher_core::test_catalog::SUITE;
-use artcraft_launcher_core::{Arch, Installed, Os, Platform, version};
-use artcraft_launcher_ui_egui::settings::ViewMode;
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings};
+use lantern_core::release::{Asset, Release};
+use lantern_core::status::InstallSource;
+use lantern_core::test_catalog::SUITE;
+use lantern_core::{Arch, Installed, Os, Platform, version};
+use lantern_ui_egui::settings::ViewMode;
+use lantern_ui_egui::{Host, LauncherUi, Settings};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
@@ -55,16 +55,16 @@ struct Fake {
     pictures: Rc<Cell<Pictures>>,
     /// Apps whose pictures were asked for and not answered yet.
     asked: Vec<String>,
-    downloads: std::collections::BTreeMap<String, (artcraft_launcher_core::PackageKind, u64)>,
+    downloads: std::collections::BTreeMap<String, (lantern_core::PackageKind, u64)>,
     clock: Rc<Cell<i64>>,
 }
 
 impl Backend for Fake {
-    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
-        &artcraft_launcher_core::test_catalog::SUITE
+    fn catalog_apps(&self) -> &'static [lantern_core::LanternApp] {
+        &lantern_core::test_catalog::SUITE
     }
-    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
-        artcraft_launcher_core::test_catalog::details(id)
+    fn catalog_details(&self, id: &str) -> Option<&'static lantern_core::details::AppDetails> {
+        lantern_core::test_catalog::details(id)
     }
 
     fn send(&mut self, command: Command) {
@@ -76,11 +76,11 @@ impl Backend for Fake {
     fn poll(&mut self) -> Vec<Event> {
         for event in &self.events {
             if let Event::Latest { app, latest: LatestRelease::Found(release), .. } = event
-                && let Some(def) = artcraft_launcher_core::test_catalog::app(app)
+                && let Some(def) = lantern_core::test_catalog::app(app)
             {
                 let platform = self.platform().unwrap();
                 let stems: Vec<_> = def.stems().collect();
-                if let Some((asset, kind)) = artcraft_launcher_core::platform::pick_asset(release, &stems, platform, platform.default_kinds()) {
+                if let Some((asset, kind)) = lantern_core::platform::pick_asset(release, &stems, platform, platform.default_kinds()) {
                     self.downloads.insert(app.clone(), (kind, asset.size));
                 }
             }
@@ -88,7 +88,7 @@ impl Backend for Fake {
         let mut out = std::mem::take(&mut self.events);
         if self.pictures.get() != Pictures::Silent {
             for app in std::mem::take(&mut self.asked) {
-                let Some(page) = artcraft_launcher_core::test_catalog::details(&app) else { continue };
+                let Some(page) = lantern_core::test_catalog::details(&app) else { continue };
                 for (i, shot) in page.shots.iter().enumerate() {
                     let result = match self.pictures.get() {
                         Pictures::Offline => Err("couldn't reach raw.githubusercontent.com (no connection)".to_string()),
@@ -110,7 +110,7 @@ impl Backend for Fake {
     fn now(&self) -> i64 {
         self.clock.get()
     }
-    fn download_size(&self, app: &str) -> Option<(artcraft_launcher_core::PackageKind, u64)> {
+    fn download_size(&self, app: &str) -> Option<(lantern_core::PackageKind, u64)> {
         self.downloads.get(app).copied()
     }
 }
@@ -120,11 +120,11 @@ struct PlatformFake {
     platform: Platform,
 }
 impl Backend for PlatformFake {
-    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
-        &artcraft_launcher_core::test_catalog::SUITE
+    fn catalog_apps(&self) -> &'static [lantern_core::LanternApp] {
+        &lantern_core::test_catalog::SUITE
     }
-    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
-        artcraft_launcher_core::test_catalog::details(id)
+    fn catalog_details(&self, id: &str) -> Option<&'static lantern_core::details::AppDetails> {
+        lantern_core::test_catalog::details(id)
     }
 
     fn send(&mut self, command: Command) {
@@ -151,9 +151,9 @@ impl Host for NoHost {}
 /// never paints a synthetic cursor into saved images.
 fn test_harness_builder<State>(theme: egui::Theme) -> egui_kittest::HarnessBuilder<State> {
     let choice = if theme == egui::Theme::Dark {
-        artcraft_launcher_ui_egui::theme::ThemeChoice::Dark
+        lantern_ui_egui::theme::ThemeChoice::Dark
     } else {
-        artcraft_launcher_ui_egui::theme::ThemeChoice::Light
+        lantern_ui_egui::theme::ThemeChoice::Light
     };
     egui_kittest::HarnessBuilder::default()
         // 0.37 defaults: strict accessible names and a panic on a missing glyph. Neither is
@@ -162,10 +162,10 @@ fn test_harness_builder<State>(theme: egui::Theme) -> egui_kittest::HarnessBuild
         .with_accessibility_check(true)
         .with_render_cursor(false)
         .with_context_setup(move |ctx| {
-            artcraft_launcher_ui_egui::framework::install_headless(ctx);
-            artcraft_launcher_ui_egui::theme::install_fonts(ctx, None);
+            lantern_ui_egui::framework::install_headless(ctx);
+            lantern_ui_egui::theme::install_fonts(ctx, None);
             egui_extras::install_image_loaders(ctx);
-            artcraft_launcher_ui_egui::theme::apply(ctx, choice);
+            lantern_ui_egui::theme::apply(ctx, choice);
         })
 }
 
@@ -249,7 +249,7 @@ fn harness_with(
     manage: bool,
     scale: f32,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, artcraft_launcher_ui_egui::TitleBar::Native, Rc::default(), None)
+    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, Rc::default(), None)
 }
 
 /// Like `harness_with`, with the details pictures answered as `pictures` says (changeable during the test).
@@ -261,7 +261,7 @@ fn harness_pictures(
     scale: f32,
     pictures: Rc<Cell<Pictures>>,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, artcraft_launcher_ui_egui::TitleBar::Native, pictures, None)
+    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, pictures, None)
 }
 
 fn harness_with_title_bar(
@@ -270,7 +270,7 @@ fn harness_with_title_bar(
     theme: egui::Theme,
     manage: bool,
     scale: f32,
-    bar: artcraft_launcher_ui_egui::TitleBar,
+    bar: lantern_ui_egui::TitleBar,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
     harness_full(events, view, theme, manage, scale, bar, Rc::default(), None)
 }
@@ -285,19 +285,19 @@ fn harness_full(
     theme: egui::Theme,
     manage: bool,
     scale: f32,
-    bar: artcraft_launcher_ui_egui::TitleBar,
+    bar: lantern_ui_egui::TitleBar,
     pictures: Rc<Cell<Pictures>>,
     platform: Option<Platform>,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    struct HeaderHost(artcraft_launcher_ui_egui::TitleBar);
+    struct HeaderHost(lantern_ui_egui::TitleBar);
     impl Host for HeaderHost {
-        fn title_bar(&self) -> artcraft_launcher_ui_egui::TitleBar {
+        fn title_bar(&self) -> lantern_ui_egui::TitleBar {
             self.0
         }
     }
     // Integration tests compile without cfg!(test), so system_lang() picks up the
     // developer's locale. Force English so labels match the assertions.
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
     let fake = Fake { events, sent: sent2, manage, pictures, asked: Vec::new(), downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
@@ -315,9 +315,9 @@ fn harness_full(
             {
                 let mut s = settings.clone();
                 s.theme = if theme == egui::Theme::Dark {
-                    artcraft_launcher_ui_egui::theme::ThemeChoice::Dark
+                    lantern_ui_egui::theme::ThemeChoice::Dark
                 } else {
-                    artcraft_launcher_ui_egui::theme::ThemeChoice::Light
+                    lantern_ui_egui::theme::ThemeChoice::Light
                 };
                 *state = Some(LauncherUi::new(ui.ctx(), b, s));
             }
@@ -353,7 +353,7 @@ fn folder_harness(picked: Rc<RefCell<Option<String>>>) -> (Harness<'static, Opti
             self.0.borrow_mut().take()
         }
     }
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut backend = Some(Fake {
         events: vec![
@@ -407,7 +407,7 @@ fn app_and_launcher_offer_version_choices_without_starting_an_install() {
     h.get_by_label("Latest release");
     h.get_by_label("Nightly (none published yet)");
     assert!(h.query_by_label("Launcher versions").is_none(), "version selection belongs in Settings, not another dialog");
-    assert!(sent.borrow().iter().any(|c| matches!(c, Command::ListVersions { app } if app == artcraft_launcher_core::catalog::LAUNCHER_ID)));
+    assert!(sent.borrow().iter().any(|c| matches!(c, Command::ListVersions { app } if app == lantern_core::catalog::LAUNCHER_ID)));
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn version_choices_have_room_and_nightly_scrolls_with_the_versions() {
         })
         .collect();
     let mut ev = events();
-    ev.push(Event::Versions { app: artcraft_launcher_core::catalog::LAUNCHER_ID.into(), result: Ok(releases) });
+    ev.push(Event::Versions { app: lantern_core::catalog::LAUNCHER_ID.into(), result: Ok(releases) });
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.set_size(egui::vec2(1180.0, 1100.0));
     h.run_steps(6);
@@ -456,15 +456,15 @@ struct VersionsFake {
     sent: Rc<RefCell<Vec<Command>>>,
     answer: Vec<Release>,
     platform: Platform,
-    launcher_kind: Option<artcraft_launcher_core::PackageKind>,
+    launcher_kind: Option<lantern_core::PackageKind>,
 }
 
 impl Backend for VersionsFake {
-    fn catalog_apps(&self) -> &'static [artcraft_launcher_core::CraftApp] {
-        &artcraft_launcher_core::test_catalog::SUITE
+    fn catalog_apps(&self) -> &'static [lantern_core::LanternApp] {
+        &lantern_core::test_catalog::SUITE
     }
-    fn catalog_details(&self, id: &str) -> Option<&'static artcraft_launcher_core::details::AppDetails> {
-        artcraft_launcher_core::test_catalog::details(id)
+    fn catalog_details(&self, id: &str) -> Option<&'static lantern_core::details::AppDetails> {
+        lantern_core::test_catalog::details(id)
     }
 
     fn send(&mut self, command: Command) {
@@ -476,7 +476,7 @@ impl Backend for VersionsFake {
     fn poll(&mut self) -> Vec<Event> {
         std::mem::take(&mut *self.events.borrow_mut())
     }
-    fn launcher_kind(&self) -> Option<artcraft_launcher_core::PackageKind> {
+    fn launcher_kind(&self) -> Option<lantern_core::PackageKind> {
         self.launcher_kind
     }
     fn capabilities(&self) -> Capabilities {
@@ -503,11 +503,11 @@ type VersionsHarness = (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Com
 struct Machine {
     platform: Platform,
     theme: egui::Theme,
-    preferred: Vec<artcraft_launcher_core::PackageKind>,
+    preferred: Vec<lantern_core::PackageKind>,
     /// Events after the suite's (such as how PhotoCraft is installed).
     more: Vec<Event>,
     /// What the backend says the running launcher was installed as.
-    launcher_kind: Option<artcraft_launcher_core::PackageKind>,
+    launcher_kind: Option<lantern_core::PackageKind>,
 }
 
 impl Default for Machine {
@@ -705,7 +705,7 @@ fn version_rows_show_the_release_date_and_download_size() {
         // The selected row sits on the accent, where the muted grey can't be read: its date and
         // size take the row's own text colour there.
         let style = h.ctx.global_style();
-        let (accent, muted) = (style.visuals.selection.bg_fill, artcraft_launcher_ui_egui::theme::Tokens::get(&h.ctx).muted);
+        let (accent, muted) = (style.visuals.selection.bg_fill, lantern_ui_egui::theme::Tokens::get(&h.ctx).muted);
         assert_eq!(on_accent, style.visuals.selection.stroke.color, "{theme:?}: the selected row's text colour");
         assert!(contrast(on_accent, accent) > contrast(muted, accent) + 1.0, "{theme:?}: {on_accent:?} on {accent:?}");
         // Other rows keep the muted colour.
@@ -759,7 +759,7 @@ fn photocraft_not_installed() -> Event {
 /// then the preferred one, so a portable copy shows the ZIP even where the MSI is preferred.
 #[test]
 fn a_version_row_sizes_the_package_this_install_would_use() {
-    use artcraft_launcher_core::PackageKind::{Msi, PortableZip};
+    use lantern_core::PackageKind::{Msi, PortableZip};
     let windows = Platform { os: Os::Windows, arch: Arch::X64 };
     let cases = [
         (Some(InstallSource::Launcher), vec![Msi], "90 MB", "the launcher's portable copy updates from the ZIP"),
@@ -815,7 +815,7 @@ fn the_launcher_version_list_sizes_the_launchers_download() {
     let mut r = release("artcraft-launcher", "0.9.0", NOW);
     r.assets[0].sha256 = Some("0".repeat(64));
     let mut ev = events();
-    ev.push(Event::Versions { app: artcraft_launcher_core::catalog::LAUNCHER_ID.into(), result: Ok(vec![r]) });
+    ev.push(Event::Versions { app: lantern_core::catalog::LAUNCHER_ID.into(), result: Ok(vec![r]) });
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     h.get_by_label("Settings").click();
@@ -831,7 +831,7 @@ fn the_launcher_version_list_sizes_the_launchers_download() {
 /// the manual download stands in, but not on Linux, where any format could be running.
 #[test]
 fn the_launcher_version_list_sizes_what_its_self_update_downloads() {
-    use artcraft_launcher_core::PackageKind::{AppImage, PortableZip};
+    use lantern_core::PackageKind::{AppImage, PortableZip};
     let windows = Platform { os: Os::Windows, arch: Arch::X64 };
     let linux = Platform { os: Os::Linux, arch: Arch::X64 };
     let on_windows = release_with("artcraft-launcher", "0.9.0", &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)]);
@@ -927,7 +927,7 @@ fn a_chosen_version_that_cant_go_back_keeps_open_on_the_card() {
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), artcraft_launcher_core::protocol::VersionTrack::Pinned("v0.24.0-rc.1".into()));
+        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.24.0-rc.1".into()));
     h.run_steps(8);
     h.get_by_label("More actions for PhotoCraft").scroll_to_me();
     h.run_steps(3);
@@ -997,7 +997,7 @@ fn a_stuck_copy_goes_back_to_the_latest_release_after_a_warning() {
     // The connection drops mid-download: Resume asks for the same release by name, with the same answer.
     queue.borrow_mut().extend([
         Event::Paused { app: "photocraft".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
-        Event::JobFinished { app: "photocraft".into(), result: Err(artcraft_launcher_core::protocol::PAUSED.into()) },
+        Event::JobFinished { app: "photocraft".into(), result: Err(lantern_core::protocol::PAUSED.into()) },
     ]);
     h.run_steps(6);
     sent.borrow_mut().clear();
@@ -1040,7 +1040,7 @@ fn a_connection_caused_pause_keeps_the_agreed_version() {
     // The connection keeps dropping: the download pauses, and the job ends as a pause that says so.
     queue.borrow_mut().extend([
         Event::Paused { app: "photocraft".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
-        Event::JobFinished { app: "photocraft".into(), result: Err(artcraft_launcher_core::protocol::PAUSED_BY_CONNECTION.into()) },
+        Event::JobFinished { app: "photocraft".into(), result: Err(lantern_core::protocol::PAUSED_BY_CONNECTION.into()) },
     ]);
     h.run_steps(6);
     h.get_by_label_contains("the connection keeps dropping");
@@ -1096,7 +1096,7 @@ fn a_system_package_cant_go_back_and_says_why() {
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), artcraft_launcher_core::protocol::VersionTrack::Pinned("v0.4.0".into()));
+        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.4.0".into()));
     h.run_steps(8);
     let install = h.get_by_label("Install version v0.4.0");
     assert!(install.accesskit_node().is_disabled(), "a system package can't go back");
@@ -1207,11 +1207,11 @@ fn the_install_folder_fields_default_to_the_hosts_answer() {
             *self.initial.borrow_mut() = Some(initial.map(str::to_string));
             self.picked.borrow_mut().take()
         }
-        fn default_install_folder(&mut self, _kind: artcraft_launcher_core::PackageKind, _arch: Option<Arch>) -> Option<String> {
+        fn default_install_folder(&mut self, _kind: lantern_core::PackageKind, _arch: Option<Arch>) -> Option<String> {
             Some("/Applications".into())
         }
     }
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut backend = Some(Fake {
         downloads: Default::default(),
@@ -1283,7 +1283,7 @@ impl Host for PackageHost {
         *self.initial.borrow_mut() = Some(initial.map(str::to_string));
         None
     }
-    fn default_install_folder(&mut self, kind: artcraft_launcher_core::PackageKind, arch: Option<Arch>) -> Option<String> {
+    fn default_install_folder(&mut self, kind: lantern_core::PackageKind, arch: Option<Arch>) -> Option<String> {
         Some(format!("{kind:?} {:?}", arch?))
     }
 }
@@ -1292,9 +1292,9 @@ impl Host for PackageHost {
 /// Returns the harness and what Browse was last opened at.
 fn windows_package_harness(
     apps: &[(&str, &[&str])],
-    preferred: Vec<artcraft_launcher_core::PackageKind>,
+    preferred: Vec<lantern_core::PackageKind>,
 ) -> (Harness<'static, Option<LauncherUi>>, BrowsedFrom) {
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let mut events = Vec::new();
     for (id, assets) in apps {
         let mut latest = release(id, "0.6.0", NOW);
@@ -1336,7 +1336,7 @@ fn windows_package_harness(
 #[test]
 fn the_install_folder_default_follows_the_package_the_backend_falls_back_to() {
     let (mut h, initial) =
-        windows_package_harness(&[("photocraft", &["photocraft-0.6.0-windows-x86.msi"])], vec![artcraft_launcher_core::PackageKind::PortableZip]);
+        windows_package_harness(&[("photocraft", &["photocraft-0.6.0-windows-x86.msi"])], vec![lantern_core::PackageKind::PortableZip]);
     h.run_steps(8);
     h.get_by_label("Install").scroll_to_me();
     h.run_steps(3);
@@ -1378,7 +1378,7 @@ fn windows_package_choice_can_select_portable_and_configures_the_backend() {
         egui::Theme::Light,
         true,
         1.0,
-        artcraft_launcher_ui_egui::TitleBar::Native,
+        lantern_ui_egui::TitleBar::Native,
         Rc::default(),
         Some(Platform { os: Os::Windows, arch: Arch::X64 }),
     );
@@ -1389,11 +1389,11 @@ fn windows_package_choice_can_select_portable_and_configures_the_backend() {
     h.run_steps(2);
     h.get_by_label("Portable (.zip)").click();
     h.run_steps(3);
-    assert_eq!(h.state().as_ref().unwrap().settings.preferred_kinds, [artcraft_launcher_core::PackageKind::PortableZip]);
+    assert_eq!(h.state().as_ref().unwrap().settings.preferred_kinds, [lantern_core::PackageKind::PortableZip]);
     assert!(
         sent.borrow()
             .iter()
-            .any(|command| matches!(command, Command::Configure(options) if options.kinds == [artcraft_launcher_core::PackageKind::PortableZip]))
+            .any(|command| matches!(command, Command::Configure(options) if options.kinds == [lantern_core::PackageKind::PortableZip]))
     );
 }
 
@@ -1408,7 +1408,7 @@ fn a_narrow_settings_row_keeps_its_control_clear_of_its_label() {
         egui::Theme::Light,
         true,
         1.0,
-        artcraft_launcher_ui_egui::TitleBar::Native,
+        lantern_ui_egui::TitleBar::Native,
         Rc::default(),
         Some(Platform { os: Os::Windows, arch: Arch::X64 }),
     );
@@ -1683,7 +1683,7 @@ fn unavailable_community_apps(view: ViewMode) -> Harness<'static, Option<Launche
 #[test]
 fn unavailable_grid_buttons_share_the_card_footer_inset() {
     let mut h = unavailable_community_apps(ViewMode::Grid);
-    use artcraft_launcher_ui_egui::settings::IconSize;
+    use lantern_ui_egui::settings::IconSize;
     for (width, size) in [(1280.0, IconSize::Large), (1440.0, IconSize::Medium), (1280.0, IconSize::Small)] {
         h.state_mut().as_mut().unwrap().settings.icon_size = size;
         h.set_size(egui::vec2(width, 900.0));
@@ -1847,7 +1847,7 @@ fn a_kept_version_gets_no_out_of_reach_note_and_says_why_it_cant_install() {
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), artcraft_launcher_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
+        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
     h.run_steps(4);
     assert!(h.query_by_label_contains("latest 0.5.0").is_none(), "no note while a version is kept");
     let install = h.get_by_label("Install version v0.5.0");
@@ -1941,7 +1941,7 @@ fn the_details_drawer_splits_a_waiting_update_too() {
 /// A toast created by logic while no window ran is shown once on the first drawing pass and
 /// expires relative to that pass.
 fn a_job_finished_while_hidden_shows_one_fresh_toast_on_the_next_frame() {
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let backend = Fake {
         downloads: Default::default(),
@@ -2115,7 +2115,7 @@ fn downloads_can_be_paused_resumed_and_discarded() {
     h.run_steps(4);
     // Bring the paused and reconnecting apps on screen.
     if let Some(l) = h.state_mut().as_mut() {
-        l.settings.filter = artcraft_launcher_ui_egui::settings::Filter::NotInstalled;
+        l.settings.filter = lantern_ui_egui::settings::Filter::NotInstalled;
     }
     h.run_steps(6);
     snapshot(&mut h, "grid-downloads-dark");
@@ -2141,7 +2141,7 @@ fn a_kept_download_offers_retry_install_and_download_again() {
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
     if let Some(l) = h.state_mut().as_mut() {
-        l.settings.filter = artcraft_launcher_ui_egui::settings::Filter::NotInstalled;
+        l.settings.filter = lantern_ui_egui::settings::Filter::NotInstalled;
     }
     h.run_steps(6);
     // Below the fold in the restyled grid: bring the card on screen first.
@@ -2330,7 +2330,7 @@ fn pinning_an_app_keeps_it_on_top_until_unpinned() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
     // Name sort would put CADCraft before PhotoCraft; a pin must still win.
-    h.state_mut().as_mut().unwrap().settings.sort = artcraft_launcher_ui_egui::settings::SortKey::Name;
+    h.state_mut().as_mut().unwrap().settings.sort = lantern_ui_egui::settings::SortKey::Name;
     h.state_mut().as_mut().unwrap().settings.sort_descending = false;
     // Keep PhotoCraft's table row in view regardless of how many apps precede it alphabetically.
     h.get_by_role(egui::accesskit::Role::TextInput).click();
@@ -2417,7 +2417,7 @@ fn search_popup_finds_apps_outside_the_page_filter() {
     h.run_steps(4);
     {
         let ui = h.state_mut().as_mut().unwrap();
-        ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
+        ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
         assert!(!ui.visible_ids_for_test().contains(&"deckcraft"));
     }
     h.run_steps(2);
@@ -2435,7 +2435,7 @@ fn search_popup_finds_apps_outside_the_page_filter() {
 #[test]
 /// An app the user hid stays out of search unless the Hidden list is the page's filter.
 fn search_popup_only_finds_hidden_apps_in_the_hidden_filter() {
-    use artcraft_launcher_ui_egui::settings::Filter;
+    use lantern_ui_egui::settings::Filter;
     for filter in [Filter::All, Filter::Installed, Filter::Updates, Filter::NotInstalled, Filter::Hidden] {
         let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
         h.run_steps(4);
@@ -2467,10 +2467,10 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
     let (outside, inside, visible) = {
         let ui = h.state_mut().as_mut().unwrap();
         let all = ui.visible_ids_for_test();
-        ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
+        ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
         let apps: Vec<_> =
-            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
+            SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
         let (outside, inside) = apps
             .iter()
             .zip(apps.iter().cycle().skip(1))
@@ -2495,8 +2495,8 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, &format!("App details: {}", outside.name));
     h.get_by_label("Close (Esc)").click();
     h.run_steps(30);
-    let first = artcraft_launcher_core::test_catalog::app(visible[0]).unwrap();
-    let second = artcraft_launcher_core::test_catalog::app(visible[1]).unwrap();
+    let first = lantern_core::test_catalog::app(visible[0]).unwrap();
+    let second = lantern_core::test_catalog::app(visible[1]).unwrap();
     h.get_by_label(&format!("{} details", first.name)).click();
     h.run_steps(12);
     h.get_by_label("Next app").click();
@@ -2513,10 +2513,10 @@ fn search_popup_drawer_keeps_neighbours_after_hiding_its_app() {
     let (outside, inside) = {
         let ui = h.state_mut().as_mut().unwrap();
         let all = ui.visible_ids_for_test();
-        ui.settings.filter = artcraft_launcher_ui_egui::settings::Filter::Installed;
+        ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
         let apps: Vec<_> =
-            SUITE.iter().filter(|app| all.contains(&app.id) && artcraft_launcher_core::test_catalog::details(app.id).is_some()).collect();
+            SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
         apps.iter()
             .zip(apps.iter().cycle().skip(1))
             .find(|(a, b)| !visible.contains(&a.id) && visible.contains(&b.id))
@@ -2736,7 +2736,7 @@ fn hidden_app_has_no_pin_toggle_button() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
     h.state_mut().as_mut().unwrap().settings.hidden.insert("photocraft".into());
-    h.state_mut().as_mut().unwrap().settings.filter = artcraft_launcher_ui_egui::settings::Filter::Hidden;
+    h.state_mut().as_mut().unwrap().settings.filter = lantern_ui_egui::settings::Filter::Hidden;
     h.run_steps(4);
     h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
     assert!(h.query_by_label("Pin PhotoCraft to top").is_none());
@@ -2771,7 +2771,7 @@ fn hiding_an_app_removes_it_until_it_is_unhidden() {
     h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
     assert!(h.query_by_label("Hidden Apps 1").is_none());
     assert!(h.state().as_ref().unwrap().settings.hidden.is_empty());
-    assert_eq!(h.state().as_ref().unwrap().settings.filter, artcraft_launcher_ui_egui::settings::Filter::All);
+    assert_eq!(h.state().as_ref().unwrap().settings.filter, lantern_ui_egui::settings::Filter::All);
 }
 
 #[test]
@@ -3313,7 +3313,7 @@ fn the_current_desktop_setting_is_only_offered_where_the_os_has_desktops() {
 /// A feed alert is acknowledged only by OK (persisted). An announcement waits in the header's bell,
 /// counted as unread until the bell is opened, and stays listed until its own Dismiss is clicked.
 fn feed_announcements_and_alerts_show_until_dismissed() {
-    use artcraft_launcher_core::notices::Notice;
+    use lantern_core::notices::Notice;
     let notice = |id: &str, title: &str, link: Option<&str>| Notice {
         id: id.into(),
         title: title.into(),
@@ -3381,7 +3381,7 @@ fn feed_announcements_and_alerts_show_until_dismissed() {
 
 #[test]
 fn automatic_checks_run_every_twelve_minutes() {
-    use artcraft_launcher_ui_egui::settings::CheckEvery;
+    use lantern_ui_egui::settings::CheckEvery;
     assert_eq!(Settings::default().check_every.seconds(), Some(720));
     // Older saved choices still load, and mean "automatically" now.
     assert_eq!(CheckEvery::Day.seconds(), Some(720));
@@ -3643,8 +3643,8 @@ fn web_build_offers_downloads() {
 fn custom_title_bar_has_window_buttons() {
     struct FramelessHost;
     impl Host for FramelessHost {
-        fn title_bar(&self) -> artcraft_launcher_ui_egui::TitleBar {
-            artcraft_launcher_ui_egui::TitleBar::Custom
+        fn title_bar(&self) -> lantern_ui_egui::TitleBar {
+            lantern_ui_egui::TitleBar::Custom
         }
     }
     let mut backend = Some(Fake {
@@ -3685,7 +3685,7 @@ fn custom_title_bar_has_window_buttons() {
 /// dismissing the dialog first (#853). The header's own controls beside them still take clicks.
 #[test]
 fn close_button_closes_with_a_dialog_open() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(6);
     h.get_by_label("Settings").click();
     h.run_steps(2);
@@ -3716,7 +3716,7 @@ fn click_at(h: &mut Harness<'_, Option<LauncherUi>>, pos: egui::Pos2) -> Vec<egu
 /// click just beside them is still the backdrop's (#853).
 #[test]
 fn the_lifted_caption_buttons_leave_tab_and_the_backdrop_to_the_dialog() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(6);
     let tab = |h: &mut Harness<'_, Option<LauncherUi>>| -> String {
         h.key_press(egui::Key::Tab);
@@ -3749,7 +3749,7 @@ fn the_lifted_caption_buttons_leave_tab_and_the_backdrop_to_the_dialog() {
 /// The details drawer stays below the caption buttons, including while the page is open.
 #[test]
 fn the_details_drawer_keeps_the_caption_buttons_accessible() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(8);
     h.get_by_label("PhotoCraft details").click();
     h.run_steps(10);
@@ -3768,7 +3768,7 @@ fn the_details_drawer_keeps_the_caption_buttons_accessible() {
 /// The picture has its own close button below the window's Close.
 #[test]
 fn the_enlarged_pictures_close_closes_the_picture_not_the_window() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(8);
     h.get_by_label("PhotoCraft details").click();
     h.run_steps(10);
@@ -3790,7 +3790,7 @@ fn the_enlarged_pictures_close_closes_the_picture_not_the_window() {
 fn settings_opens_over_the_drawer_and_receives_input_after_enlarging_a_picture() {
     use egui::accesskit::Role;
 
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(8);
     h.get_by_label("PhotoCraft details").click();
     h.run_steps(10);
@@ -3816,7 +3816,7 @@ fn settings_opens_over_the_drawer_and_receives_input_after_enlarging_a_picture()
 /// so it belongs to the close button, as it does with Windows' own caption buttons (#374).
 #[test]
 fn maximized_the_close_button_reaches_the_screens_corner() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::Custom);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(6);
     let set_maximized = |h: &mut Harness<'_, Option<LauncherUi>>, maximized: bool| {
         h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default().maximized = Some(maximized);
@@ -3859,11 +3859,11 @@ fn a_press_on_the_window_edge_only_resizes() {
     use egui::ViewportCommand as Asked;
     struct FramelessHost;
     impl Host for FramelessHost {
-        fn title_bar(&self) -> artcraft_launcher_ui_egui::TitleBar {
-            artcraft_launcher_ui_egui::TitleBar::Custom
+        fn title_bar(&self) -> lantern_ui_egui::TitleBar {
+            lantern_ui_egui::TitleBar::Custom
         }
     }
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let mut backend = Some(Fake {
         downloads: Default::default(),
         events: events(),
@@ -4343,7 +4343,7 @@ fn every_page_opens_and_pages_through_its_pictures() {
     // Tall enough to show all cards at once.
     h.set_size(egui::vec2(1180.0, 3000.0));
     h.run_steps(8);
-    for d in &artcraft_launcher_core::test_catalog::DETAILS {
+    for d in &lantern_core::test_catalog::DETAILS {
         let name = SUITE.iter().find(|a| a.id == d.id).map(|a| a.name).unwrap_or(d.id);
         h.get_by_label(&format!("{name} details")).scroll_to_me();
         h.run_steps(3);
@@ -4503,7 +4503,7 @@ fn toolbar_keeps_navigation_refresh_search_and_view_on_one_unclipped_row() {
 
 #[test]
 fn the_toolbar_has_no_filter_dropdown() {
-    use artcraft_launcher_ui_egui::settings::Filter;
+    use lantern_ui_egui::settings::Filter;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
     for label in ["All 13", "Installed 4", "Updates 2", "Not installed 9"] {
@@ -4516,7 +4516,7 @@ fn the_toolbar_has_no_filter_dropdown() {
 
 #[test]
 fn saved_filters_are_migrated_on_ui_construction() {
-    use artcraft_launcher_ui_egui::settings::Filter;
+    use lantern_ui_egui::settings::Filter;
 
     for (saved, expected) in [
         (r#"{"filter":"All"}"#, Filter::All),
@@ -4546,7 +4546,7 @@ fn saved_filters_are_migrated_on_ui_construction() {
 /// Checks that, at one window width, every header control stays inside the window and clear of
 /// the brand text, that a custom title bar's buttons are there and inside, and snapshots the
 /// three widths that matter visually.
-fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: artcraft_launcher_ui_egui::TitleBar, theme: egui::Theme, width: f32) {
+fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: lantern_ui_egui::TitleBar, theme: egui::Theme, width: f32) {
     for label in ["Show apps as cards", "Show apps as a table", "Settings", "Check for updates"] {
         let rect = h.get_by_label(label).rect();
         assert!(rect.left() >= 0.0 && rect.right() <= width, "{bar:?} {width}: {label} {rect:?}");
@@ -4554,7 +4554,7 @@ fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: artcraft
             assert!(!rect.intersects(text.rect()), "{bar:?} {width}: Craft App Suite overlaps {label} {rect:?}");
         }
     }
-    if bar == artcraft_launcher_ui_egui::TitleBar::Custom {
+    if bar == lantern_ui_egui::TitleBar::Custom {
         for label in ["Minimize", "Maximize", "Close"] {
             let rect = h.get_by_label(label).rect();
             assert!(rect.left() >= 0.0 && rect.right() <= width, "{width}: {label} {rect:?}");
@@ -4571,7 +4571,7 @@ fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: artcraft
 
 #[test]
 fn mac_header_leaves_a_gutter_after_settings() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, artcraft_launcher_ui_egui::TitleBar::MacOs);
+    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::MacOs);
     for width in [1440.0, 1280.0, 1200.0, 1600.0] {
         h.set_size(egui::vec2(width, 900.0));
         h.run_steps(6);
@@ -4589,7 +4589,7 @@ fn mac_header_leaves_a_gutter_after_settings() {
 
 #[test]
 fn narrow_header_keeps_the_view_switch_clear_of_brand_text() {
-    use artcraft_launcher_ui_egui::TitleBar;
+    use lantern_ui_egui::TitleBar;
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
         for bar in [TitleBar::Native, TitleBar::MacOs, TitleBar::Custom] {
             let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, theme, true, 1.0, bar);
@@ -4618,7 +4618,7 @@ impl Host for OsMotion {
 /// animations (`reduce`) or not. Nothing is downloading, so the window is still unless something
 /// animates.
 fn short_window(reduce: Rc<Cell<bool>>) -> Harness<'static, Option<LauncherUi>> {
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let events = events().into_iter().filter(|e| !matches!(e, Event::Progress { .. })).collect();
     let mut backend = Some(Fake {
         events,
@@ -4757,7 +4757,7 @@ fn selected_version_action_previews_its_checked_download_plan() {
             .unwrap()
             .settings
             .versions
-            .insert("photocraft".into(), artcraft_launcher_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
+            .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
         // Keep PhotoCraft's action visible in either view.
         h.get_by_role(egui::accesskit::Role::TextInput).click();
         h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoCraft");
@@ -4817,7 +4817,7 @@ fn unknown_download_sizes_are_not_presented_as_one_kilobyte() {
 
 #[test]
 fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
-    use artcraft_launcher_core::PackageKind;
+    use lantern_core::PackageKind;
     struct Windows(Fake, Option<(PackageKind, u64)>);
     impl Backend for Windows {
         fn send(&mut self, c: Command) {
@@ -4852,7 +4852,7 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
                 sha256: None,
             })
             .collect();
-        artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+        lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
         let mut backend = Some(Windows(
             Fake {
                 events: vec![
@@ -5092,7 +5092,7 @@ fn long_notes_get_a_taller_card_when_zoomed() {
 
 #[test]
 fn command_m_minimizes_the_mac_window_only() {
-    use artcraft_launcher_ui_egui::TitleBar;
+    use lantern_ui_egui::TitleBar;
     for bar in [TitleBar::MacOs, TitleBar::Native, TitleBar::Custom] {
         let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, bar);
         h.run_steps(4);
@@ -5156,7 +5156,7 @@ fn available_apps_keep_their_brand_icon_before_and_after_hover() {
 
 #[test]
 fn the_sort_offers_name_both_ways_recently_updated_and_frequently_used() {
-    use artcraft_launcher_ui_egui::settings::SortKey;
+    use lantern_ui_egui::settings::SortKey;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
     h.get_by_value("Name (A–Z)").click();
@@ -5177,7 +5177,7 @@ fn the_sort_offers_name_both_ways_recently_updated_and_frequently_used() {
 
 #[test]
 fn opening_an_app_counts_and_frequently_used_puts_the_most_opened_first() {
-    use artcraft_launcher_ui_egui::settings::SortKey;
+    use lantern_ui_egui::settings::SortKey;
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
     h.state_mut().as_mut().unwrap().settings.sort = SortKey::Frequent;
@@ -5199,7 +5199,7 @@ fn opening_an_app_counts_and_frequently_used_puts_the_most_opened_first() {
 fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes_from_outside() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    let headline = |id: &str| artcraft_launcher_core::test_catalog::details(id).unwrap().headline;
+    let headline = |id: &str| lantern_core::test_catalog::details(id).unwrap().headline;
     let showing = |h: &Harness<'_, Option<LauncherUi>>, id: &str| h.query_all_by_label_contains(headline(id)).count() == 1;
     h.get_by_label("PhotoCraft details").click();
     h.run_steps(12);
@@ -5236,7 +5236,7 @@ fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes
 /// A version pin is distinct from a favorite: the lock names the exact tag and requires confirmation.
 #[test]
 fn version_padlock_confirms_before_unlocking_in_grid_and_table() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let tip = "Version pinned to v0.4.1. Click to unlock.";
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, sent) = harness(view, egui::Theme::Dark, true);
@@ -5276,7 +5276,7 @@ fn version_padlock_confirms_before_unlocking_in_grid_and_table() {
 
 #[test]
 fn a_version_padlock_does_not_unlock_a_choice_changed_after_confirmation_opened() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
     h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), VersionTrack::Pinned("v0.4.1".into()));
@@ -5292,7 +5292,7 @@ fn a_version_padlock_does_not_unlock_a_choice_changed_after_confirmation_opened(
 
 #[test]
 fn favorite_and_nightly_choices_do_not_show_a_version_padlock() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
     h.state_mut().as_mut().unwrap().settings.pin_app("photocraft");
@@ -5305,7 +5305,7 @@ fn favorite_and_nightly_choices_do_not_show_a_version_padlock() {
 
 #[test]
 fn launcher_version_padlock_confirms_and_returns_to_settings() {
-    use artcraft_launcher_core::protocol::VersionTrack;
+    use lantern_core::protocol::VersionTrack;
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
     h.state_mut().as_mut().unwrap().settings.launcher_version = VersionTrack::Pinned("v0.19.0".into());
@@ -5328,7 +5328,7 @@ fn launcher_version_padlock_confirms_and_returns_to_settings() {
 /// Settings › AI agents: the switch, and Add / Remove per MCP client, each sending one command.
 #[test]
 fn ai_agents_switch_and_client_buttons_send_their_commands() {
-    use artcraft_launcher_core::protocol::{McpAgents, McpClient, McpClientState};
+    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
     let client = |client, name: &str, installed, added| McpClientState { client, name: name.into(), installed, added, restartable: false };
     let mut evs = events();
     evs.push(Event::Mcp {
@@ -5381,7 +5381,7 @@ fn ai_agents_switch_and_client_buttons_send_their_commands() {
 /// restart and goes away. Clients the launcher can't restart get no such offer.
 #[test]
 fn ai_agents_offer_to_restart_a_client_right_after_adding_it() {
-    use artcraft_launcher_core::protocol::{McpAgents, McpClient, McpClientState};
+    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
     let agents = |added| McpAgents {
         flag_on: true,
         gateway_found: true,
@@ -5420,7 +5420,7 @@ fn ai_agents_offer_to_restart_a_client_right_after_adding_it() {
 #[test]
 fn ai_agents_without_the_gateway_offer_no_switch() {
     let mut evs = events();
-    evs.push(Event::Mcp { agents: artcraft_launcher_core::protocol::McpAgents { flag_on: true, ..Default::default() } });
+    evs.push(Event::Mcp { agents: lantern_core::protocol::McpAgents { flag_on: true, ..Default::default() } });
     let (mut h, _sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     h.get_by_label("Settings").click();
@@ -5433,7 +5433,7 @@ fn ai_agents_without_the_gateway_offer_no_switch() {
 /// removed; only adding is gone.
 #[test]
 fn ai_agents_left_on_without_the_gateway_can_still_be_turned_off() {
-    use artcraft_launcher_core::protocol::{McpAgents, McpClient, McpClientState};
+    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
     let client = |client, name: &str, added| McpClientState { client, name: name.into(), installed: true, added, restartable: false };
     let mut evs = events();
     evs.push(Event::Mcp {
@@ -5467,7 +5467,7 @@ fn ai_agents_left_on_without_the_gateway_can_still_be_turned_off() {
 /// they are set in `ArtCraft/flags.toml` or `CRAFT_FLAGS` only.
 #[test]
 fn ai_agents_stay_hidden_until_their_flag_is_on() {
-    use artcraft_launcher_core::protocol::McpAgents;
+    use lantern_core::protocol::McpAgents;
     let mut evs = events();
     evs.push(Event::Mcp { agents: McpAgents { flag_on: false, gateway_found: true, enabled: true, apps: 3, clients: vec![], gateway: None } });
     let (mut h, _sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
@@ -5484,7 +5484,7 @@ fn ai_agents_stay_hidden_until_their_flag_is_on() {
 /// side by side at a wide width, a narrow one and one that needs the compact logo, in both
 /// themes, without overlap or clipping.
 fn header_fits_the_gear_the_bell_and_the_pre_release_switch() {
-    use artcraft_launcher_core::notices::Notice;
+    use lantern_core::notices::Notice;
     use egui_kittest::kittest::Queryable;
     for theme in [egui::Theme::Light, egui::Theme::Dark] {
         // 440 is narrow enough that the wordmark gives way to the compact ArtCraft mark.
@@ -5900,7 +5900,7 @@ fn global_search_up_and_enter_open_a_visible_result_from_a_hidden_focused_one() 
     h.step();
     h.run_steps(4);
     assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Up and Enter must open the visible result and close the results");
-    assert_eq!(h.state().as_ref().expect("launcher").page(), artcraft_launcher_ui_egui::Page::Extensions, "the opened result must be an extension");
+    assert_eq!(h.state().as_ref().expect("launcher").page(), lantern_ui_egui::Page::Extensions, "the opened result must be an extension");
     // The Extensions page shows the opened extension's name as its filter chip.
     let chip = |name: &str| h.query_by_role_and_label(egui::accesskit::Role::Button, &format!("{name} ×")).is_some();
     assert!(chip("Craft Ext Three"), "the opened result must be the extension Up selected");
@@ -6005,9 +6005,9 @@ fn extension_filter_dropdown_picks_a_host_inside_the_filters_popover() {
     h.get_by_label("Filters").click();
     h.run_steps(3);
     h.get_by_label("Reset filters");
-    h.state_mut().as_mut().expect("launcher").set_page(artcraft_launcher_ui_egui::Page::Apps);
+    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Apps);
     h.run_steps(3);
-    h.state_mut().as_mut().expect("launcher").set_page(artcraft_launcher_ui_egui::Page::Extensions);
+    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Extensions);
     h.run_steps(3);
     assert!(h.query_by_label("Reset filters").is_none(), "the popover does not reopen after its page was hidden");
     h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("All types")).click();

@@ -9,30 +9,30 @@
 
 use std::sync::Arc;
 
-use craft_font_manager::CATALOGS;
-use craft_host::target::{Backend, ShellInfo};
-use craft_host::{AppInfo, Host, MemorySections};
-use craft_i18n::{I18n, Lang};
-use craft_theme::{ColorToken, ContrastIntent, Mode, ModePins, ModeSeeds, Pins, RadiusSet, Rgba, SeedOverrides, Seeds, ShapeSeed, Status};
-use craft_theme::{ThemeDef, ThemeId, Variants};
-use craft_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
-use craft_ui::runtime::env::{RootEnv, Scale};
-use craft_ui::runtime::frame::FrameInput;
-use craft_ui::runtime::keys::{Intent, with_window_intents};
-use craft_ui::shell::embed::{self, CloseDecision};
-use craft_window::system::{NoWindows, SystemWindows, WindowSystem};
+use lantern_font_manager::CATALOGS;
+use lantern_host::target::{Backend, ShellInfo};
+use lantern_host::{AppInfo, Host, MemorySections};
+use lantern_i18n::{I18n, Lang};
+use lantern_theme::{ColorToken, ContrastIntent, Mode, ModePins, ModeSeeds, Pins, RadiusSet, Rgba, SeedOverrides, Seeds, ShapeSeed, Status};
+use lantern_theme::{ThemeDef, ThemeId, Variants};
+use lantern_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
+use lantern_ui::runtime::env::{RootEnv, Scale};
+use lantern_ui::runtime::frame::FrameInput;
+use lantern_ui::runtime::keys::{Intent, with_window_intents};
+use lantern_ui::shell::embed::{self, CloseDecision};
+use lantern_window::system::{NoWindows, SystemWindows, WindowSystem};
 
 use crate::theme::Tokens;
 
 /// Each pass of the window, first in `App::ui`: hands the runtime the native window it answers the hit test of
 /// (Windows) and fits the window to its monitor once.
-pub use craft_ui::shell::embed::before_ui;
+pub use lantern_ui::shell::embed::before_ui;
 
 /// The scripts of the interface languages, for the font stack.
 static SCRIPTS: I18nScripts = I18nScripts;
 
 fn install_with(ctx: &egui::Context, app_id: &str, shell: ShellInfo, windows: Arc<dyn WindowSystem>) -> Result<(), String> {
-    let spec = craft_ui::InstallSpec::new(shell, windows).app_id(app_id);
+    let spec = lantern_ui::InstallSpec::new(shell, windows).app_id(app_id);
     // `theme::install_fonts` replaces this first stack before anything is drawn.
     let fonts = UiFonts::new(&SCRIPTS).system_fonts(SystemFonts::Off);
     embed::install(ctx, spec, &fonts).map(drop).map_err(|error| format!("the UI runtime could not be installed: {error}"))
@@ -90,7 +90,7 @@ impl Framework {
         let mode = if ctx.theme() == egui::Theme::Dark { Mode::Dark } else { Mode::Light };
         let mut root = RootEnv::new().library_theme(Arc::clone(&self.theme)).mode(mode).scale(Scale::new(zoom));
         if reduce_motion {
-            root.motion = craft_theme::MotionChoice::Reduced;
+            root.motion = lantern_theme::MotionChoice::Reduced;
         }
         let host = Arc::clone(&self.host);
         embed::before_input(ctx, |_| FrameInput::new(root).host(host));

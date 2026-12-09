@@ -6,8 +6,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use artcraft_launcher_core::protocol::{Origin, VersionTrack};
-use artcraft_launcher_core::{CraftApp, Platform, Release, version};
+use lantern_core::protocol::{Origin, VersionTrack};
+use lantern_core::{LanternApp, Platform, Release, version};
 
 use super::{NativeBackend, finish_nightly_result};
 use crate::http::{FeedError, Http};
@@ -34,7 +34,7 @@ impl Default for Scenario {
 
 /// A synthetic PhotoCraft Linux x64 Developer Build release, with its package, detached signature
 /// and checksum-bound `NIGHTLY.json` asset. Metadata only: no body of it is ever served.
-fn synthetic_release(app: &CraftApp, tag: &str) -> Result<Release, String> {
+fn synthetic_release(app: &LanternApp, tag: &str) -> Result<Release, String> {
     use sha2::Digest as _;
     let version = version::parse(tag).ok_or("The fixture tag is not a version.")?;
     let name = format!("photocraft-{version}-linux-x86_64-nightly.tar.gz");
@@ -45,7 +45,7 @@ fn synthetic_release(app: &CraftApp, tag: &str) -> Result<Release, String> {
         {"name":format!("{name}.asc"),"browser_download_url":format!("{prefix}{name}.asc"),"size":123,"digest":format!("sha256:{}","b".repeat(64))},
         {"name":"NIGHTLY.json","browser_download_url":format!("{prefix}NIGHTLY.json"),"size":descriptor.len(),
             "digest":format!("sha256:{:x}", sha2::Sha256::digest(descriptor.as_bytes()))}]});
-    artcraft_launcher_core::release::parse_github_release(&item.to_string(), app.repo)
+    lantern_core::release::parse_github_release(&item.to_string(), app.repo)
 }
 
 /// A Developer Builds backend under `root` for Linux x64 with consent on and jobs run on the
@@ -57,7 +57,7 @@ pub fn developer_builds_backend(
     requests: Arc<Mutex<Vec<String>>>,
     scenario: &Scenario,
 ) -> Result<(NativeBackend, Release), String> {
-    let channel = artcraft_launcher_core::nightly::InstallChannel::Nightly;
+    let channel = lantern_core::nightly::InstallChannel::Nightly;
     let paths = Paths::under(root).for_channel(channel);
     if let Some(until) = scenario.catalog_held_until {
         if let Some(folder) = paths.feed_throttle().parent() {
@@ -67,7 +67,7 @@ pub fn developer_builds_backend(
         std::fs::write(paths.feed_throttle(), saved).map_err(|e| e.to_string())?;
     }
     let mut backend = NativeBackend::with_paths(channel, || {}, paths);
-    let platform = Platform { os: artcraft_launcher_core::Os::Linux, arch: artcraft_launcher_core::Arch::X64 };
+    let platform = Platform { os: lantern_core::Os::Linux, arch: lantern_core::Arch::X64 };
     backend.platform = Some(platform);
     backend.spawn = Arc::new(|task| task());
     let retry_after = scenario.retry_after;
@@ -81,13 +81,13 @@ pub fn developer_builds_backend(
         options.nightly_enabled = true;
         options.prereleases = true;
         options.launcher_version = VersionTrack::Nightly;
-        options.versions = artcraft_launcher_core::hosted_catalog::apps()
+        options.versions = lantern_core::hosted_catalog::apps()
             .iter()
-            .filter(|app| app.kind == artcraft_launcher_core::catalog::AppKind::Official)
+            .filter(|app| app.kind == lantern_core::catalog::AppKind::Official)
             .map(|app| (app.id.into(), VersionTrack::Nightly))
             .collect();
     }
-    let app = CraftApp::by_id("photocraft").ok_or("PhotoCraft is not in the catalog.")?;
+    let app = LanternApp::by_id("photocraft").ok_or("PhotoCraft is not in the catalog.")?;
     let release = synthetic_release(app, "v1.0.0-nightly.20261120.20.1.gabcdefabcdef")?;
     let key = crate::nightly_lookup::key(app, platform);
     let generation = {

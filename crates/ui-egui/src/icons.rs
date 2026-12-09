@@ -2,15 +2,15 @@
 
 use egui::ImageSource;
 
-/// The 128 px icon of a Craft App ([`catalog::app_icon_png`](artcraft_launcher_core::catalog::app_icon_png)).
+/// The 128 px icon of a Craft App ([`catalog::app_icon_png`](lantern_core::catalog::app_icon_png)).
 pub fn app(id: &str) -> Option<ImageSource<'static>> {
-    let png = artcraft_launcher_core::catalog::app_icon_png(id)?;
+    let png = lantern_core::catalog::app_icon_png(id)?;
     let revision = icon_revision(id);
     Some(ImageSource::Bytes { uri: format!("bytes://app-icons/{id}/{revision}.png").into(), bytes: png.into() })
 }
 
 fn icon_revision(id: &str) -> &'static str {
-    artcraft_launcher_core::hosted_catalog::metadata(id).map_or("bundled", |m| m.icon_sha256.as_str())
+    lantern_core::hosted_catalog::metadata(id).map_or("bundled", |m| m.icon_sha256.as_str())
 }
 
 pub(crate) fn custom(ctx: &egui::Context, id: &str) -> Option<egui::TextureHandle> {
@@ -152,14 +152,14 @@ pub fn hub_mark() -> ImageSource<'static> {
 }
 
 fn nightly_icon_revision(id: &str) -> &'static str {
-    artcraft_launcher_core::hosted_catalog::metadata(id).and_then(|m| m.nightly_icon_sha256.as_deref()).unwrap_or("bundled")
+    lantern_core::hosted_catalog::metadata(id).and_then(|m| m.nightly_icon_sha256.as_deref()).unwrap_or("bundled")
 }
 
 /// Deep-background nightly artwork: prefers the signed hosted catalog's nightly icon from
 /// `getartcraft.com/launcher-nightly-icons/`, falling back to bundled artwork for offline use.
 /// Community or future unknown brands retain their supplied artwork, never a runtime tint.
 fn nightly_app(id: &str) -> Option<ImageSource<'static>> {
-    if let Some(png) = artcraft_launcher_core::hosted_catalog::nightly_icon(id) {
+    if let Some(png) = lantern_core::hosted_catalog::nightly_icon(id) {
         let revision = nightly_icon_revision(id);
         return Some(ImageSource::Bytes { uri: format!("bytes://nightly-icons/{id}/{revision}.png").into(), bytes: png.into() });
     }
@@ -181,7 +181,7 @@ fn nightly_app(id: &str) -> Option<ImageSource<'static>> {
         "texturecraft" => egui::include_image!("../../../assets/nightly-icons/texturecraft.png"),
         "materialcraft" => egui::include_image!("../../../assets/nightly-icons/materialcraft.png"),
         "craft-anything" => egui::include_image!("../../../assets/nightly-icons/craft-anything.png"),
-        artcraft_launcher_core::catalog::LAUNCHER_ID => egui::include_image!("../../../assets/nightly-icons/artcraft-launcher.png"),
+        lantern_core::catalog::LAUNCHER_ID => egui::include_image!("../../../assets/nightly-icons/artcraft-launcher.png"),
         _ => return app(id),
     })
 }

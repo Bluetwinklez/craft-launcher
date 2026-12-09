@@ -12,13 +12,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use artcraft_launcher_core::protocol::{Backend, Capabilities, Command, Event};
-use artcraft_launcher_core::{Os, Platform};
-use artcraft_launcher_ui_egui::{Host, LauncherUi, Page, Settings};
-use craft_font_manager::craft_font_catalog::Os as FontOs;
-use craft_font_manager::index::Index;
-use craft_font_manager::store::{FakeStore, PreviewStore};
-use craft_font_manager::{Catalog, FontEnv, Options};
+use lantern_core::protocol::{Backend, Capabilities, Command, Event};
+use lantern_core::{Os, Platform};
+use lantern_ui_egui::{Host, LauncherUi, Page, Settings};
+use lantern_font_manager::craft_font_catalog::Os as FontOs;
+use lantern_font_manager::index::Index;
+use lantern_font_manager::store::{FakeStore, PreviewStore};
+use lantern_font_manager::{Catalog, FontEnv, Options};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, Queryable};
@@ -34,7 +34,7 @@ impl Backend for Quiet {
         Capabilities { manage_apps: true, reveal_label: "Show in file manager", self_update: false, desktop_shortcuts: false }
     }
     fn platform(&self) -> Option<Platform> {
-        Some(Platform { os: Os::Linux, arch: artcraft_launcher_core::Arch::X64 })
+        Some(Platform { os: Os::Linux, arch: lantern_core::Arch::X64 })
     }
     fn now(&self) -> i64 {
         1_760_000_000
@@ -99,14 +99,14 @@ fn launcher(name: &str, language: &str) -> (Harness<'static, Option<LauncherUi>>
     let env = FontEnv { os: FontOs::Unix, root: root.clone(), font_store: Some(store_dir.clone()), ..FontEnv::default() };
     let catalog = Arc::new(Catalog::new(env).with_font_service(false));
     catalog.rescan();
-    let index = craft_font_manager::index::bundled().unwrap();
+    let index = lantern_font_manager::index::bundled().unwrap();
     let store = store(&store_dir, &index);
-    let index = craft_font_manager::store::Installer::indexes(&*store).map_err(|e| e.0);
+    let index = lantern_font_manager::store::Installer::indexes(&*store).map_err(|e| e.0);
     let mut options = Some(Options::new(catalog, store.clone(), index));
-    artcraft_launcher_ui_egui::i18n::set_test_lang(artcraft_launcher_ui_egui::i18n::Lang::EN);
+    lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let settings = Settings { notify: false, language: language.into(), ..Settings::default() };
     let harness = Harness::builder()
-        .with_context_setup(artcraft_launcher_ui_egui::framework::install_headless)
+        .with_context_setup(lantern_ui_egui::framework::install_headless)
         .with_size(egui::vec2(1120.0, 760.0))
         .with_theme(egui::Theme::Dark)
         // The index's samples cover every script (Korean, Thai…), and the cards draw them before
@@ -116,7 +116,7 @@ fn launcher(name: &str, language: &str) -> (Harness<'static, Option<LauncherUi>>
             move |ui, state: &mut Option<LauncherUi>| {
                 if state.is_none() {
                     let mut s = settings.clone();
-                    s.theme = artcraft_launcher_ui_egui::theme::ThemeChoice::Dark;
+                    s.theme = lantern_ui_egui::theme::ThemeChoice::Dark;
                     let mut launcher = LauncherUi::new(ui.ctx(), Box::new(Quiet), s);
                     if let Some(options) = options.take() {
                         launcher.use_font_options(options);
@@ -189,17 +189,17 @@ fn font_downloads_are_switched_in_settings() {
     settle(&mut h);
     click(&mut h, "Settings");
     let switch = || "Allow font downloads";
-    assert!(!craft_font_manager::store::Installer::downloads_allowed(&*store));
+    assert!(!lantern_font_manager::store::Installer::downloads_allowed(&*store));
     click(&mut h, switch());
-    assert!(craft_font_manager::store::Installer::downloads_allowed(&*store));
+    assert!(lantern_font_manager::store::Installer::downloads_allowed(&*store));
     click(&mut h, switch());
-    assert!(!craft_font_manager::store::Installer::downloads_allowed(&*store));
+    assert!(!lantern_font_manager::store::Installer::downloads_allowed(&*store));
 }
 
 #[test]
 fn sources_are_added_in_settings() {
     let (mut h, store) = launcher("sources", "en");
-    craft_font_manager::store::Installer::allow_downloads(&*store, true).unwrap();
+    lantern_font_manager::store::Installer::allow_downloads(&*store, true).unwrap();
     fonts_page(&mut h);
     let before = results(&h).len();
     click(&mut h, "Settings");
@@ -327,7 +327,7 @@ fn screenshots() {
     let shot = |name: &str, language: &str, f: &dyn Fn(&mut Harness<'_, Option<LauncherUi>>, &FakeStore)| {
         let (mut h, store) = launcher(&format!("shot-{name}"), language);
         // The panel reads the setting when it first shows.
-        craft_font_manager::store::Installer::allow_downloads(&*store, name != "fonts-downloads-off").unwrap();
+        lantern_font_manager::store::Installer::allow_downloads(&*store, name != "fonts-downloads-off").unwrap();
         if language == "en" {
             fonts_page(&mut h);
         } else {
@@ -376,7 +376,7 @@ fn screenshots() {
         h.run_steps(20);
     });
     // Without a Japanese face the launcher stays in English and the Japanese labels don't exist.
-    if artcraft_launcher_ui_egui::theme::cjk_font_available(artcraft_launcher_ui_egui::i18n::Lang::JA) {
+    if lantern_ui_egui::theme::cjk_font_available(lantern_ui_egui::i18n::Lang::JA) {
         shot("fonts-japanese", "ja", &|h, _| {
             h.run_steps(40);
         });

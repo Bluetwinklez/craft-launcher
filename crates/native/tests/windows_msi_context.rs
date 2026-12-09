@@ -2,16 +2,16 @@
 #![cfg(windows)]
 #![allow(clippy::unwrap_used)]
 
-use artcraft_launcher_core::protocol::InstallLocations;
-use artcraft_launcher_core::release::{Asset, Release};
-use artcraft_launcher_core::{CraftApp, InstallSource, Installed, PackageKind, version};
-use artcraft_launcher_native::http::{Http, Stop};
-use artcraft_launcher_native::install::{self, Job};
-use artcraft_launcher_native::paths::Paths;
+use lantern_core::protocol::InstallLocations;
+use lantern_core::release::{Asset, Release};
+use lantern_core::{LanternApp, InstallSource, Installed, PackageKind, version};
+use lantern_native::http::{Http, Stop};
+use lantern_native::install::{self, Job};
+use lantern_native::paths::Paths;
 
 #[test]
 fn uncertain_msi_updates_do_not_download_or_start_an_installer() {
-    let app = CraftApp::by_id("photocraft").unwrap();
+    let app = LanternApp::by_id("photocraft").unwrap();
     let release = Release { tag: "99.0.0".into(), version: version::parse("99.0.0"), ..Default::default() };
     // No HTTP request should reach this URL, and it cannot contact a live service if regressed.
     let asset =

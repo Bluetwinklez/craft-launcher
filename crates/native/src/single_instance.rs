@@ -47,7 +47,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use artcraft_launcher_core::version::{self, Version};
+use lantern_core::version::{self, Version};
 
 const PORT: u16 = 47_433;
 /// The port inside WSL, so a WSL launcher never holds the Windows launcher's [`PORT`].

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use artcraft_launcher_core::hosted_catalog::MAX_SIGNATURE_BYTES;
-use artcraft_launcher_core::notices::{MAX_NOTICES_BYTES, NOTICES_SIGNATURE_URL, NOTICES_URL, Notices};
+use lantern_core::hosted_catalog::MAX_SIGNATURE_BYTES;
+use lantern_core::notices::{MAX_NOTICES_BYTES, NOTICES_SIGNATURE_URL, NOTICES_URL, Notices};
 use serde::{Deserialize, Serialize};
 
 use crate::http::Http;
@@ -103,7 +103,7 @@ fn read_cache(path: &Path) -> Option<Saved> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use artcraft_launcher_core::notices::Notice;
+    use lantern_core::notices::Notice;
 
     /// Stands in for the signature check, which needs the website's private key: a file
     /// "signed" `ok` verifies, and its text becomes one notice's id.

@@ -70,7 +70,7 @@ To validate the published catalog through the desktop HTTP/cache/activation path
 without installing any app:
 
 ```sh
-cargo test -p artcraft-launcher-native live_catalog_is_verified_cached_and_activated -- --ignored
+cargo test -p lantern-native live_catalog_is_verified_cached_and_activated -- --ignored
 ```
 
 This opt-in network test uses temporary storage and checks the pinned signature,

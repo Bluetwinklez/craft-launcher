@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Once;
 use std::time::Duration;
 
-use artcraft_launcher_core::hosted_catalog::{
+use lantern_core::hosted_catalog::{
     BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, CHANNEL, ICON_BASE, MAX_CATALOG_BYTES, MAX_ICON_BYTES, MAX_SIGNATURE_BYTES, SIGNATURE_URL,
     VerifiedCatalog, valid_icon,
 };
@@ -102,7 +102,7 @@ pub fn load_once(http: Option<&Http>, paths: &Paths) {
         let mut icons = HashMap::new();
         let mut network_available = true;
         for (id, url, digest) in catalog.icons() {
-            if artcraft_launcher_core::catalog::app_icon_png(id).is_some_and(|b| valid_icon(b, digest)) {
+            if lantern_core::catalog::app_icon_png(id).is_some_and(|b| valid_icon(b, digest)) {
                 continue;
             }
             if let Some(icon) = fetch_cached_icon(agent.as_ref(), &cache, url, digest, &mut network_available) {
@@ -192,7 +192,7 @@ fn select_and_cache(cache: &Path, remote: Option<Result<SignedPair, String>>) ->
     }
 }
 
-fn still_installed(identity: &artcraft_launcher_core::hosted_catalog::CommunityInstall) -> bool {
+fn still_installed(identity: &lantern_core::hosted_catalog::CommunityInstall) -> bool {
     #[cfg(windows)]
     {
         // If detection itself failed, preserve the inactive card so the user can still manage the copy.
@@ -312,7 +312,7 @@ mod tests {
         let cache = dir.path().join("catalog.json");
         let catalog = VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap();
         let (id, url, digest) = catalog.icons().next().unwrap();
-        let icon = artcraft_launcher_core::catalog::app_icon_png(id).unwrap();
+        let icon = lantern_core::catalog::app_icon_png(id).unwrap();
         let saved = cache.with_file_name(format!("catalog-icon-{digest}.png"));
         std::fs::write(&saved, icon).unwrap();
         assert_eq!(fetch_cached_icon(None, &cache, url, digest, &mut false).as_deref(), Some(icon));

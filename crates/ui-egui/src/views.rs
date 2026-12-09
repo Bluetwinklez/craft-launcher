@@ -1,11 +1,11 @@
 //! The header, toolbar, footer, the grid of cards and the table, laid out like the apps page on
 //! getartcraft.com: hairline cells, mono labels and square controls.
 
-use artcraft_launcher_core::catalog::AppKind;
-use artcraft_launcher_core::platform::pick_asset;
-use artcraft_launcher_core::protocol::{Command, JobPhase};
-use artcraft_launcher_core::status::AppStatus;
-use artcraft_launcher_core::{PackageKind, time};
+use lantern_core::catalog::AppKind;
+use lantern_core::platform::pick_asset;
+use lantern_core::protocol::{Command, JobPhase};
+use lantern_core::status::AppStatus;
+use lantern_core::{PackageKind, time};
 use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, vec2};
 
 use crate::app::{Dialog, LauncherUi, Page, TitleBar};
@@ -190,7 +190,7 @@ impl LauncherUi {
         let h = header_height(ui.ctx());
         let wide = wide_header(ui.ctx());
         // Developer Builds are the suite's; without it there is nothing to switch to.
-        let channel_width = self.channel_navigation_width(ui).filter(|_| !artcraft_launcher_core::hosted_catalog::suite_hidden());
+        let channel_width = self.channel_navigation_width(ui).filter(|_| !lantern_core::hosted_catalog::suite_hidden());
         let logo_h = if wide { 16.5 } else { 14.0 };
         let logo = vec2(logo_h * crate::icons::ARTCRAFT_LOGO_ASPECT, logo_h);
         // The Settings gear and the announcements bell are each one h-wide cell.
@@ -285,7 +285,7 @@ impl LauncherUi {
                         let gap = ((ui.available_width() - 480.0) * 0.5).max(12.0);
                         ui.add_space(gap);
                         self.apps_search(ui, (ui.available_width() - gap).clamp(0.0, 480.0));
-                    } else if !artcraft_launcher_core::hosted_catalog::suite_hidden() && ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
+                    } else if !lantern_core::hosted_catalog::suite_hidden() && ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
                         widgets::rule(ui, h);
                         ui.add_space(16.0);
                         widgets::hud(ui, tl!("Craft App Suite"), t.muted);
@@ -311,7 +311,7 @@ impl LauncherUi {
         if compact {
             self.toolbar_compact_row(ui, &t, updates);
         }
-        if !wide_header(ui.ctx()) && self.page == Page::Apps && !self.settings.hide_community_apps && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+        if !wide_header(ui.ctx()) && self.page == Page::Apps && !self.settings.hide_community_apps && !lantern_core::hosted_catalog::suite_hidden() {
             ui.add_space(8.0);
             ui.horizontal(|ui| self.origin_tabs(ui));
         }
@@ -319,7 +319,7 @@ impl LauncherUi {
 
     fn origin_tabs(&mut self, ui: &mut Ui) {
         // Without the suite every app is a community app, so there is nothing to filter by.
-        if !self.settings.hide_community_apps && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+        if !self.settings.hide_community_apps && !lantern_core::hosted_catalog::suite_hidden() {
             let options = [(None, tl!("All apps")), (Some(AppKind::Official), tl!("Lantern")), (Some(AppKind::Community), tl!("Community"))];
             let cells = options.map(|(kind, label)| (kind, widgets::Cell { label, tip: label, count: None }));
             if wide_header(ui.ctx()) {
@@ -332,7 +332,7 @@ impl LauncherUi {
 
     /// A banner over the toolbar when a newer ArtCraft Launcher release is known: either the
     /// update-in-place controls, or a plain link when this build can't update itself.
-    fn launcher_update_banner(&mut self, ui: &mut Ui, t: &Tokens, r: &artcraft_launcher_core::Release) {
+    fn launcher_update_banner(&mut self, ui: &mut Ui, t: &Tokens, r: &lantern_core::Release) {
         egui::Frame::new()
             .fill(tint(t.accent, if t.dark { 0.10 } else { 0.07 }))
             .stroke(Stroke::new(1.0, tint(t.accent, 0.6)))
@@ -353,7 +353,7 @@ impl LauncherUi {
 
     /// The banner's right side: the download's progress and cancel while it runs, otherwise the
     /// update (or download) buttons plus the release link.
-    fn banner_actions(&mut self, ui: &mut Ui, t: &Tokens, r: &artcraft_launcher_core::Release) {
+    fn banner_actions(&mut self, ui: &mut Ui, t: &Tokens, r: &lantern_core::Release) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if let Some(phase) = self.launcher_job {
                 let (fraction, caption) = match phase {
@@ -373,7 +373,7 @@ impl LauncherUi {
                         .on_hover_text(tl!("Stop waiting; the update can be started again later"))
                         .clicked()
                 {
-                    self.act_command(Command::Cancel { app: artcraft_launcher_core::catalog::LAUNCHER_ID.to_string() });
+                    self.act_command(Command::Cancel { app: lantern_core::catalog::LAUNCHER_ID.to_string() });
                 }
                 widgets::progress(ui, fraction, &caption, t.accent, 220.0);
                 return;
@@ -514,7 +514,7 @@ impl LauncherUi {
             .add(
                 egui::TextEdit::singleline(&mut self.search)
                     .id(field_id)
-                    .hint_text(if global && !artcraft_launcher_core::hosted_catalog::suite_hidden() { tl!("Search apps, fonts, extensions") } else { tl!("Search apps") })
+                    .hint_text(if global && !lantern_core::hosted_catalog::suite_hidden() { tl!("Search apps, fonts, extensions") } else { tl!("Search apps") })
                     .desired_width(width)
                     .min_size(vec2(0.0, if global { 38.0 } else { theme::CONTROL_H }))
                     .align(egui::Align2::LEFT_CENTER)
@@ -578,7 +578,7 @@ impl LauncherUi {
                 .collect::<Vec<_>>(),
         )];
         // Fonts and extensions are the suite's, and the extension marketplace is not asked without it.
-        if global && !artcraft_launcher_core::hosted_catalog::suite_hidden() {
+        if global && !lantern_core::hosted_catalog::suite_hidden() {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let fonts = self.fonts.search(&query);
@@ -1856,8 +1856,8 @@ impl LauncherUi {
             };
         }
         // Once the pinned version is the installed one, the normal statuses (Open) take over again.
-        if let Some(artcraft_launcher_core::protocol::VersionTrack::Pinned(tag)) = self.settings.versions.get(entry.app.id)
-            && entry.installed.as_ref().and_then(|i| i.version.as_ref()) != artcraft_launcher_core::version::parse(tag).as_ref()
+        if let Some(lantern_core::protocol::VersionTrack::Pinned(tag)) = self.settings.versions.get(entry.app.id)
+            && entry.installed.as_ref().and_then(|i| i.version.as_ref()) != lantern_core::version::parse(tag).as_ref()
         {
             // Checked by the backend, and an install of it would go ahead here.
             let checked = self.version_installs(entry, tag) == Some(true)
@@ -2416,7 +2416,7 @@ enum PinDropAxis {
 
 /// The pages the toolbar's toggle offers, in order: the Craft App Suite, then Fonts (desktop only).
 fn pages() -> Vec<(Page, widgets::Cell<'static>)> {
-    if artcraft_launcher_core::hosted_catalog::suite_hidden() {
+    if lantern_core::hosted_catalog::suite_hidden() {
         // Fonts and extensions are the suite's.
         return vec![(Page::Apps, widgets::Cell { label: tl!("Apps"), tip: tl!("Apps"), count: None })];
     }
@@ -2476,30 +2476,30 @@ pub(crate) fn version_line(e: &AppEntry, status: &AppStatus) -> String {
 /// The launcher's own download for this platform. `flatpak` is whether this copy runs as a
 /// Flatpak; such a copy's download stays the `.flatpak` bundle — offering it an AppImage (or a
 /// `.deb`) would point at replacing the sandboxed install with a different one.
-pub(crate) fn launcher_download(r: &artcraft_launcher_core::Release, p: artcraft_launcher_core::Platform, flatpak: bool) -> Option<String> {
+pub(crate) fn launcher_download(r: &lantern_core::Release, p: lantern_core::Platform, flatpak: bool) -> Option<String> {
     launcher_asset(r, p, flatpak).map(|a| a.url.clone())
 }
 
 /// The asset behind [`launcher_download`].
 pub(crate) fn launcher_asset(
-    r: &artcraft_launcher_core::Release,
-    p: artcraft_launcher_core::Platform,
+    r: &lantern_core::Release,
+    p: lantern_core::Platform,
     flatpak: bool,
-) -> Option<&artcraft_launcher_core::release::Asset> {
-    use artcraft_launcher_core::PackageKind;
+) -> Option<&lantern_core::release::Asset> {
+    use lantern_core::PackageKind;
     let kinds: &[PackageKind] = match p.os {
-        artcraft_launcher_core::Os::Linux if flatpak => &[PackageKind::Flatpak],
-        artcraft_launcher_core::Os::Linux => &[PackageKind::AppImage, PackageKind::Deb],
+        lantern_core::Os::Linux if flatpak => &[PackageKind::Flatpak],
+        lantern_core::Os::Linux => &[PackageKind::AppImage, PackageKind::Deb],
         _ => p.default_kinds(),
     };
-    pick_asset(r, &[artcraft_launcher_core::catalog::LAUNCHER_ID], p, kinds).map(|(a, _)| a)
+    pick_asset(r, &[lantern_core::catalog::LAUNCHER_ID], p, kinds).map(|(a, _)| a)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use artcraft_launcher_core::catalog::LAUNCHER_ID;
-    use artcraft_launcher_core::{Arch, Asset, Platform, Release};
+    use lantern_core::catalog::LAUNCHER_ID;
+    use lantern_core::{Arch, Asset, Platform, Release};
 
     fn release() -> Release {
         let asset = |name: &str| Asset { name: name.into(), size: 0, url: format!("https://dl.example/{name}"), sha256: None };
@@ -2520,7 +2520,7 @@ mod tests {
     }
 
     fn platform() -> Platform {
-        Platform { os: artcraft_launcher_core::Os::Linux, arch: Arch::X64 }
+        Platform { os: lantern_core::Os::Linux, arch: Arch::X64 }
     }
 
     #[test]

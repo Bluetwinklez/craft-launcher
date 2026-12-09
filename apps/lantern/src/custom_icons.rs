@@ -3,11 +3,11 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use artcraft_launcher_core::{CraftApp, catalog::AppKind};
+use lantern_core::{LanternApp, catalog::AppKind};
 use image::{DynamicImage, ImageFormat, ImageReader};
 
-fn destination(app: &CraftApp) -> Result<PathBuf, String> {
-    if app.kind != AppKind::Official || CraftApp::by_id(app.id) != Some(app) {
+fn destination(app: &LanternApp) -> Result<PathBuf, String> {
+    if app.kind != AppKind::Official || LanternApp::by_id(app.id) != Some(app) {
         return Err("Only an official app can use a custom icon".into());
     }
     let profile = super::settings_file::path(super::APP_ID).ok_or("Launcher profile is unavailable")?;
@@ -36,7 +36,7 @@ fn texture(image: &DynamicImage) -> egui::ColorImage {
     egui::ColorImage::from_rgba_unmultiplied([pixels.width() as usize, pixels.height() as usize], pixels.as_raw())
 }
 
-pub fn load(app: &CraftApp) -> Result<Option<egui::ColorImage>, String> {
+pub fn load(app: &LanternApp) -> Result<Option<egui::ColorImage>, String> {
     let path = destination(app)?;
     if !path.try_exists().map_err(|e| e.to_string())? {
         return Ok(None);
@@ -44,7 +44,7 @@ pub fn load(app: &CraftApp) -> Result<Option<egui::ColorImage>, String> {
     Ok(Some(texture(&decode(&path)?)))
 }
 
-pub fn change(app: &CraftApp) -> Result<Option<egui::ColorImage>, String> {
+pub fn change(app: &LanternApp) -> Result<Option<egui::ColorImage>, String> {
     let path = destination(app)?;
     let Some(source) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file() else {
         return Ok(None);
@@ -58,7 +58,7 @@ pub fn change(app: &CraftApp) -> Result<Option<egui::ColorImage>, String> {
     Ok(Some(texture(&image)))
 }
 
-pub fn reset(app: &CraftApp) -> Result<(), String> {
+pub fn reset(app: &LanternApp) -> Result<(), String> {
     match std::fs::remove_file(destination(app)?) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

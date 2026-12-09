@@ -3,7 +3,7 @@
 use std::io::{Read, Write};
 use std::path::Path;
 
-use artcraft_launcher_core::protocol::{CANCELLED, PAUSED};
+use lantern_core::protocol::{CANCELLED, PAUSED};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -303,11 +303,11 @@ impl Http {
 
     /// GET a GitHub API resource, revalidating with `etag` when given, for the user.
     pub fn get_api(&self, url: &str, etag: Option<&str>) -> Result<Fetched, String> {
-        self.get_api_as(url, etag, artcraft_launcher_core::release::Priority::User)
+        self.get_api_as(url, etag, lantern_core::release::Priority::User)
     }
 
     /// [`get_api`](Self::get_api), counted against the GitHub budget for `priority`.
-    pub fn get_api_as(&self, url: &str, etag: Option<&str>, priority: artcraft_launcher_core::release::Priority) -> Result<Fetched, String> {
+    pub fn get_api_as(&self, url: &str, etag: Option<&str>, priority: lantern_core::release::Priority) -> Result<Fetched, String> {
         if self.budgeted(url)
             && let Err(until) = self.budget.take(priority, crate::now())
         {
@@ -395,7 +395,7 @@ impl Http {
     /// Stable's helpers deliberately keep their existing policies.
     #[cfg(test)]
     pub(crate) fn nightly_get(&self, url: &str, max: usize, timeout: Duration, lookup_now: i64) -> Result<Option<Vec<u8>>, NightlyHttpError> {
-        self.nightly_get_as(url, max, timeout, lookup_now, artcraft_launcher_core::release::Priority::Discovery)
+        self.nightly_get_as(url, max, timeout, lookup_now, lantern_core::release::Priority::Discovery)
     }
 
     /// [`nightly_get`](Self::nightly_get), with an API request counted against the GitHub budget
@@ -406,7 +406,7 @@ impl Http {
         max: usize,
         timeout: Duration,
         _lookup_now: i64,
-        priority: artcraft_launcher_core::release::Priority,
+        priority: lantern_core::release::Priority,
     ) -> Result<Option<Vec<u8>>, NightlyHttpError> {
         if self.budgeted(url)
             && let Err(until) = self.budget.take(priority, crate::now())
@@ -509,7 +509,7 @@ impl Http {
         Err(failed("Nightly redirect budget exhausted".into()))
     }
 
-    pub(crate) fn extension_catalog(&self, offset: u32) -> Result<artcraft_launcher_core::extensions::CatalogPage, String> {
+    pub(crate) fn extension_catalog(&self, offset: u32) -> Result<lantern_core::extensions::CatalogPage, String> {
         let url = format!("https://craft.ing/api/v1/catalog?limit=24&offset={offset}");
         #[cfg(any(test, feature = "test-support"))]
         let fetched = if let Some(transport) = &self.test_transport {
@@ -521,7 +521,7 @@ impl Http {
         #[cfg(not(any(test, feature = "test-support")))]
         let fetched = Self::get_bytes_with(&self.no_redirect, &url, 512 * 1024);
         let bytes = fetched.map_err(|error| error.why)?.ok_or("The extension catalog was not found.")?;
-        let page: artcraft_launcher_core::extensions::CatalogPage = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        let page: lantern_core::extensions::CatalogPage = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
         if page.items.len() > 24 {
             return Err("The extension catalog returned too many listings.".into());
         }
@@ -777,8 +777,8 @@ pub enum Transfer {
 }
 
 /// Asks a running download to pause (keeping its partial file) or cancel (deleting it). Shared with
-/// `craft_update`, so a self-update sees the same pause and cancel.
-pub use craft_update::Stop;
+/// `lantern_update`, so a self-update sees the same pause and cancel.
+pub use lantern_update::Stop;
 
 /// Whether a file on disk is the published one: its SHA-256 matches.
 fn matches_published(path: &Path, sha256: &str) -> bool {
@@ -980,8 +980,8 @@ fn nightly_retry_after(value: &str, now: i64) -> Option<i64> {
     }
     let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| m == month)? + 1;
     let text = format!("{year}-{month:02}-{day}T{clock}Z");
-    let seconds = artcraft_launcher_core::time::parse_rfc3339(&text)?;
-    let (actual_year, actual_month, actual_day) = artcraft_launcher_core::time::civil_from_unix(seconds);
+    let seconds = lantern_core::time::parse_rfc3339(&text)?;
+    let (actual_year, actual_month, actual_day) = lantern_core::time::civil_from_unix(seconds);
     if actual_year != year.parse::<i64>().ok()? || actual_month as usize != month || actual_day != day.parse::<u32>().ok()? {
         return None;
     }
@@ -1067,16 +1067,16 @@ pub(crate) mod tests {
         // Two requests this hour leave too few for discovery, which holds the most back.
         let budget = crate::github_budget::GitHubBudget::in_memory(10);
         for _ in 0..2 {
-            assert!(budget.take(artcraft_launcher_core::release::Priority::User, now).is_ok());
+            assert!(budget.take(lantern_core::release::Priority::User, now).is_ok());
         }
         let http = Http::new().unwrap().with_budget(budget).without_token();
         let url = "https://api.github.com/repos/storytold/photocraft/releases?per_page=1";
-        let refused = http.nightly_get_as(url, 1024, Duration::from_secs(1), now, artcraft_launcher_core::release::Priority::Discovery).unwrap_err();
+        let refused = http.nightly_get_as(url, 1024, Duration::from_secs(1), now, lantern_core::release::Priority::Discovery).unwrap_err();
         assert!(refused.over_budget, "the sweep stops on the launcher's own budget");
         assert_eq!(refused.retry_at, None, "a budget refusal is not a server backoff");
         // Every other refusal is a real answer or a real failure, never the budget.
         let unreachable = http
-            .nightly_get_as("http://127.0.0.1:1/none", 1024, Duration::from_secs(1), now, artcraft_launcher_core::release::Priority::Discovery)
+            .nightly_get_as("http://127.0.0.1:1/none", 1024, Duration::from_secs(1), now, lantern_core::release::Priority::Discovery)
             .unwrap_err();
         assert!(!unreachable.over_budget, "a transport failure is not a budget refusal");
         let mut state = crate::nightly_lookup::State::default();
@@ -1272,7 +1272,7 @@ pub(crate) mod tests {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicI64, Ordering};
 
-        let lookup_at = artcraft_launcher_core::time::parse_rfc3339("2026-11-21T00:00:00Z").unwrap();
+        let lookup_at = lantern_core::time::parse_rfc3339("2026-11-21T00:00:00Z").unwrap();
         let queued_seconds = 90;
         let hop_seconds = 37;
         let received_at = lookup_at + queued_seconds + 2 * hop_seconds;
@@ -1478,7 +1478,7 @@ pub(crate) mod tests {
 
     #[test]
     fn nightly_retry_after_handles_seconds_dates_and_invalid_calendar_values() {
-        let now = artcraft_launcher_core::time::parse_rfc3339("2026-11-21T00:00:00Z").unwrap();
+        let now = lantern_core::time::parse_rfc3339("2026-11-21T00:00:00Z").unwrap();
         assert_eq!(nightly_retry_after("120", now), Some(now + 120));
         assert_eq!(nightly_retry_after("Sat, 21 Nov 2026 00:02:00 GMT", now), Some(now + 120));
         assert_eq!(nightly_retry_after("Sat, 21 Nov 2026 00:00:00 GMT", now + 1), Some(now + 1));
@@ -1902,7 +1902,7 @@ pub(crate) mod tests {
         enc.finish().unwrap()
     }
 
-    /// Live: a real Craft App release asset (`cargo test -p artcraft-launcher-native -- --ignored`).
+    /// Live: a real Craft App release asset (`cargo test -p lantern-native -- --ignored`).
     #[test]
     #[ignore = "needs network access"]
     fn downloads_a_real_release_asset() {
@@ -1910,9 +1910,9 @@ pub(crate) mod tests {
         let Fetched::Body { text, .. } = http.get_api("https://api.github.com/repos/storytold/wordcraft/releases/latest", None).unwrap() else {
             panic!("no release")
         };
-        let release = artcraft_launcher_core::release::parse_github_release(&text, "storytold/wordcraft").unwrap();
+        let release = lantern_core::release::parse_github_release(&text, "storytold/wordcraft").unwrap();
         let sums_url = &release.sums_asset().unwrap().url;
-        let sums = artcraft_launcher_core::release::parse_sha256sums(&http.get_text(sums_url).unwrap().unwrap());
+        let sums = lantern_core::release::parse_sha256sums(&http.get_text(sums_url).unwrap().unwrap());
         let asset = release.assets.iter().find(|a| a.name.ends_with("freebsd-x86_64.tar.gz")).unwrap();
         let sha = asset.sha256.clone().or_else(|| sums.iter().find(|(_, n)| *n == asset.name).map(|(h, _)| h.clone())).unwrap();
         let dir = tempfile::tempdir().unwrap();

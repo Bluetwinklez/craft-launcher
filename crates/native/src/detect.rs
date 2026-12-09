@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use artcraft_launcher_core::{CraftApp, InstallSource, Installed, version};
+use lantern_core::{LanternApp, InstallSource, Installed, version};
 
 use crate::manifest::Manifest;
 
@@ -35,9 +35,9 @@ impl Snapshot {
 }
 
 /// What's installed of `app`, best source first.
-pub fn detect(app: &CraftApp, manifest: &Manifest, snapshot: &Snapshot) -> Option<Installed> {
+pub fn detect(app: &LanternApp, manifest: &Manifest, snapshot: &Snapshot) -> Option<Installed> {
     let _ = snapshot;
-    if artcraft_launcher_core::hosted_catalog::community_install(app.id).is_none()
+    if lantern_core::hosted_catalog::community_install(app.id).is_none()
         && let Some(found) = from_manifest(app, manifest)
     {
         return Some(found);
@@ -54,14 +54,14 @@ pub fn detect(app: &CraftApp, manifest: &Manifest, snapshot: &Snapshot) -> Optio
     None
 }
 
-pub(crate) fn from_manifest(app: &CraftApp, manifest: &Manifest) -> Option<Installed> {
+pub(crate) fn from_manifest(app: &LanternApp, manifest: &Manifest) -> Option<Installed> {
     let rec = manifest.apps.get(app.id)?;
     if !rec.path.exists() {
         return None;
     }
     // On macOS the bundle itself is the truth (the app may have updated itself).
     #[cfg(target_os = "macos")]
-    if rec.kind == artcraft_launcher_core::PackageKind::Dmg {
+    if rec.kind == lantern_core::PackageKind::Dmg {
         return macos::read_bundle(app, &rec.path);
     }
     Some(Installed {
@@ -123,19 +123,19 @@ pub(crate) fn appimage_version(name: &str, stems: &[&str]) -> Option<Option<Stri
     if stems.iter().any(|s| base.eq_ignore_ascii_case(s)) {
         return Some(None);
     }
-    let parsed = artcraft_launcher_core::platform::parse_asset_name(&format!("{base}.AppImage"), stems)?;
-    (parsed.kind == artcraft_launcher_core::PackageKind::AppImage && parsed.token.starts_with("linux-")).then_some(Some(parsed.version))
+    let parsed = lantern_core::platform::parse_asset_name(&format!("{base}.AppImage"), stems)?;
+    (parsed.kind == lantern_core::PackageKind::AppImage && parsed.token.starts_with("linux-")).then_some(Some(parsed.version))
 }
 
 /// Who our Windows Installer packages name as their publisher. A community app's names its own
-/// ([`CraftApp::msi_publisher`]).
+/// ([`LanternApp::msi_publisher`]).
 #[cfg_attr(not(windows), allow(dead_code))]
 const PUBLISHER: &str = "Learning Machines LLC";
 
 /// Whether an uninstall entry's `DisplayName` and `Publisher` are `app`'s, under any name its
 /// installers have registered.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn is_installer_entry(app: &CraftApp, display_name: &str, publisher: &str) -> bool {
+fn is_installer_entry(app: &LanternApp, display_name: &str, publisher: &str) -> bool {
     publisher == app.msi_publisher.unwrap_or(PUBLISHER) && app.names().any(|n| n == display_name)
 }
 
@@ -144,7 +144,7 @@ fn is_installer_entry(app: &CraftApp, display_name: &str, publisher: &str) -> bo
 /// root itself, for Program Files and the per-user Programs folder) for each name the app has had,
 /// and in each folder `<stem>.exe` for each stem, current first. Doesn't touch the disk.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn exe_candidates(app: &CraftApp, location: Option<&Path>, program_files: &[PathBuf]) -> Vec<PathBuf> {
+fn exe_candidates(app: &LanternApp, location: Option<&Path>, program_files: &[PathBuf]) -> Vec<PathBuf> {
     let in_program_files = program_files.iter().flat_map(|root| app.names().map(move |n| root.join(n)));
     let dirs = location.map(Path::to_path_buf).into_iter().chain(in_program_files);
     dirs.flat_map(|d| app.stems().map(move |s| d.join(format!("{s}.exe")))).collect()
@@ -153,19 +153,19 @@ fn exe_candidates(app: &CraftApp, location: Option<&Path>, program_files: &[Path
 /// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezLantern`.
 /// Craft apps have no such folder.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn suite_folders(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
-    if app.id != artcraft_launcher_core::catalog::LAUNCHER_ID {
+fn suite_folders(app: &LanternApp, roots: &[PathBuf]) -> Vec<PathBuf> {
+    if app.id != lantern_core::catalog::LAUNCHER_ID {
         return Vec::new();
     }
-    roots.iter().map(|root| root.join("Bluetwinklez").join(artcraft_launcher_core::catalog::LAUNCHER_REGISTRY_NAME)).collect()
+    roots.iter().map(|root| root.join("Bluetwinklez").join(lantern_core::catalog::LAUNCHER_REGISTRY_NAME)).collect()
 }
 
 /// The registry keys an MSI records its install folder in (value `InstallDir`). The launcher's package
 /// keeps its own key, under the publisher name.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn install_dir_keys(app: &CraftApp) -> Vec<String> {
-    if app.id == artcraft_launcher_core::catalog::LAUNCHER_ID {
-        let name = artcraft_launcher_core::catalog::LAUNCHER_REGISTRY_NAME;
+fn install_dir_keys(app: &LanternApp) -> Vec<String> {
+    if app.id == lantern_core::catalog::LAUNCHER_ID {
+        let name = lantern_core::catalog::LAUNCHER_REGISTRY_NAME;
         return vec![format!(r"SOFTWARE\{name}"), format!(r"SOFTWARE\{}\{name}", app.msi_publisher.unwrap_or(PUBLISHER))];
     }
     vec![format!(r"SOFTWARE\{}", app.name)]
@@ -174,7 +174,7 @@ fn install_dir_keys(app: &CraftApp) -> Vec<String> {
 /// Version from `<app> --version` output. Binaries print the machine id (`photocraft 0.7.0`),
 /// the display name (`SoundCraft 0.5.0`), or a former id (`printcraft 0.2.1` for PdfCraft).
 #[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
-fn parse_cli_version(line: &str, app: &CraftApp) -> Option<version::Version> {
+fn parse_cli_version(line: &str, app: &LanternApp) -> Option<version::Version> {
     let line = line.trim();
     for prefix in app.stems().chain(std::iter::once(app.name)) {
         if let Some(rest) = strip_cli_prefix(line, prefix)
@@ -203,10 +203,10 @@ fn strip_cli_prefix<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
 pub mod macos {
     use std::path::{Path, PathBuf};
 
-    use super::{CraftApp, InstallSource, Installed, version};
+    use super::{LanternApp, InstallSource, Installed, version};
 
     /// Where a `.app` might be: the system and the user's Applications folders.
-    pub fn candidates(app: &CraftApp) -> Vec<PathBuf> {
+    pub fn candidates(app: &LanternApp) -> Vec<PathBuf> {
         let home = dirs::home_dir();
         let mut out = Vec::new();
         for name in app.mac_bundle_names() {
@@ -220,12 +220,12 @@ pub mod macos {
     }
 
     /// Finds an installed `.app` bundle for `app` in the standard Applications folders.
-    pub fn detect(app: &CraftApp) -> Option<Installed> {
+    pub fn detect(app: &LanternApp) -> Option<Installed> {
         candidates(app).iter().find_map(|p| read_bundle(app, p))
     }
 
     /// Reads a bundle's `Info.plist`; `None` unless it's really this app.
-    pub fn read_bundle(app: &CraftApp, path: &Path) -> Option<Installed> {
+    pub fn read_bundle(app: &LanternApp, path: &Path) -> Option<Installed> {
         let plist = plist::Value::from_file(path.join("Contents/Info.plist")).ok()?;
         let dict = plist.as_dictionary()?;
         // Its current bundle id or an older one (SolidCraft was ai.storyteller.solidcraft).
@@ -271,13 +271,13 @@ pub mod windows {
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
     use winreg::{HKEY, RegKey};
 
-    use super::{CraftApp, InstallSource, Installed, exe_candidates, install_dir_keys, is_installer_entry, suite_folders, version};
+    use super::{LanternApp, InstallSource, Installed, exe_candidates, install_dir_keys, is_installer_entry, suite_folders, version};
 
     const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
     /// Reads the ProductVersion string from a program's VERSIONINFO, in the first language that
     /// has one, without running the program or any other process.
-    pub fn executable_version(path: &std::path::Path) -> Option<artcraft_launcher_core::version::Version> {
+    pub fn executable_version(path: &std::path::Path) -> Option<lantern_core::version::Version> {
         let path = dunce::canonicalize(path).ok()?;
         let info = winsafe::HVERSIONINFO::GetFileVersionInfo(path.to_str()?).ok()?;
         let listed = info.langs_and_cps().map(<[_]>::to_vec).unwrap_or_default();
@@ -297,7 +297,7 @@ pub mod windows {
     /// An MSI install found in the registry.
     pub struct MsiInstall {
         pub product_code: String,
-        pub version: Option<artcraft_launcher_core::version::Version>,
+        pub version: Option<lantern_core::version::Version>,
         pub exe: Option<PathBuf>,
         /// The context of the uninstall record that named it: the machine's records are per-machine,
         /// the current account's own are per-user.
@@ -311,8 +311,8 @@ pub mod windows {
         if hive == HKEY_CURRENT_USER { crate::install::MsiScope::PerUser } else { crate::install::MsiScope::PerMachine }
     }
 
-    fn community_products(app: &CraftApp) -> Option<Vec<String>> {
-        artcraft_launcher_core::hosted_catalog::community_install(app.id).map(|identity| {
+    fn community_products(app: &LanternApp) -> Option<Vec<String>> {
+        lantern_core::hosted_catalog::community_install(app.id).map(|identity| {
             crate::install::community_msi::related_products(identity).unwrap_or_else(|e| {
                 log::warn!("could not resolve community MSI registration: {e}");
                 Vec::new()
@@ -327,7 +327,7 @@ pub mod windows {
     /// The context every uninstall record of `product_code` places it in, when Windows Installer cannot be
     /// asked. All records are read, not the deduplicated list, so a copy registered both per-user and
     /// per-machine gives no answer and the update stops.
-    pub fn record_scope(app: &CraftApp, product_code: &str) -> Option<crate::install::MsiScope> {
+    pub fn record_scope(app: &LanternApp, product_code: &str) -> Option<crate::install::MsiScope> {
         if !matching_upgrade(community_products(app).as_deref(), product_code) {
             return None;
         }
@@ -350,12 +350,12 @@ pub mod windows {
     /// Whether `location` is the exe the record `product_code` resolves in its own scope. False for
     /// a path that only the launch fallback (`exe_in_any_scope`) found, so an update never takes its
     /// folder from another scope.
-    pub fn location_is_in_record_scope(app: &CraftApp, product_code: &str, location: &str) -> bool {
+    pub fn location_is_in_record_scope(app: &LanternApp, product_code: &str, location: &str) -> bool {
         msi_installs(app).into_iter().find(|m| m.product_code == product_code).and_then(|m| m.exe).is_some_and(|exe| location_text(&exe) == location)
     }
 
     /// Every Windows Installer entry for `app`, newest first.
-    pub fn msi_installs(app: &CraftApp) -> Vec<MsiInstall> {
+    pub fn msi_installs(app: &LanternApp) -> Vec<MsiInstall> {
         let products = community_products(app);
         let mut out = Vec::new();
         for (hive, flags) in UNINSTALL_ROOTS {
@@ -385,7 +385,7 @@ pub mod windows {
     /// The folder the app's MSI remembers for its next upgrade, read from the same registry view as the
     /// uninstall record that named the install. A per-machine record (HKLM) therefore reads HKLM, and a
     /// per-user record (HKCU, dual-scope packages) reads HKCU, so one scope never resolves to the other's folder.
-    fn install_dir(app: &CraftApp, hive: HKEY, flags: u32) -> Option<PathBuf> {
+    fn install_dir(app: &LanternApp, hive: HKEY, flags: u32) -> Option<PathBuf> {
         install_dir_keys(app).into_iter().find_map(|path| {
             let key = RegKey::predef(hive).open_subkey_with_flags(path, KEY_READ | flags).ok()?;
             let dir = key.get_value::<String, _>("InstallDir").ok()?;
@@ -397,7 +397,7 @@ pub mod windows {
     /// folder first, then `App Paths` in the record's hive and registry view, then the usual folders
     /// for that scope (`ArtCraft` suite folder first, then the bare root, for older installs). A
     /// per-machine entry therefore never stands in for a per-user record, or the other way round.
-    fn exe_path(app: &CraftApp, location: Option<PathBuf>, hive: HKEY, flags: u32) -> Option<PathBuf> {
+    fn exe_path(app: &LanternApp, location: Option<PathBuf>, hive: HKEY, flags: u32) -> Option<PathBuf> {
         if let Some(found) = exe_candidates(app, location.as_deref(), &[]).into_iter().find(|p| p.exists()) {
             return Some(found);
         }
@@ -432,7 +432,7 @@ pub mod windows {
     /// Where the exe may be under the given install roots, best first: the launcher's own folder, then
     /// the `ArtCraft` suite folder of each root, then the bare roots (older installs). Not checked on
     /// disk.
-    fn candidates_in_roots(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
+    fn candidates_in_roots(app: &LanternApp, roots: &[PathBuf]) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = suite_folders(app, roots).iter().flat_map(|dir| exe_candidates(app, Some(dir), &[])).collect();
         let mut dirs: Vec<PathBuf> = roots.iter().map(|root| root.join("ArtCraft")).collect();
         dirs.extend(roots.iter().cloned());
@@ -441,17 +441,17 @@ pub mod windows {
     }
 
     /// The first exe under the given install roots.
-    pub(super) fn exe_in_roots(app: &CraftApp, roots: Vec<PathBuf>) -> Option<PathBuf> {
+    pub(super) fn exe_in_roots(app: &LanternApp, roots: Vec<PathBuf>) -> Option<PathBuf> {
         candidates_in_roots(app, &roots).into_iter().find(|p| p.exists())
     }
 
     /// Every exe under the given install roots, in the order `exe_in_roots` prefers them.
-    pub(super) fn exe_all_in_roots(app: &CraftApp, roots: Vec<PathBuf>) -> Vec<PathBuf> {
+    pub(super) fn exe_all_in_roots(app: &LanternApp, roots: Vec<PathBuf>) -> Vec<PathBuf> {
         candidates_in_roots(app, &roots).into_iter().filter(|p| p.exists()).collect()
     }
 
     /// The app's exe directly in `folder`, under any name it has shipped as.
-    pub(super) fn exe_in_folder(app: &CraftApp, folder: &std::path::Path) -> Option<PathBuf> {
+    pub(super) fn exe_in_folder(app: &LanternApp, folder: &std::path::Path) -> Option<PathBuf> {
         exe_candidates(app, Some(folder), &[]).into_iter().find(|p| p.exists())
     }
 
@@ -464,7 +464,7 @@ pub mod windows {
     /// (`location_is_in_record_scope`), and the record's scope is unchanged. Every candidate is
     /// collected and the one whose own version is the record's is chosen, so a leftover older copy in
     /// another scope is not opened under the newer record's version (`pick_candidate`).
-    fn exe_in_any_scope(app: &CraftApp, version: Option<&version::Version>) -> Option<PathBuf> {
+    fn exe_in_any_scope(app: &LanternApp, version: Option<&version::Version>) -> Option<PathBuf> {
         let mut found: Vec<PathBuf> =
             UNINSTALL_ROOTS.into_iter().filter_map(|(hive, flags)| exe_in_folder(app, &install_dir(app, hive, flags)?)).collect();
         let mut roots: Vec<PathBuf> = std::env::var_os("LOCALAPPDATA").map(|local| PathBuf::from(local).join("Programs")).into_iter().collect();
@@ -490,7 +490,7 @@ pub mod windows {
         matching.or_else(|| candidates.first()).cloned()
     }
 
-    pub fn detect(app: &CraftApp) -> Option<Installed> {
+    pub fn detect(app: &LanternApp) -> Option<Installed> {
         let m = msi_installs(app).into_iter().next()?;
         let location = m
             .exe
@@ -516,7 +516,7 @@ pub mod linux {
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
-    use super::{CraftApp, InstallSource, Installed, Snapshot, appimage_version, parse_cli_version, version};
+    use super::{LanternApp, InstallSource, Installed, Snapshot, appimage_version, parse_cli_version, version};
     use crate::packages::{self, Package};
     use crate::process::capture;
 
@@ -524,7 +524,7 @@ pub mod linux {
     /// pacman, Flatpak). Read once per detection pass.
     pub fn packages() -> Vec<Package> {
         let ours = |name: &str| {
-            artcraft_launcher_core::hosted_catalog::apps().iter().any(|a| {
+            lantern_core::hosted_catalog::apps().iter().any(|a| {
                 [InstallSource::Deb, InstallSource::Rpm, InstallSource::Pacman, InstallSource::Flatpak]
                     .iter()
                     .any(|m| crate::packages::candidate_names(a, *m).iter().any(|n| n == name))
@@ -571,7 +571,7 @@ pub mod linux {
                 }
                 // Bundles built from a release tarball often list no version: ask Flatpak directly.
                 for (id, version, _, installation) in flatpaks.iter_mut().filter(|(id, v, _, _)| {
-                    v.is_empty() && artcraft_launcher_core::hosted_catalog::apps().iter().any(|a| a.bundle_ids().any(|b| b == *id))
+                    v.is_empty() && lantern_core::hosted_catalog::apps().iter().any(|a| a.bundle_ids().any(|b| b == *id))
                 }) {
                     let scope_arg = packages::flatpak_scope(if scope.is_empty() { installation.as_deref() } else { Some("user") });
                     let info_args = ["info", &scope_arg, &arch, id];
@@ -622,7 +622,7 @@ pub mod linux {
 
     /// AppImages of `app` in `dirs`, newest first (unknown versions last; earlier folders win
     /// ties).
-    pub fn appimages_in(app: &CraftApp, dirs: &[PathBuf]) -> Vec<(PathBuf, Option<version::Version>)> {
+    pub fn appimages_in(app: &LanternApp, dirs: &[PathBuf]) -> Vec<(PathBuf, Option<version::Version>)> {
         let stems: Vec<&str> = app.stems().collect();
         let mut out: Vec<(PathBuf, Option<version::Version>)> = Vec::new();
         for dir in dirs {
@@ -650,14 +650,14 @@ pub mod linux {
     }
 
     /// AppImages of `app` in any of the usual folders, newest first.
-    pub fn appimages(app: &CraftApp) -> Vec<(PathBuf, Option<version::Version>)> {
+    pub fn appimages(app: &LanternApp) -> Vec<(PathBuf, Option<version::Version>)> {
         appimages_in(app, &appimage_dirs())
     }
 
     /// How the app is installed, in this order: an AppImage the launcher put down, a package
     /// (deb, rpm, pacman or Flatpak), a package the launcher knows no name for but which owns the
     /// app's binary ([`owned_install`]), else a binary found on disk.
-    pub fn detect(app: &CraftApp, snapshot: &Snapshot) -> Option<Installed> {
+    pub fn detect(app: &LanternApp, snapshot: &Snapshot) -> Option<Installed> {
         if let Some((path, version)) = appimages(app).into_iter().next() {
             return Some(appimage_install(app, path, version, |bin, app| {
                 let (program, args) = appimage_probe_command(bin, crate::process::in_sandbox())?;
@@ -702,10 +702,10 @@ pub mod linux {
     /// package database owns an AppImage, so unlike [`owned_install`] (#1298) there is nothing
     /// to ask instead: this is the same last resort as [`detect_system_install`].
     pub(crate) fn appimage_install(
-        app: &CraftApp,
+        app: &LanternApp,
         path: PathBuf,
         version: Option<version::Version>,
-        probe: impl FnOnce(&Path, &CraftApp) -> Option<version::Version>,
+        probe: impl FnOnce(&Path, &LanternApp) -> Option<version::Version>,
     ) -> Installed {
         let version = version.or_else(|| probe(&path, app));
         Installed {
@@ -731,7 +731,7 @@ pub mod linux {
     /// that happens the binary is never run to learn a version — `--version` starts apps that
     /// don't support the flag (#1298) — so the package database is asked which package owns the
     /// file, and the install is reported under that manager with the package's own version.
-    fn owned_install(app: &CraftApp) -> Option<Installed> {
+    fn owned_install(app: &LanternApp) -> Option<Installed> {
         let bin = find_binary(app.id)?;
         let owned =
             [owned_by_dpkg(&bin), owned_by_rpm(&bin), has_pacman_db().then(|| owned_by_pacman(&bin)).flatten()].into_iter().flatten().next()?;
@@ -773,7 +773,7 @@ pub mod linux {
     /// unlisted package name, or a sandbox that can't see them) but its binary is there. It is
     /// reported as a system binary: the launcher can open it but leaves updating and removing it
     /// to whatever installed it, since it can't tell which package manager that was.
-    fn detect_system_install(app: &CraftApp) -> Option<Installed> {
+    fn detect_system_install(app: &LanternApp) -> Option<Installed> {
         let bin = find_binary(app.id)?;
         Some(Installed {
             version: binary_version(&bin, app),
@@ -795,7 +795,7 @@ pub mod linux {
 
     /// The version `bin --version` prints, or `None` when it can't be started, doesn't finish
     /// within 5 seconds (it is then killed), exits with an error, or prints no version.
-    pub(crate) fn binary_version(bin: &Path, app: &CraftApp) -> Option<version::Version> {
+    pub(crate) fn binary_version(bin: &Path, app: &LanternApp) -> Option<version::Version> {
         let out = crate::process::capture(bin.to_str()?, &["--version"], Duration::from_secs(5))?;
         parse_cli_version(out.trim(), app)
     }
@@ -806,9 +806,9 @@ pub mod freebsd {
     use std::path::Path;
     use std::time::Duration;
 
-    use super::{CraftApp, InstallSource, Installed, parse_cli_version, version};
+    use super::{LanternApp, InstallSource, Installed, parse_cli_version, version};
 
-    pub fn detect(app: &CraftApp) -> Option<Installed> {
+    pub fn detect(app: &LanternApp) -> Option<Installed> {
         let bin = Path::new("/usr/local/bin").join(app.id);
         if !bin.exists() {
             return None;
@@ -825,7 +825,7 @@ pub mod freebsd {
     }
 
     /// `<app> --version` prints `<app> 0.5.0 (sha, date)`.
-    fn binary_version(bin: &Path, app: &CraftApp) -> Option<version::Version> {
+    fn binary_version(bin: &Path, app: &LanternApp) -> Option<version::Version> {
         let out = crate::process::capture(bin.to_str()?, &["--version"], Duration::from_secs(5))?;
         parse_cli_version(out.trim(), app)
     }
@@ -837,8 +837,8 @@ mod linux_tests {
 
     #[test]
     fn renamed_appimage_reports_its_cli_version_and_offers_the_update() {
-        use artcraft_launcher_core::status::{AppStatus, Latest, status};
-        let app = CraftApp::by_id("photocraft").unwrap();
+        use lantern_core::status::{AppStatus, Latest, status};
+        let app = LanternApp::by_id("photocraft").unwrap();
         let installed = linux::appimage_install(app, PathBuf::from("/tmp/My Apps/photocraft.appimage"), None, |_, app| {
             parse_cli_version("photocraft 0.7.0 (792616159, 2026-10-11)", app)
         });
@@ -849,7 +849,7 @@ mod linux_tests {
 
     #[test]
     fn known_appimage_versions_skip_the_probe_and_failed_probes_stay_unknown() {
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let known = linux::appimage_install(app, PathBuf::from("photocraft-0.7.0-linux-x86_64.AppImage"), version::parse("0.7.0"), |_, _| {
             panic!("release filename already gives the version")
         });
@@ -872,7 +872,7 @@ mod linux_tests {
     #[test]
     fn ours_filter_matches_rpm_packages() {
         let ours = |name: &str| {
-            artcraft_launcher_core::hosted_catalog::apps().iter().any(|a| {
+            lantern_core::hosted_catalog::apps().iter().any(|a| {
                 [InstallSource::Deb, InstallSource::Rpm, InstallSource::Pacman, InstallSource::Flatpak]
                     .iter()
                     .any(|m| crate::packages::candidate_names(a, *m).iter().any(|n| n == name))
@@ -897,7 +897,7 @@ mod linux_tests {
     /// `linux::binary_version` on a script the test just wrote. Another test thread that forks
     /// while the script is still open for writing holds that descriptor until it execs, and running
     /// the script in that window fails with ETXTBSY ("Text file busy"), so a miss is retried.
-    fn binary_version_of_new_script(bin: &Path, app: &CraftApp) -> Option<version::Version> {
+    fn binary_version_of_new_script(bin: &Path, app: &LanternApp) -> Option<version::Version> {
         for _ in 0..20 {
             if let Some(v) = linux::binary_version(bin, app) {
                 return Some(v);
@@ -909,7 +909,7 @@ mod linux_tests {
 
     #[test]
     fn reads_binary_version_from_cli() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
         let temp_dir = tempfile::tempdir().unwrap();
         let bin = temp_dir.path().join("photocraft");
         std::fs::write(&bin, "#!/bin/sh\necho 'photocraft 0.6.0 (0c72d9542, 2026-10-10)'\n").unwrap();
@@ -930,15 +930,15 @@ mod linux_tests {
             bin
         };
         let sound = write("soundcraft", "#!/bin/sh\necho 'SoundCraft 0.5.0'\n");
-        assert_eq!(binary_version_of_new_script(&sound, CraftApp::by_id("soundcraft").unwrap()).unwrap().to_string(), "0.5.0");
+        assert_eq!(binary_version_of_new_script(&sound, LanternApp::by_id("soundcraft").unwrap()).unwrap().to_string(), "0.5.0");
         let pdf = write("pdfcraft", "#!/bin/sh\necho 'printcraft 0.2.1'\n");
-        assert_eq!(binary_version_of_new_script(&pdf, CraftApp::by_id("pdfcraft").unwrap()).unwrap().to_string(), "0.2.1");
+        assert_eq!(binary_version_of_new_script(&pdf, LanternApp::by_id("pdfcraft").unwrap()).unwrap().to_string(), "0.2.1");
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use artcraft_launcher_core::SUITE;
+    use lantern_core::SUITE;
 
     use super::*;
 
@@ -1165,8 +1165,8 @@ mod tests {
 
     #[test]
     fn parse_cli_version_accepts_id_display_name_and_former_id() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         assert_eq!(parse_cli_version("photocraft 0.7.0 (dev build)", photo).unwrap().to_string(), "0.7.0");
         assert_eq!(parse_cli_version("PhotoCraft 0.5.0", photo).unwrap().to_string(), "0.5.0");
         assert_eq!(parse_cli_version("printcraft 0.2.1", pdf).unwrap().to_string(), "0.2.1");
@@ -1177,7 +1177,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn finds_appimages_in_every_folder_newest_first() {
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let root = tempfile::tempdir().unwrap();
         let (apps, gear, bin) = (root.path().join("Applications"), root.path().join("AppImages"), root.path().join("bin"));
         for d in [&apps, &gear, &bin] {
@@ -1208,19 +1208,19 @@ mod tests {
 
     #[test]
     fn pdfcraft_matches_its_former_printcraft_installer_name() {
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         assert!(is_installer_entry(pdf, "PrintCraft", LEARNING_MACHINES), "a PrintCraft entry from {LEARNING_MACHINES} should be PdfCraft's");
     }
 
     #[test]
     fn pdfcraft_still_matches_its_own_installer_name() {
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         assert!(is_installer_entry(pdf, "PdfCraft", LEARNING_MACHINES));
     }
 
     #[test]
     fn printcraft_entries_match_nothing_else() {
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         assert!(!is_installer_entry(pdf, "PrintCraft", "Some Other Publisher"));
         assert!(!is_installer_entry(pdf, "PhotoCraft", LEARNING_MACHINES));
         for a in SUITE.iter().filter(|a| a.id != "pdfcraft") {
@@ -1230,8 +1230,8 @@ mod tests {
 
     #[test]
     fn community_msi_matches_its_catalog_publisher_only() {
-        let official = CraftApp::by_id("pdfcraft").unwrap();
-        let app = CraftApp { name: "ExampleCraft", msi_publisher: Some("Example Publisher"), former_names: &[], ..*official };
+        let official = LanternApp::by_id("pdfcraft").unwrap();
+        let app = LanternApp { name: "ExampleCraft", msi_publisher: Some("Example Publisher"), former_names: &[], ..*official };
         assert!(is_installer_entry(&app, "ExampleCraft", "Example Publisher"));
         assert!(!is_installer_entry(&app, "ExampleCraft", LEARNING_MACHINES));
         assert!(!is_installer_entry(official, official.name, "Example Publisher"));
@@ -1239,7 +1239,7 @@ mod tests {
 
     #[test]
     fn pdfcraft_exe_is_sought_under_every_name_it_has_shipped_as() {
-        let pdf = CraftApp::by_id("pdfcraft").unwrap();
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
         let location = PathBuf::from(r"D:\Apps\PrintCraft");
         let roots = roots();
         let mut want = vec![location.join("pdfcraft.exe"), location.join("printcraft.exe")];
@@ -1275,7 +1275,7 @@ mod tests {
     #[test]
     fn an_exe_in_the_suite_folder_of_any_root_is_found() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = CraftApp::by_id("deckcraft").unwrap();
+        let deck = LanternApp::by_id("deckcraft").unwrap();
         let folder = dir.path().join("ArtCraft").join("DeckCraft");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("deckcraft.exe"), "x").unwrap();
@@ -1289,7 +1289,7 @@ mod tests {
     #[test]
     fn an_exe_in_a_custom_recorded_folder_is_found() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = CraftApp::by_id("deckcraft").unwrap();
+        let deck = LanternApp::by_id("deckcraft").unwrap();
         let custom = dir.path().join("My Slides");
         std::fs::create_dir_all(&custom).unwrap();
         assert_eq!(windows::exe_in_folder(deck, &custom), None);
@@ -1320,7 +1320,7 @@ mod tests {
     #[test]
     fn every_root_is_searched_for_a_version_match() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = CraftApp::by_id("deckcraft").unwrap();
+        let deck = LanternApp::by_id("deckcraft").unwrap();
         let (a, b) = (dir.path().join("a"), dir.path().join("b"));
         let exes: Vec<PathBuf> = [&a, &b].iter().map(|r| r.join("ArtCraft").join("DeckCraft").join("deckcraft.exe")).collect();
         for exe in &exes {
@@ -1336,18 +1336,18 @@ mod tests {
     fn the_launcher_msi_installs_to_its_publisher_folder_and_the_apps_do_not() {
         let roots = roots();
         let want: Vec<PathBuf> = roots.iter().map(|root| root.join("Bluetwinklez").join("Lantern")).collect();
-        assert_eq!(suite_folders(&artcraft_launcher_core::catalog::LAUNCHER, &roots), want);
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        assert_eq!(suite_folders(&lantern_core::catalog::LAUNCHER, &roots), want);
+        let photo = LanternApp::by_id("photocraft").unwrap();
         assert!(suite_folders(photo, &roots).is_empty());
     }
 
     #[test]
     fn the_launcher_records_its_folder_under_the_publisher_key() {
         assert_eq!(
-            install_dir_keys(&artcraft_launcher_core::catalog::LAUNCHER),
+            install_dir_keys(&lantern_core::catalog::LAUNCHER),
             [r"SOFTWARE\Lantern".to_string(), r"SOFTWARE\Bluetwinklez\Lantern".to_string()]
         );
-        let photo = CraftApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photocraft").unwrap();
         assert_eq!(install_dir_keys(photo), [r"SOFTWARE\PhotoCraft".to_string()]);
     }
 }

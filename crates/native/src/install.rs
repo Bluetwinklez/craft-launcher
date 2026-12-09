@@ -23,10 +23,10 @@
 
 use std::path::{Path, PathBuf};
 
-use artcraft_launcher_core::Arch;
-use artcraft_launcher_core::protocol::{CANCELLED, INSTALL_CANCELLED, InstallLocations, JobPhase};
-use artcraft_launcher_core::release::{self, Asset, Release};
-use artcraft_launcher_core::{CraftApp, InstallSource, Installed, PackageKind, version};
+use lantern_core::Arch;
+use lantern_core::protocol::{CANCELLED, INSTALL_CANCELLED, InstallLocations, JobPhase};
+use lantern_core::release::{self, Asset, Release};
+use lantern_core::{LanternApp, InstallSource, Installed, PackageKind, version};
 
 use crate::http::{Http, Stop, Transfer};
 use crate::manifest::Record;
@@ -141,7 +141,7 @@ fn downgrade_is_safe(downgrade: Option<Downgrade<'_>>, kind: PackageKind, existi
 /// result (portable ZIP, AppImage, macOS bundle, tarball); MSI installs are found in the registry.
 /// `previous` is the launcher's record of the copy being replaced, if it installed it.
 pub fn install(
-    app: &CraftApp,
+    app: &LanternApp,
     release: &Release,
     asset: &Asset,
     kind: PackageKind,
@@ -159,7 +159,7 @@ type RecordCommit<'a> = Option<&'a mut dyn FnMut(&Record) -> Result<(), String>>
 /// downloaded skips the line.
 #[allow(clippy::too_many_arguments)]
 pub fn install_at(
-    app: &CraftApp,
+    app: &LanternApp,
     release: &Release,
     asset: &Asset,
     kind: PackageKind,
@@ -188,7 +188,7 @@ pub(crate) fn install_nightly_at(
     still_selected: &dyn Fn() -> Result<(), String>,
 ) -> Result<Option<Record>, String> {
     let profile = verified.adapter();
-    let app = CraftApp::by_id(profile.app()).ok_or("The nightly profile has no known app.")?;
+    let app = LanternApp::by_id(profile.app()).ok_or("The nightly profile has no known app.")?;
     let request = InstallRequest {
         app,
         release: verified.release(),
@@ -203,13 +203,13 @@ pub(crate) fn install_nightly_at(
 }
 
 struct InstallRequest<'a> {
-    app: &'a CraftApp,
+    app: &'a LanternApp,
     release: &'a Release,
     asset: &'a Asset,
     kind: PackageKind,
     existing: Option<&'a Installed>,
     previous: Option<&'a Record>,
-    signature: Option<&'a artcraft_launcher_core::nightly::Download>,
+    signature: Option<&'a lantern_core::nightly::Download>,
     /// Asked after the download turn, before any package request (Nightly only).
     still_selected: Option<&'a dyn Fn() -> Result<(), String>>,
 }
@@ -222,10 +222,10 @@ fn install_at_with_profile(
     #[allow(unused_variables)] lease: Option<&crate::nightly_transaction::Lease>,
 ) -> Result<Option<Record>, String> {
     let InstallRequest { app, release, asset, kind, existing, previous, signature, still_selected } = request;
-    if artcraft_launcher_core::hosted_catalog::is_retired(app.id) {
+    if lantern_core::hosted_catalog::is_retired(app.id) {
         return Err("This application was removed from the signed catalog. The existing copy can be opened or removed.".into());
     }
-    let community = artcraft_launcher_core::hosted_catalog::community_install(app.id);
+    let community = lantern_core::hosted_catalog::community_install(app.id);
     if let Some(identity) = community {
         if !cfg!(all(windows, target_arch = "x86_64")) || kind != PackageKind::Msi {
             return Err("Community applications require a Windows x64 MSI.".into());
@@ -567,8 +567,8 @@ fn install_at_with_profile(
 }
 
 fn admit_community_release(
-    app: &CraftApp,
-    identity: &artcraft_launcher_core::hosted_catalog::CommunityInstall,
+    app: &LanternApp,
+    identity: &lantern_core::hosted_catalog::CommunityInstall,
     release: &Release,
     asset: &Asset,
 ) -> Result<(), String> {
@@ -602,14 +602,14 @@ fn admit_community_release(
 /// bypassing the guard and recording a false installed version (finding: version not bound to the
 /// release). We require the version encoded in the asset filename and the release tag embedded in
 /// the download URL to agree with the release version before any bytes are fetched.
-pub(crate) fn bind_artifact_version(app: &CraftApp, release: &Release, asset: &Asset) -> Result<(), String> {
+pub(crate) fn bind_artifact_version(app: &LanternApp, release: &Release, asset: &Asset) -> Result<(), String> {
     let mismatch = || format!("{}'s download does not match the advertised version {}.", app.name, release.version_label());
     let release_version = release.version.as_ref();
 
     // The version in the asset filename (`<stem>-<version>-<os>-<arch>.<ext>`), when it carries one.
     let stems: Vec<&str> = app.stems().collect();
     if let Some(release_version) = release_version
-        && let Some(parsed) = artcraft_launcher_core::platform::parse_asset_name(&asset.name, &stems)
+        && let Some(parsed) = lantern_core::platform::parse_asset_name(&asset.name, &stems)
         && version::parse(&parsed.version).as_ref() != Some(release_version)
     {
         return Err(mismatch());
@@ -636,7 +636,7 @@ pub(crate) fn bind_artifact_version(app: &CraftApp, release: &Release, asset: &A
 /// What a new install would write over: something already at its destination that the launcher
 /// didn't put there.
 pub fn occupied(
-    app: &CraftApp,
+    app: &LanternApp,
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))] asset: &Asset,
     kind: PackageKind,
     existing: Option<&Installed>,
@@ -665,7 +665,7 @@ pub fn occupied(
 /// record's own scope. A path found by the launch-only fallback, in another scope, is never passed
 /// to the installer: the update then keeps the record's context and the package's own folder.
 #[cfg(windows)]
-fn msi_update_folder(app: &CraftApp, kind: PackageKind, existing: Option<&Installed>, destination: Option<PathBuf>) -> Option<PathBuf> {
+fn msi_update_folder(app: &LanternApp, kind: PackageKind, existing: Option<&Installed>, destination: Option<PathBuf>) -> Option<PathBuf> {
     match existing {
         Some(inst) if kind == PackageKind::Msi && inst.source == InstallSource::Msi => {
             let in_scope = inst.package.as_deref().is_some_and(|code| crate::detect::windows::location_is_in_record_scope(app, code, &inst.location));
@@ -683,7 +683,7 @@ fn keep_if_in_scope(destination: Option<PathBuf>, in_scope: bool) -> Option<Path
 /// The folder a new copy goes in: beside the launcher's copy it replaces, else the user's choice,
 /// else the platform default (`None`). macOS updates find their bundle's folder themselves.
 fn destination(
-    app: &CraftApp,
+    app: &LanternApp,
     kind: PackageKind,
     existing: Option<&Installed>,
     previous: Option<&Record>,
@@ -844,7 +844,7 @@ fn record(version: &str, kind: PackageKind, path: PathBuf, files: Vec<PathBuf>, 
 ///
 /// Returns an empty `Vec` when `app` is already installed outside the launcher (such as an AUR
 /// or repository Arch package) and must not be updated or replaced by the launcher.
-pub fn choose_kinds(app: &CraftApp, existing: Option<&Installed>, record: Option<&Record>, preferred: &[PackageKind]) -> Vec<PackageKind> {
+pub fn choose_kinds(app: &LanternApp, existing: Option<&Installed>, record: Option<&Record>, preferred: &[PackageKind]) -> Vec<PackageKind> {
     choose_kinds_on(app, existing, record, preferred, &SystemKinds::now())
 }
 
@@ -868,7 +868,7 @@ impl SystemKinds {
 
 /// [`choose_kinds`] on what `system` can install, without asking it again.
 pub fn choose_kinds_on(
-    app: &CraftApp,
+    app: &LanternApp,
     existing: Option<&Installed>,
     record: Option<&Record>,
     preferred: &[PackageKind],
@@ -878,7 +878,7 @@ pub fn choose_kinds_on(
 }
 
 pub(crate) fn choose_kinds_with(
-    app: &CraftApp,
+    app: &LanternApp,
     existing: Option<&Installed>,
     record: Option<&Record>,
     preferred: &[PackageKind],
@@ -964,7 +964,7 @@ fn can_pacman() -> bool {
 /// release names it by the bundle id (`ai.storyteller.<app>`), which no AUR package uses
 /// (they are `<app>`, `<app>-bin` and `<app>-git`), so an AUR helper never mistakes it
 /// for one of its own and rebuilds it from source.
-pub fn is_release_arch_package(app: &CraftApp, installed: &Installed) -> bool {
+pub fn is_release_arch_package(app: &LanternApp, installed: &Installed) -> bool {
     installed.source == InstallSource::Pacman && installed.package.as_deref() == Some(&app.bundle_id())
 }
 
@@ -985,7 +985,7 @@ pub fn available_kinds() -> Vec<PackageKind> {
 /// Waits for this job's turn to download ([`DOWNLOADS`]), unless every file it needs is already
 /// here from an earlier try (that only needs checking). `asset` is the file being installed; a
 /// downgrade that puts back the installed version also fetches that version's package.
-fn download_turn(app: &CraftApp, asset: &Asset, job: &mut Job<'_>) -> Result<Option<crate::downloads::Turn<'static>>, String> {
+fn download_turn(app: &LanternApp, asset: &Asset, job: &mut Job<'_>) -> Result<Option<crate::downloads::Turn<'static>>, String> {
     let here = |asset: &Asset| crate::http::finished(&download_path(job.paths, asset), asset.size);
     let put_back_here = match job.downgrade {
         Some(Downgrade::Reinstall { asset, .. }) => here(asset),
@@ -1057,18 +1057,18 @@ fn published_checksum(release: &Release, asset: &Asset, http: &Http) -> Result<O
 /// through pacman like any system package, but updated by whatever they came from: a system
 /// update for a repository package (Omarchy's, Chaotic-AUR, ...), the user's AUR helper (which
 /// builds as the user and can't run behind the password prompt) for anything else.
-pub fn managed_elsewhere(app: &CraftApp, installed: &Installed, uninstall: bool) -> Option<String> {
+pub fn managed_elsewhere(app: &LanternApp, installed: &Installed, uninstall: bool) -> Option<String> {
     managed_elsewhere_with(app, installed, uninstall, pacman_repo)
 }
 
 /// Whether the launcher leaves `installed` to whatever installed it, as [`managed_elsewhere`]
 /// says, without asking pacman which repository to name in the message: for a question that only
 /// needs the answer, such as whether an update can be installed.
-pub fn is_managed_elsewhere(app: &CraftApp, installed: &Installed) -> bool {
+pub fn is_managed_elsewhere(app: &LanternApp, installed: &Installed) -> bool {
     managed_elsewhere_with(app, installed, false, |_| None).is_some()
 }
 
-fn managed_elsewhere_with(app: &CraftApp, installed: &Installed, uninstall: bool, repo_fn: impl Fn(&str) -> Option<String>) -> Option<String> {
+fn managed_elsewhere_with(app: &LanternApp, installed: &Installed, uninstall: bool, repo_fn: impl Fn(&str) -> Option<String>) -> Option<String> {
     match installed.source {
         InstallSource::Pacman if !uninstall && !is_release_arch_package(app, installed) => {
             let pkg = installed.package.clone().unwrap_or_else(|| app.id.to_string());
@@ -1087,7 +1087,7 @@ fn managed_elsewhere_with(app: &CraftApp, installed: &Installed, uninstall: bool
 
 /// How to update an Arch package the launcher doesn't own: `repo` is the sync repository it
 /// comes from, or `None` for a foreign (AUR) package.
-fn pacman_update_hint(app: &CraftApp, pkg: &str, repo: Option<&str>) -> String {
+fn pacman_update_hint(app: &LanternApp, pkg: &str, repo: Option<&str>) -> String {
     let helper = ["paru", "yay"].into_iter().find(|h| which(h).is_some());
     let cmd = match helper {
         Some(h) => format!("{h} -S {pkg}"),
@@ -1129,7 +1129,7 @@ fn parse_pacman_repo(si: &str) -> Option<String> {
 /// Removes an installed copy. `phase` hears when the removal has to wait for another install;
 /// `stop` cancels it while it waits.
 pub fn uninstall(
-    app: &CraftApp,
+    app: &LanternApp,
     installed: &Installed,
     record: Option<&Record>,
     paths: &Paths,
@@ -1179,7 +1179,7 @@ pub fn uninstall(
 /// Deletes an AppImage, the menu entry and icon the launcher wrote for it, and the menu entry
 /// the app may have written for itself on first run.
 #[cfg(target_os = "linux")]
-fn remove_appimage(app: &CraftApp, path: &Path, record: Option<&Record>) -> Result<(), String> {
+fn remove_appimage(app: &LanternApp, path: &Path, record: Option<&Record>) -> Result<(), String> {
     if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("AppImage")) || !path.is_file() {
         return Err(format!("{} isn't an AppImage, so it was left alone", path.display()));
     }
@@ -1196,21 +1196,21 @@ fn remove_appimage(app: &CraftApp, path: &Path, record: Option<&Record>) -> Resu
 }
 
 /// Starts an installed app with `args` (the user's launch flags) on its command line.
-pub fn launch(app: &CraftApp, installed: &Installed, paths: &Paths, args: &[String]) -> Result<(), String> {
+pub fn launch(app: &LanternApp, installed: &Installed, paths: &Paths, args: &[String]) -> Result<(), String> {
     if let Some(notice) = launch_with_notice(app, installed, paths, args)? {
         log::warn!("{notice}");
     }
     Ok(())
 }
 
-pub(crate) fn launch_with_notice(app: &CraftApp, installed: &Installed, paths: &Paths, args: &[String]) -> Result<Option<&'static str>, String> {
+pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths: &Paths, args: &[String]) -> Result<Option<&'static str>, String> {
     let _ = paths;
     let path = Path::new(&installed.location);
-    // Every app is told where the shared version-choice file is (see `craft_update::pins`), so
+    // Every app is told where the shared version-choice file is (see `lantern_update::pins`), so
     // it finds it even when its own data folder points elsewhere: a redirected home, a sandbox,
     // or a launcher whose data folder moved.
-    let pins = craft_update::pins::Pins::default_path();
-    let env: Vec<(&str, &std::ffi::OsStr)> = pins.iter().map(|p| (craft_update::pins::PATH_ENV, p.as_os_str())).collect();
+    let pins = lantern_update::pins::Pins::default_path();
+    let env: Vec<(&str, &std::ffi::OsStr)> = pins.iter().map(|p| (lantern_update::pins::PATH_ENV, p.as_os_str())).collect();
     #[cfg(target_os = "linux")]
     let mut notice = None;
     #[cfg(not(target_os = "linux"))]
@@ -1381,7 +1381,7 @@ fn single_top_folder(dir: &Path) -> Result<PathBuf, String> {
 
 /// The app binary inside an unpacked archive: `bin/<id>`, `<id>` or `<id>.exe`.
 #[allow(dead_code)]
-fn find_binary(root: &Path, app: &CraftApp) -> Option<PathBuf> {
+fn find_binary(root: &Path, app: &LanternApp) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{}.exe", app.id) } else { app.id.to_string() };
     [root.join("bin").join(&exe), root.join(&exe)].into_iter().find(|p| p.is_file())
 }
@@ -1492,7 +1492,7 @@ fn turn<'a>(phase: &'a mut dyn FnMut(JobPhase), working: JobPhase) -> impl FnMut
 /// For [`INSTALLER`]: whether the user cancelled the job while it waits.
 #[cfg(any(target_os = "linux", windows))]
 fn cancelled(stop: &Stop) -> impl Fn() -> bool + '_ {
-    || stop.check().is_err_and(|e| e == artcraft_launcher_core::protocol::CANCELLED)
+    || stop.check().is_err_and(|e| e == lantern_core::protocol::CANCELLED)
 }
 
 #[cfg(target_os = "linux")]
@@ -1500,11 +1500,11 @@ pub(crate) mod linux {
     use std::ffi::{OsStr, OsString};
     use std::os::unix::fs::PermissionsExt;
 
-    use artcraft_launcher_core::distro;
-    use artcraft_launcher_core::protocol::CANCELLED;
+    use lantern_core::distro;
+    use lantern_core::protocol::CANCELLED;
 
     use super::{
-        CraftApp, INSTALLER, InstallSource, Installed, JobPhase, PackageKind, Path, PathBuf, Paths, Record, SHARED_CALL, SYSTEM_BIN_DIRS, Stop,
+        LanternApp, INSTALLER, InstallSource, Installed, JobPhase, PackageKind, Path, PathBuf, Paths, Record, SHARED_CALL, SYSTEM_BIN_DIRS, Stop,
         cancelled, find_in, pkexec, process, run_as_root, swap_into_place, tree, turn,
     };
 
@@ -1720,7 +1720,7 @@ pub(crate) mod linux {
         }
     }
 
-    pub fn remove_package(app: &CraftApp, installed: &Installed, stop: &Stop, phase: &mut dyn FnMut(JobPhase)) -> Result<(), String> {
+    pub fn remove_package(app: &LanternApp, installed: &Installed, stop: &Stop, phase: &mut dyn FnMut(JobPhase)) -> Result<(), String> {
         let mut remove = |command: &[&str], package: &str| as_root(&SYSTEM, command, OsStr::new(package), None, stop, phase, JobPhase::Removing);
         let package = installed.package.as_deref().unwrap_or(app.id);
         match installed.source {
@@ -1756,7 +1756,7 @@ pub(crate) mod linux {
     }
 
     /// Configure signature verification for a bundle-created ArtCraft OCI origin.
-    pub fn configure_bundle_lookaside(app: &CraftApp, installation: Option<&str>) {
+    pub fn configure_bundle_lookaside(app: &LanternApp, installation: Option<&str>) {
         let scope = installation.map_or_else(|| "--user".to_string(), |name| crate::packages::flatpak_scope(Some(name)));
         let id = app.bundle_id();
         let Some(origin) = process::capture_flatpak(&["info", &scope, "--show-origin", &id], std::time::Duration::from_secs(10)) else { return };
@@ -1780,7 +1780,7 @@ pub(crate) mod linux {
 
     /// Updates an installed Flatpak from its remote repository (such as FlatPark).
     pub fn update_flatpak_app(
-        app: &CraftApp,
+        app: &LanternApp,
         id: &str,
         installation: Option<&str>,
         origin: Option<&str>,
@@ -1832,8 +1832,8 @@ pub(crate) mod linux {
     }
 
     /// The older Flatpak id `app` was found under before an update, if it's one of its own
-    /// ([`CraftApp::former_bundles`]) and not the current id.
-    pub(crate) fn former_flatpak<'a>(app: &CraftApp, existing: Option<&'a Installed>) -> Option<&'a str> {
+    /// ([`LanternApp::former_bundles`]) and not the current id.
+    pub(crate) fn former_flatpak<'a>(app: &LanternApp, existing: Option<&'a Installed>) -> Option<&'a str> {
         let old = existing.filter(|i| i.source == InstallSource::Flatpak)?.package.as_deref()?;
         (old != app.bundle_id() && app.former_bundles.contains(&old)).then_some(old)
     }
@@ -1842,7 +1842,7 @@ pub(crate) mod linux {
     /// that old copy, which would otherwise come back once the new one is removed. Its data
     /// folder (`~/.var/app/<old id>`) stays: the new app copies its settings from there on its
     /// first launch.
-    pub fn retire_former_flatpak(app: &CraftApp, existing: Option<&Installed>) {
+    pub fn retire_former_flatpak(app: &LanternApp, existing: Option<&Installed>) {
         let Some(old) = former_flatpak(app, existing) else { return };
         for scope in ["--user", "--system"] {
             if process::flatpak_command().args(["uninstall", scope, "-y", "--noninteractive", old]).status().is_ok_and(|s| s.success()) {
@@ -1894,14 +1894,14 @@ pub(crate) mod linux {
     /// Flatpak launcher when the host has no usable Flatpak: the app then runs inside the
     /// sandbox instead of on the host. `bin` and `share` are swapped in one at a time, so an
     /// update leaves the app's own `home/` beside them untouched.
-    pub fn install_tree(app: &CraftApp, file: &Path, paths: &Paths) -> Result<PathBuf, String> {
+    pub fn install_tree(app: &LanternApp, file: &Path, paths: &Paths) -> Result<PathBuf, String> {
         let staged = paths.cache.join(format!("{}.new", app.id));
         let result = unpack_tree(app, file, &staged, paths);
         let _ = std::fs::remove_dir_all(&staged);
         result
     }
 
-    fn unpack_tree(app: &CraftApp, file: &Path, staged: &Path, paths: &Paths) -> Result<PathBuf, String> {
+    fn unpack_tree(app: &LanternApp, file: &Path, staged: &Path, paths: &Paths) -> Result<PathBuf, String> {
         let tree = tree::unpack(app, file, staged)?;
         // Verify tree root is strictly within staged and is not a symlink (CWE-59).
         let rel_tree = tree.strip_prefix(staged).map_err(|_| "staging layout escapes staging".to_string())?;
@@ -1963,7 +1963,7 @@ pub(crate) mod linux {
     /// Removes a tree the launcher unpacked in [`install_tree`], keeping the app's `home/`: the
     /// settings and projects in it are the user's, not the installer's. Only the two folders the
     /// launcher put there are removed, and only inside the launcher's own apps folder.
-    pub fn remove_tree(app: &CraftApp, paths: &Paths) -> Result<(), String> {
+    pub fn remove_tree(app: &LanternApp, paths: &Paths) -> Result<(), String> {
         let root = paths.apps().join(app.id);
         let mut removed = false;
         for dir in ["bin", "share"] {
@@ -1989,21 +1989,21 @@ pub(crate) mod linux {
     }
 
     /// The app's 128 px icon, as bundled in `assets/app-icons`.
-    fn icon_png(app: &CraftApp) -> Option<&'static [u8]> {
-        artcraft_launcher_core::catalog::app_icon_png(app.id)
+    fn icon_png(app: &LanternApp) -> Option<&'static [u8]> {
+        lantern_core::catalog::app_icon_png(app.id)
     }
 
-    fn desktop_path(data: &Path, app: &CraftApp) -> PathBuf {
+    fn desktop_path(data: &Path, app: &LanternApp) -> PathBuf {
         data.join("applications").join(format!("{}.desktop", app.bundle_id()))
     }
 
-    fn icon_path(data: &Path, app: &CraftApp) -> PathBuf {
+    fn icon_path(data: &Path, app: &LanternApp) -> PathBuf {
         data.join("icons/hicolor/128x128/apps").join(format!("{}.png", app.bundle_id()))
     }
 
     /// Adds `appimage` to the desktop's menu. Best effort: a failure here never fails the
     /// install. Returns the files written, for the record.
-    pub fn integrate(app: &CraftApp, appimage: &Path, replaced: &[PathBuf], previous: Option<&Record>) -> Vec<PathBuf> {
+    pub fn integrate(app: &LanternApp, appimage: &Path, replaced: &[PathBuf], previous: Option<&Record>) -> Vec<PathBuf> {
         match host_data_dir() {
             Some(data) => integrate_into(&data, app, appimage, replaced, previous),
             None => Vec::new(),
@@ -2013,7 +2013,7 @@ pub(crate) mod linux {
     /// [`integrate`] into the data folder `data`. Only writes over files the launcher wrote
     /// before: its own marked menu entry, an entry pointing at a copy this install replaced, and
     /// an icon listed in `previous`.
-    pub(crate) fn integrate_into(data: &Path, app: &CraftApp, appimage: &Path, replaced: &[PathBuf], previous: Option<&Record>) -> Vec<PathBuf> {
+    pub(crate) fn integrate_into(data: &Path, app: &LanternApp, appimage: &Path, replaced: &[PathBuf], previous: Option<&Record>) -> Vec<PathBuf> {
         let ours_before = |p: &Path| previous.is_some_and(|r| r.files.iter().any(|f| f == p));
         let mut written = Vec::new();
         let icon = icon_path(data, app);
@@ -2056,7 +2056,7 @@ pub(crate) mod linux {
     }
 
     /// Takes away what [`integrate`] added for the removed AppImage `appimage`.
-    pub fn unintegrate(app: &CraftApp, appimage: &Path, record: Option<&Record>) {
+    pub fn unintegrate(app: &LanternApp, appimage: &Path, record: Option<&Record>) {
         if let Some(data) = host_data_dir() {
             unintegrate_from(&data, app, appimage, record);
         }
@@ -2065,7 +2065,7 @@ pub(crate) mod linux {
     /// [`unintegrate`] from the data folder `data`: the menu entry when it runs the removed copy,
     /// or when the launcher wrote it and what it runs is gone; the icon only when the
     /// launcher's record lists it.
-    pub(crate) fn unintegrate_from(data: &Path, app: &CraftApp, appimage: &Path, record: Option<&Record>) {
+    pub(crate) fn unintegrate_from(data: &Path, app: &LanternApp, appimage: &Path, record: Option<&Record>) {
         let desktop = desktop_path(data, app);
         if let Ok(text) = std::fs::read_to_string(&desktop) {
             let program = crate::desktop_entry::exec_program(&text).map(PathBuf::from);
@@ -2089,9 +2089,9 @@ pub(crate) mod macos_verify;
 pub mod macos {
     use std::time::Duration;
 
-    use artcraft_launcher_core::version::Version;
+    use lantern_core::version::Version;
 
-    use super::{CraftApp, InstallSource, Installed, Path, PathBuf, Paths, Release, process, swap_into_place};
+    use super::{LanternApp, InstallSource, Installed, Path, PathBuf, Paths, Release, process, swap_into_place};
 
     const SYSTEM_APPLICATIONS: &str = "/Applications";
 
@@ -2129,7 +2129,7 @@ pub mod macos {
 
     impl<'a> Expect<'a> {
         /// What `release` of `app` must prove: the app's own team's signature, and the version.
-        pub fn release(app: &'a CraftApp, release: &'a Release) -> Self {
+        pub fn release(app: &'a LanternApp, release: &'a Release) -> Self {
             Self { team: app.mac_team, version: release.version.as_ref() }
         }
     }
@@ -2146,7 +2146,7 @@ pub mod macos {
 
     /// Mounts `dmg`, copies and verifies the `.app` bundle inside, and places it in Applications.
     pub fn install_dmg(
-        app: &CraftApp,
+        app: &LanternApp,
         dmg: &Path,
         existing: Option<&Installed>,
         destination: Option<&Path>,
@@ -2200,7 +2200,7 @@ pub mod macos {
 
     /// Copies the `.app` bundle from `mount` into staging, verifies it, and swaps it into Applications.
     fn copy_app(
-        app: &CraftApp,
+        app: &LanternApp,
         mount: &Path,
         existing: Option<&Installed>,
         destination: Option<&Path>,
@@ -2256,7 +2256,7 @@ pub mod macos {
 
     /// Every check must succeed before the old copy or its record can be changed.
     pub(super) fn check_and_swap(
-        app: &CraftApp,
+        app: &LanternApp,
         bundle: &Path,
         destination: &Path,
         found: &Installed,
@@ -2319,10 +2319,10 @@ pub mod macos {
 #[cfg(unix)]
 #[allow(dead_code)]
 mod tree {
-    use super::{CraftApp, Path, PathBuf, single_top_folder};
+    use super::{LanternApp, Path, PathBuf, single_top_folder};
 
     /// Unpacks `file` and returns a staging folder laid out like `/usr/local`.
-    pub fn unpack(app: &CraftApp, file: &Path, staging: &Path) -> Result<PathBuf, String> {
+    pub fn unpack(app: &LanternApp, file: &Path, staging: &Path) -> Result<PathBuf, String> {
         let _ = std::fs::remove_dir_all(staging);
         std::fs::create_dir_all(staging).map_err(|e| format!("couldn't create {} ({e})", staging.display()))?;
         let gz = std::fs::File::open(file).map_err(|e| e.to_string())?;
@@ -2448,7 +2448,7 @@ mod tree {
 mod freebsd {
     use std::ffi::OsStr;
 
-    use super::{CraftApp, Path, PathBuf, Paths, pkexec, process, root_record, run_as_root, tree};
+    use super::{LanternApp, Path, PathBuf, Paths, pkexec, process, root_record, run_as_root, tree};
 
     /// Where system-wide tree installs go.
     const ROOT_PREFIX: &str = "/usr/local";
@@ -2456,14 +2456,14 @@ mod freebsd {
     /// Copies the release's tree into `/usr/local` (asking for permission through polkit), or
     /// into `~/.local` when polkit isn't installed. Returns the binary, every file installed,
     /// and whether removing them needs root.
-    pub fn install_tree(app: &CraftApp, file: &Path, paths: &Paths) -> Result<(PathBuf, Vec<PathBuf>, bool), String> {
+    pub fn install_tree(app: &LanternApp, file: &Path, paths: &Paths) -> Result<(PathBuf, Vec<PathBuf>, bool), String> {
         let staging = paths.cache.join(format!("{}.new", app.id));
         let result = install_from(app, file, &staging);
         let _ = std::fs::remove_dir_all(&staging);
         result
     }
 
-    fn install_from(app: &CraftApp, file: &Path, staging: &Path) -> Result<(PathBuf, Vec<PathBuf>, bool), String> {
+    fn install_from(app: &LanternApp, file: &Path, staging: &Path) -> Result<(PathBuf, Vec<PathBuf>, bool), String> {
         let tree = tree::unpack(app, file, staging)?;
         let rel = tree::files(&tree)?;
         let mut source = tree.clone().into_os_string();
@@ -2617,10 +2617,10 @@ pub(crate) fn msi_path(msi: &Path) -> Result<PathBuf, String> {
 
 #[cfg(windows)]
 pub mod windows {
-    use artcraft_launcher_core::protocol::CANCELLED;
+    use lantern_core::protocol::CANCELLED;
 
     use super::{
-        CraftApp, INSTALLER, JobPhase, MsiScope, Path, PathBuf, Stop, cancelled, explain, msi_batch, msi_command, msi_downgrade, msi_folder_argument,
+        LanternApp, INSTALLER, JobPhase, MsiScope, Path, PathBuf, Stop, cancelled, explain, msi_batch, msi_command, msi_downgrade, msi_folder_argument,
         msi_log, msi_scope_arguments, msi_session, process, turn,
     };
 
@@ -2634,7 +2634,7 @@ pub mod windows {
     /// it instead: the whole batch shares one permission prompt ([`run_batched`]). Only
     /// [`install_at`](super::install_at) calls it, so it stays as private as its [`Package`].
     pub(super) fn run_msi(
-        app: &CraftApp,
+        app: &LanternApp,
         package: Package<'_>,
         destination: Option<&Path>,
         scope: Option<MsiScope>,
@@ -2655,7 +2655,7 @@ pub mod windows {
 
     /// One app's install, as the batch session runs it.
     struct Batched<'a> {
-        app: &'a CraftApp,
+        app: &'a LanternApp,
         package: Package<'a>,
         destination: Option<&'a Path>,
         scope: Option<MsiScope>,
@@ -2738,7 +2738,7 @@ pub mod windows {
     /// under one permission prompt, or not at all; a per-user copy needs none, and runs them one
     /// by one in a single turn of the installer queue.
     pub(super) fn downgrade_msi(
-        app: &CraftApp,
+        app: &LanternApp,
         chosen: Package<'_>,
         previous: Package<'_>,
         destination: Option<&Path>,
@@ -2799,7 +2799,7 @@ pub mod windows {
     /// `previous`'s numbers, even when Windows Installer reused a code the machine already had (the
     /// same package installs under the same code); several such registrations or none record
     /// nothing, and so does a put-back after a removal that stopped partway.
-    fn reported(app: &CraftApp, failed: msi_downgrade::Failed, previous: Option<&super::version::Version>) -> super::Failure {
+    fn reported(app: &LanternApp, failed: msi_downgrade::Failed, previous: Option<&super::version::Version>) -> super::Failure {
         let mut put_back = None;
         if failed.put_back == msi_downgrade::PutBack::AfterRemoval {
             let after: Vec<_> = crate::detect::windows::msi_installs(app).into_iter().map(|m| (m.product_code, m.version)).collect();
@@ -2812,7 +2812,7 @@ pub mod windows {
     /// session removes, installs and if needed puts back. `installs` is the downgrade's one listing,
     /// which is what the session removes. `None` when that session can't start.
     fn downgrade_elevated(
-        app: &CraftApp,
+        app: &LanternApp,
         chosen: &Package<'_>,
         previous: &Package<'_>,
         destination: Option<&Path>,
@@ -2848,13 +2848,13 @@ pub mod windows {
         Ok((ended != msi_downgrade::Ended::LaunchFailed).then_some(ended))
     }
 
-    pub fn uninstall_msi(app: &CraftApp, stop: &Stop, phase: &mut dyn FnMut(JobPhase)) -> Result<(), String> {
+    pub fn uninstall_msi(app: &LanternApp, stop: &Stop, phase: &mut dyn FnMut(JobPhase)) -> Result<(), String> {
         in_turn(stop, phase, JobPhase::Removing, || remove_registrations(app).map_err(|removal| removal.error))
     }
 
     /// Removes every Windows Installer registration of `app` in turn, within the caller's queue
     /// turn: an uninstall, where no put-back follows that a later listing could misjudge.
-    fn remove_registrations(app: &CraftApp) -> Result<(), msi_downgrade::Removal> {
+    fn remove_registrations(app: &LanternApp) -> Result<(), msi_downgrade::Removal> {
         let installs = crate::detect::windows::msi_installs(app);
         remove_listed(app, &installs)
     }
@@ -2863,7 +2863,7 @@ pub mod windows {
     /// downgrade passes the one listing it works from, so what the step removes is exactly what was
     /// listed — never a registration that appeared afterwards. A failure says whether an earlier
     /// registration was already removed, so a downgrade knows the app is partly gone.
-    fn remove_listed(app: &CraftApp, installs: &[crate::detect::windows::MsiInstall]) -> Result<(), msi_downgrade::Removal> {
+    fn remove_listed(app: &LanternApp, installs: &[crate::detect::windows::MsiInstall]) -> Result<(), msi_downgrade::Removal> {
         if installs.is_empty() {
             return Err(msi_downgrade::Removal { error: format!("{} isn't registered with the Windows Installer", app.name), partly: false });
         }
@@ -3107,7 +3107,7 @@ mod tests {
         assert!(!missing.exists());
         assert!(selected_folder("relative/folder", true).is_err());
         assert!(selected_folder("bad\nfolder", true).is_err());
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let locations = InstallLocations { root: Some(dir.path().display().to_string()), ..Default::default() };
         assert_eq!(destination(app, PackageKind::Msi, None, None, &locations).unwrap(), Some(dir.path().join("PhotoCraft")));
         assert_eq!(destination(app, PackageKind::PortableZip, None, None, &locations).unwrap(), Some(dir.path().to_path_buf()));
@@ -3130,7 +3130,7 @@ mod tests {
     #[test]
     fn updates_stay_beside_the_launchers_copy_and_new_installs_use_the_chosen_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let path = dir.path().join("old.AppImage");
         let rec = record("0.5.0", PackageKind::AppImage, path.clone(), vec![], false);
         let launcher = Installed {
@@ -3248,7 +3248,7 @@ mod tests {
     #[test]
     fn a_new_install_reports_what_it_would_write_over() {
         let dir = tempfile::tempdir().unwrap();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let paths = Paths::under(dir.path());
         let locations = InstallLocations { root: Some(dir.path().display().to_string()), ..Default::default() };
         let asset = Asset { name: "photocraft.zip".into(), ..Default::default() };
@@ -3259,7 +3259,7 @@ mod tests {
         let old = record("0.5.0", PackageKind::PortableZip, dir.path().join("photocraft/photocraft.exe"), vec![], false);
         assert_eq!(is_occupied(Some(&old)), None);
 
-        let studio = CraftApp { name: "ArtCraft Studio", former_names: &["ArtCraft"], mac_bundle_name: Some("ArtCraft"), ..*app };
+        let studio = LanternApp { name: "ArtCraft Studio", former_names: &["ArtCraft"], mac_bundle_name: Some("ArtCraft"), ..*app };
         let dmg_asset = Asset { name: "ArtCraft_0.41.1_universal.dmg".into(), ..Default::default() };
         assert_eq!(occupied(&studio, &dmg_asset, PackageKind::Dmg, None, None, &locations, &paths).unwrap(), None);
         std::fs::create_dir(dir.path().join("ArtCraft.app")).unwrap();
@@ -3371,7 +3371,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_downgrade_refuses_anything_but_an_msi_over_an_msi_install() {
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let tagged = |v: &str| Release { tag: format!("v{v}"), version: version::parse(v), ..Release::default() };
         let msi = |v: &str| Asset {
             name: format!("photocraft-{v}-windows-x64.msi"),
@@ -3471,7 +3471,7 @@ mod tests {
     #[test]
     fn a_downgrade_that_keeps_the_old_copy_goes_ahead_without_a_package_to_put_back() {
         use crate::http::tests::{Reply, body, serve};
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let old_appimage = dir.path().join("wordcraft-0.4.0-linux-x86_64.AppImage");
         let record = Record {
@@ -3550,7 +3550,7 @@ mod tests {
     #[test]
     fn a_failed_install_keeps_the_download_for_the_next_try() {
         use crate::http::tests::{Reply, body, serve};
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let (body, sha) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full, Reply::Full]);
         let asset = Asset { name: "wordcraft-0.3.0-test.pkg".into(), size: body.len() as u64, url, sha256: Some(sha) };
@@ -3587,7 +3587,7 @@ mod tests {
     #[test]
     fn an_unavailable_custom_folder_is_rejected_before_downloading() {
         use crate::http::tests::{Reply, body, serve};
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let (body, sha) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full]);
         let asset = Asset { name: "wordcraft-0.3.0-linux-x86_64.AppImage".into(), size: body.len() as u64, url, sha256: Some(sha) };
@@ -3622,7 +3622,7 @@ mod tests {
     #[test]
     fn a_release_without_a_checksum_is_refused_before_anything_is_fetched() {
         use crate::http::tests::{Reply, body, serve};
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let (body, _) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full]);
         // Neither a per-file digest nor a SHA256SUMS.txt in the release.
@@ -3671,7 +3671,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn lays_out_both_freebsd_tarball_styles_like_usr_local() {
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let tree_style = dir.path().join("tree.tar.gz");
         tarball(
@@ -3745,7 +3745,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_tarball_install_lives_in_the_launchers_folder_and_keeps_the_apps_home() {
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
         let file = dir.path().join("wordcraft-0.3.0-linux-x86_64.tar.gz");
@@ -3784,7 +3784,7 @@ mod tests {
     fn a_tarball_binary_that_is_a_symlink_out_of_the_tree_is_refused() {
         use std::io::Write;
         use std::os::unix::fs::PermissionsExt;
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
 
@@ -4030,7 +4030,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn adds_and_removes_only_its_own_menu_entry_and_icon() {
-        let app = CraftApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordcraft").unwrap();
         let root = tempfile::tempdir().unwrap();
         let data = root.path().join("share");
         let desktop = data.join("applications/ai.storyteller.wordcraft.desktop");
@@ -4109,7 +4109,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = artcraft_launcher_core::CraftApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
         let available = available_kinds();
         if let Some(first) = available.first() {
             assert_eq!(choose_kinds(app, None, None, &[]).first(), Some(first));
@@ -4134,7 +4134,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = artcraft_launcher_core::CraftApp::by_id("wordcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("wordcraft").unwrap();
         assert!(is_release_arch_package(app, &pacman("ai.storyteller.wordcraft")));
         for aur in ["wordcraft", "wordcraft-bin", "wordcraft-git"] {
             assert!(!is_release_arch_package(app, &pacman(aur)), "{aur}");
@@ -4145,7 +4145,7 @@ mod tests {
 
     #[test]
     fn arch_packages_from_a_repository_are_updated_with_the_system() {
-        let app = artcraft_launcher_core::CraftApp::by_id("wordcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("wordcraft").unwrap();
         let hint = pacman_update_hint(app, "wordcraft-bin", Some("omarchy"));
         assert!(hint.starts_with("WordCraft was installed from the omarchy repository or the AUR (wordcraft-bin)."));
         assert!(hint.ends_with("or sudo pacman -Syu"));
@@ -4170,7 +4170,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = artcraft_launcher_core::CraftApp::by_id("filmcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
         let installed = pacman("filmcraft-bin");
         assert!(managed_elsewhere_with(app, &installed, false, |_| None).is_some());
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[], &[], false), Vec::<PackageKind>::new());
@@ -4179,10 +4179,10 @@ mod tests {
 
     #[test]
     fn a_macos_build_installs_only_when_its_team_is_known() {
-        let photo = CraftApp::by_id("photocraft").unwrap();
-        let community = CraftApp { id: "signed-test-app", kind: artcraft_launcher_core::catalog::AppKind::Community, ..*photo };
+        let photo = LanternApp::by_id("photocraft").unwrap();
+        let community = LanternApp { id: "signed-test-app", kind: lantern_core::catalog::AppKind::Community, ..*photo };
         assert_eq!(choose_kinds_with(&community, None, None, &[], &[PackageKind::Dmg], false), [PackageKind::Dmg]);
-        let unsigned = CraftApp { mac_team: None, ..community };
+        let unsigned = LanternApp { mac_team: None, ..community };
         assert_eq!(choose_kinds_with(&unsigned, None, None, &[], &[PackageKind::Dmg], false), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(photo, None, None, &[], &[PackageKind::Dmg], false), [PackageKind::Dmg]);
     }
@@ -4200,7 +4200,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let sc = artcraft_launcher_core::test_catalog::app("solidcraft").unwrap();
+        let sc = lantern_core::test_catalog::app("solidcraft").unwrap();
         let old = flatpak("ai.storyteller.solvecraft");
         assert_eq!(former_flatpak(sc, Some(&old)), Some("ai.storyteller.solvecraft"));
         assert_eq!(former_flatpak(sc, Some(&flatpak("io.tangencylabs.solidcraft"))), None);
@@ -4221,7 +4221,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = artcraft_launcher_core::CraftApp::by_id("filmcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
         let installed = pacman("ai.storyteller.filmcraft");
         assert_eq!(managed_elsewhere_with(app, &installed, false, |_| None), None);
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[], &[], true), vec![PackageKind::ArchPkg]);
@@ -4230,7 +4230,7 @@ mod tests {
 
     #[test]
     fn flatpark_flatpaks_are_externally_managed_and_not_updated_via_bundle() {
-        let app = artcraft_launcher_core::CraftApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
         let flatpark_installed = Installed {
             version: version::parse("0.19.0"),
             source: InstallSource::Flatpak,
@@ -4283,7 +4283,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn update_flatpak_app_respects_cancellation() {
-        let app = artcraft_launcher_core::CraftApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
         let stop = Stop::default();
         stop.cancel();
         let mut phase = |_| ();
@@ -4292,7 +4292,7 @@ mod tests {
 
     #[test]
     fn unavailable_arch_package_not_selected_for_new_install() {
-        let app = artcraft_launcher_core::CraftApp::by_id("filmcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[], true), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[], false), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[PackageKind::ArchPkg], false), vec![PackageKind::ArchPkg]);
@@ -4307,7 +4307,7 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let chosen = Asset { name: "photocraft-0.4.0-windows-x86_64.msi".into(), size: 4, ..Asset::default() };
         let installed = Asset { name: "photocraft-0.5.0-windows-x86_64.msi".into(), size: 5, ..Asset::default() };
         let previous = Release::default();
@@ -4348,7 +4348,7 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let release = Release { version: version::parse("0.4.0"), tag: "v0.4.0".into(), ..Release::default() };
         let asset = Asset { name: "photocraft-0.4.0-linux-x86_64.AppImage".into(), ..Asset::default() };
         let installed = Installed {
@@ -4388,7 +4388,7 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = CraftApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photocraft").unwrap();
         let release = Release { version: version::parse("99.0.0"), tag: "v99.0.0".into(), ..Release::default() };
         let asset = Asset {
             name: "photocraft-0.4.0-linux-x86_64.AppImage".into(),
@@ -4485,13 +4485,13 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     mod macos_checks {
-        use artcraft_launcher_core::{SUITE, version};
+        use lantern_core::{SUITE, version};
 
         use super::macos::{Expect, install_dmg, signed_by};
         use super::*;
-        use artcraft_launcher_core::catalog::ARTCRAFT_TEAM_ID as TEAM_ID;
+        use lantern_core::catalog::ARTCRAFT_TEAM_ID as TEAM_ID;
 
-        fn photocraft() -> &'static CraftApp {
+        fn photocraft() -> &'static LanternApp {
             SUITE.iter().find(|a| a.id == "photocraft").unwrap()
         }
 
@@ -4688,7 +4688,7 @@ mod tests {
         }
 
         /// A real release passes. Run with `CRAFT_APP=/path/to/PhotoCraft.app cargo test -p
-        /// artcraft-launcher-native -- --ignored a_real_craft_app`.
+        /// lantern-native -- --ignored a_real_craft_app`.
         #[test]
         #[ignore = "needs a Craft App from a real release"]
         fn a_real_craft_app_carries_the_teams_signature() {
@@ -4772,7 +4772,7 @@ mod shared_selection_cleanup_tests {
     #[test]
     fn install_linux_nightly_package_persists_pending_op_on_commit_failure_and_clears_on_success() {
         let temp = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(artcraft_launcher_core::nightly::InstallChannel::Nightly);
+        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         let adapter = crate::nightly_profile::Adapter::PhotoCraftLinuxV1;
         let version = "1.0.0-nightly.20261120.1.1.gabcdefabcdef";
 

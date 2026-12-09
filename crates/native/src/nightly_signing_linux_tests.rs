@@ -1,7 +1,7 @@
 // Authored synthetic archives and disposable generated test keys, plus one real signed stable
 // release file checked against the configured production signer. No test key is reachable
 // through a runtime trust override.
-use artcraft_launcher_core::nightly::InstallChannel;
+use lantern_core::nightly::InstallChannel;
 use sha2::{Digest, Sha256};
 
 struct DisposableKey {

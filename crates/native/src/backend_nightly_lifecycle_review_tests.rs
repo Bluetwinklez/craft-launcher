@@ -1,8 +1,8 @@
 //! Pure shared-mechanism/admission fixtures; no synthetic app is executed or signed here.
 #![allow(clippy::unwrap_used)] // Test setup and assertions only.
 use super::*;
-use artcraft_launcher_core::nightly::InstallChannel;
-use artcraft_launcher_core::{Arch, InstallSource, Os, PackageKind};
+use lantern_core::nightly::InstallChannel;
+use lantern_core::{Arch, InstallSource, Os, PackageKind};
 use std::path::Path;
 const APP: &str = "photocraft";
 fn isolated(name: &str) -> bool {
@@ -70,7 +70,7 @@ fn review_lifecycle_same_record_snapshots_reject_active_and_completed_jobs_but_p
     }
     let temp = tempfile::tempdir().unwrap();
     let backend = backend(temp.path(), InstallChannel::Nightly);
-    let app = CraftApp::by_id(APP).unwrap();
+    let app = LanternApp::by_id(APP).unwrap();
     let record = backend.shared.manifest.lock().unwrap().apps.get(APP).cloned().unwrap();
     let installed = detected(&record);
     publish_detected(app, Some(installed.clone()), &backend.shared, backend.platform);

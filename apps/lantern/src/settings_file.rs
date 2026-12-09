@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// carried on a stick keeps its settings when it is plugged into another computer. Without
 /// `portable.txt` it is eframe's own folder, which is in the user's profile and cannot travel.
 pub fn path(app_id: &str) -> Option<PathBuf> {
-    artcraft_launcher_native::paths::portable_root()
+    lantern_native::paths::portable_root()
         .map(|root| portable_settings(&root))
         .or_else(|| eframe::storage_dir(app_id).map(|dir| dir.join("app.ron")))
 }
@@ -54,7 +54,7 @@ impl RonFile {
     /// Writes a new file and moves it into place, so a failed write leaves the old one whole.
     fn write(&self, path: &Path) -> Result<(), String> {
         let text = ron::ser::to_string_pretty(&self.0, ron::ser::PrettyConfig::default()).map_err(|e| e.to_string())?;
-        artcraft_launcher_native::paths::write_atomic(path, text.as_bytes())
+        lantern_native::paths::write_atomic(path, text.as_bytes())
     }
 }
 
@@ -76,7 +76,7 @@ impl eframe::Storage for RonFile {
 
 #[cfg(test)]
 mod tests {
-    use artcraft_launcher_ui_egui::Settings;
+    use lantern_ui_egui::Settings;
 
     use super::*;
 

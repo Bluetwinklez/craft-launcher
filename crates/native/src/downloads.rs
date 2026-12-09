@@ -9,7 +9,7 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use artcraft_launcher_core::SUITE;
+use lantern_core::SUITE;
 
 struct Waiting {
     id: u64,
