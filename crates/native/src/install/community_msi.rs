@@ -1,4 +1,5 @@
-//! Windows Installer and Authenticode checks for a signed community entry.
+//! Windows Installer and Authenticode checks for a community entry: the product identity always,
+//! the signature when the catalog names its certificate subject.
 use std::path::Path;
 
 use artcraft_launcher_core::catalog::CraftApp;
@@ -10,9 +11,8 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $path = $env:CRAFT_HUB_CHECK_MSI
 $signature = Get-AuthenticodeSignature -LiteralPath $path
-if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
-    throw 'Windows did not validate the Authenticode signature'
-}
+$signed = $signature.Status -eq 'Valid' -and $null -ne $signature.SignerCertificate
+$subject = if ($signed) { $signature.SignerCertificate.Subject } else { '' }
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $db = $installer.OpenDatabase($path, 0)
 $summary = $db.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $db, @(0))
@@ -28,7 +28,7 @@ while ($null -ne ($record = $view.Fetch())) {
     }
 }
 @{ name = $values.ProductName; publisher = $values.Manufacturer; upgrade = $values.UpgradeCode;
-   version = $values.ProductVersion; subject = $signature.SignerCertificate.Subject;
+   version = $values.ProductVersion; signed = $signed; subject = $subject;
    template = $template } | ConvertTo-Json -Compress
 "#;
 
@@ -54,19 +54,28 @@ fn powershell(script: &str, variable: &str, value: &std::ffi::OsStr) -> Result<S
     String::from_utf8(output.stdout).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Observed {
     name: String,
     publisher: String,
     upgrade: String,
     version: String,
+    /// Whether Windows validated an Authenticode signature; `subject` is empty when it did not.
+    signed: bool,
     subject: String,
     template: String,
 }
 
 fn compare(observed: &Observed, app: &CraftApp, identity: &CommunityInstall, version: &str) -> Result<(), String> {
-    if observed.subject != identity.authenticode_subject {
-        return Err("Windows validated the MSI signature, but its certificate subject differs from the catalog.".into());
+    // An entry that names a certificate must carry that signature; one that names none (the
+    // catalog owner's own unsigned apps) is held to its product identity, release and checksum.
+    if let Some(subject) = &identity.authenticode_subject {
+        if !observed.signed {
+            return Err("Windows did not validate the Authenticode signature".into());
+        }
+        if observed.subject != *subject {
+            return Err("Windows validated the MSI signature, but its certificate subject differs from the catalog.".into());
+        }
     }
     if !observed.template.split_once(';').is_some_and(|(arch, _)| arch.eq_ignore_ascii_case("x64")) {
         return Err("The signed package is not a Windows x64 MSI.".into());
@@ -103,7 +112,7 @@ mod tests {
     fn valid_signature_with_unexpected_subject_is_rejected() {
         let app = CraftApp::by_id("pdfcraft").unwrap();
         let identity = CommunityInstall {
-            authenticode_subject: "CN=Expected".into(),
+            authenticode_subject: Some("CN=Expected".into()),
             upgrade_code: "E8E7E334-D5EE-40F7-98D3-0438B81E53C7".into(),
             msi_asset: "example-{version}-windows-x64.msi".into(),
             checksums: "SHA256SUMS.txt".into(),
@@ -113,12 +122,18 @@ mod tests {
             publisher: app.msi_publisher.unwrap().into(),
             upgrade: format!("{{{}}}", identity.upgrade_code),
             version: "0.1.0".into(),
+            signed: true,
             subject: "CN=Other".into(),
             template: "x64;1033".into(),
         };
         assert!(compare(&observed, app, &identity, "0.1.0").unwrap_err().contains("certificate subject"));
-        observed.subject = identity.authenticode_subject.clone();
+        observed.subject = "CN=Expected".into();
         assert!(compare(&observed, app, &identity, "0.1.0").is_ok());
+        let unsigned = Observed { signed: false, subject: String::new(), ..observed.clone() };
+        assert!(compare(&unsigned, app, &identity, "0.1.0").unwrap_err().contains("Authenticode"), "a named certificate is required");
+        let own = CommunityInstall { authenticode_subject: None, ..identity.clone() };
+        assert!(compare(&unsigned, app, &own, "0.1.0").is_ok(), "an entry naming no certificate takes an unsigned MSI");
+        assert!(compare(&unsigned, app, &own, "0.1.1").is_err(), "but still only its catalog version");
         assert!(compare(&observed, app, &identity, "0.1.1").is_err());
         observed.template = "Intel;1033".into();
         assert!(compare(&observed, app, &identity, "0.1.0").unwrap_err().contains("Windows x64 MSI"));
