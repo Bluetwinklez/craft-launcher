@@ -1,4 +1,4 @@
-# Craft Hub continuous updates: Windows x64 only. Every push to `main` builds a `v1.0.<run>`
+# Lantern continuous updates: Windows x64 only. Every push to `main` builds a `v1.0.<run>`
 # MSI and portable zip, writes SHA256SUMS.txt, signs it with CRAFT_HUB_UPDATE_KEY (Ed25519),
 # publishes it as the latest GitHub Release and keeps the 5 newest `v1.0.*` releases.
 # Without CRAFT_HUB_UPDATE_KEY the job warns and uploads the artifact without publishing.
@@ -92,7 +92,7 @@ jobs:
           BUILD_SHA: ${{ github.sha }}
         run: |
           $tag = "v1.0.$env:RUN_NUMBER"
-          $title = "Craft Hub 1.0.$env:RUN_NUMBER"
+          $title = "Lantern 1.0.$env:RUN_NUMBER"
           $notes = "Automatic build of $env:BUILD_SHA. Installed copies update themselves."
           $files = @(Get-ChildItem dist/release -File | ForEach-Object FullName)
           gh release create $tag --title $title --notes $notes --latest --target $env:BUILD_SHA $files

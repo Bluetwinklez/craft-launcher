@@ -1,4 +1,4 @@
-//! The signed notices file. Craft Hub publishes none yet, so [`FETCH_NOTICES`] is off and nothing
+//! The signed notices file. Lantern publishes none yet, so [`FETCH_NOTICES`] is off and nothing
 //! is asked of the official website; with it on, the file is fetched at launch and at most every
 //! [`REFRESH`] after. The latest verified copy is kept in memory and on disk, and verified again,
 //! with its dates read afresh, every time it is served.
@@ -16,7 +16,7 @@ use crate::paths::{Paths, write_atomic};
 /// Fewer requests tell the website less: a launcher left in the tray asks four times a day.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
 
-/// Craft Hub has no notices source of its own yet, and must not ask the official website.
+/// Lantern has no notices source of its own yet, and must not ask the official website.
 const FETCH_NOTICES: bool = false;
 
 static LAST_FETCH: Mutex<Option<Instant>> = Mutex::new(None);

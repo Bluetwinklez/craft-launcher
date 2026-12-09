@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Craft Hub ships for Windows x64 only: fmt, clippy and the tests run on Windows through the
+  # Lantern ships for Windows x64 only: fmt, clippy and the tests run on Windows through the
   # suite's shared gate. Other platforms and the web build are not built in this fork.
   test:
     # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.

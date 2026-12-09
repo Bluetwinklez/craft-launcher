@@ -150,7 +150,7 @@ fn exe_candidates(app: &CraftApp, location: Option<&Path>, program_files: &[Path
     dirs.flat_map(|d| app.stems().map(move |s| d.join(format!("{s}.exe")))).collect()
 }
 
-/// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezCraft Hub`.
+/// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezLantern`.
 /// Craft apps have no such folder.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn suite_folders(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
@@ -164,11 +164,11 @@ fn suite_folders(app: &CraftApp, roots: &[PathBuf]) -> Vec<PathBuf> {
 /// keeps its own key, under the publisher name.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn install_dir_keys(app: &CraftApp) -> Vec<String> {
-    let mut keys = vec![format!(r"SOFTWARE\{}", app.name)];
     if app.id == artcraft_launcher_core::catalog::LAUNCHER_ID {
-        keys.push(format!(r"SOFTWARE\{}\{}", app.msi_publisher.unwrap_or(PUBLISHER), app.name));
+        let name = artcraft_launcher_core::catalog::LAUNCHER_REGISTRY_NAME;
+        return vec![format!(r"SOFTWARE\{name}"), format!(r"SOFTWARE\{}\{name}", app.msi_publisher.unwrap_or(PUBLISHER))];
     }
-    keys
+    vec![format!(r"SOFTWARE\{}", app.name)]
 }
 
 /// Version from `<app> --version` output. Binaries print the machine id (`photocraft 0.7.0`),

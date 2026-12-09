@@ -146,7 +146,7 @@ pub(crate) fn platform(name: &str) -> Option<ImageSource<'static>> {
     })
 }
 
-/// The Craft Hub mark.
+/// The Lantern mark.
 pub fn hub_mark() -> ImageSource<'static> {
     egui::include_image!("../../../assets/brand/craft-hub-mark.svg")
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Craft Hub MSI (WiX Toolset v5: `dotnet tool install -g wix`, plus the UI and Util
+  Lantern MSI (WiX Toolset v5: `dotnet tool install -g wix`, plus the UI and Util
   extensions: `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`).
   Built by package.ps1:
 
@@ -15,7 +15,7 @@
 
   Double-clicked, it opens a setup wizard that names the version: Welcome; a folder page to pick
   where it goes, with a "Create a desktop shortcut" box; Ready; a progress page; and a Finish page
-  with a ticked "Launch Craft Hub" box. There is no licence page (the code is MIT OR
+  with a ticked "Launch Lantern" box. There is no licence page (the code is MIT OR
   Apache-2.0; nothing to accept). The install folder and the desktop-shortcut choice are recorded
   under HKCU and reused by later versions, so an update (the launcher's own self-update runs this
   with /passive, which skips the wizard) lands in the same folder and keeps the user's choice; the
@@ -27,18 +27,18 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package
-      Name="Craft Hub"
+      Name="Lantern"
       Manufacturer="Bluetwinklez"
       Version="$(var.Version)"
       UpgradeCode="799B7328-2EAB-4C1A-8D51-674CF7FB0753"
       Scope="perUser"
       Compressed="yes"
       Language="1033">
-    <SummaryInformation Description="Craft Hub: install and update Craft apps" Manufacturer="Bluetwinklez" />
+    <SummaryInformation Description="Lantern: install and update Craft apps" Manufacturer="Bluetwinklez" />
     <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
          (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
     <MajorUpgrade AllowSameVersionUpgrades="yes"
-        DowngradeErrorMessage="A newer version of Craft Hub is already installed." />
+        DowngradeErrorMessage="A newer version of Lantern is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- The Apps & features icon only. MSI caches it under %APPDATA%\Microsoft\Installer\{ProductCode},
@@ -87,7 +87,7 @@
     <SetProperty Id="DESKTOPSHORTCUTCHOICE" Action="RememberDesktopShortcut" Value="1" Before="InstallInitialize" Sequence="execute"
         Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;" />
 
-    <Feature Id="Main" Title="Craft Hub" Level="1">
+    <Feature Id="Main" Title="Lantern" Level="1">
       <ComponentGroupRef Id="ArtCraftLauncherFiles" />
     </Feature>
 
@@ -142,8 +142,8 @@
     <Property Id="ArtCraftLauncherVersion" Value="$(var.DisplayVersion)" />
 
     <!-- Finish page: say where to find the launcher, and offer to start it (ticked by default). -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Craft Hub $(var.DisplayVersion) is installed. Start it any time from the Start menu to install and update Craft apps." />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Craft Hub" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Lantern $(var.DisplayVersion) is installed. Start it any time from the Start menu to install and update Craft apps." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Lantern" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#ArtCraftLauncherExe]" />
     <!-- Runs in the wizard's own process, so the launcher starts as the user. -->
@@ -169,7 +169,7 @@
       </Component>
 
       <Component Id="ArtCraftLauncherShortcut" Directory="ProgramMenuFolder" Guid="533AA6EF-1429-4B97-AC90-769627F0D359">
-        <Shortcut Id="StartMenuShortcut" Name="Craft Hub"
+        <Shortcut Id="StartMenuShortcut" Name="Lantern"
             Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />
@@ -180,7 +180,7 @@
       <!-- Only when the folder page's box is ticked; removed on uninstall like everything else. -->
       <Component Id="ArtCraftLauncherDesktopShortcut" Directory="DesktopFolder" Guid="ABDB4EE1-EC83-4C4A-B46B-48B353DD94A8"
           Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;">
-        <Shortcut Id="DesktopShortcut" Name="Craft Hub"
+        <Shortcut Id="DesktopShortcut" Name="Lantern"
             Description="Install and update Craft apps"
             Target="[#ArtCraftLauncherExe]" WorkingDirectory="INSTALLFOLDER">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="com.bluetwinklez.crafthub" />

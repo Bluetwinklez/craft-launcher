@@ -46,17 +46,17 @@ fn load_icon() -> Result<tray_icon::Icon, String> {
 /// Windows and macOS keep tray-icon's defaults: there the title is drawn next to the icon (macOS)
 /// or unsupported (Windows), and the id never reaches the user.
 fn identity(builder: TrayIconBuilder) -> TrayIconBuilder {
-    if cfg!(any(target_os = "macos", target_os = "windows")) { builder } else { builder.with_id("artcraft-launcher").with_title("Craft Hub") }
+    if cfg!(any(target_os = "macos", target_os = "windows")) { builder } else { builder.with_id("artcraft-launcher").with_title("Lantern") }
 }
 
 impl Tray {
     /// Creates the tray icon. `wake` repaints the UI so it sees the action, even when hidden.
     /// `on_quit` runs when Quit is picked, before the UI can see it: the UI may never get to.
     pub fn new(wake: impl Fn() + Send + Sync + Clone + 'static, on_quit: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
-        let show = MenuItem::new(i18n::t("Show Craft Hub"), true, None);
+        let show = MenuItem::new(i18n::t("Show Lantern"), true, None);
         let check = MenuItem::new(i18n::t("Check for Updates"), true, None);
-        let website = MenuItem::new(i18n::t("Visit Craft Hub on GitHub"), true, None);
-        let quit = MenuItem::new(i18n::t("Quit Craft Hub"), true, None);
+        let website = MenuItem::new(i18n::t("Visit Lantern on GitHub"), true, None);
+        let quit = MenuItem::new(i18n::t("Quit Lantern"), true, None);
         let menu = Menu::new();
         menu.append_items(&[&show, &check, &PredefinedMenuItem::separator(), &website, &PredefinedMenuItem::separator(), &quit])
             .map_err(|e| e.to_string())?;
@@ -68,7 +68,7 @@ impl Tray {
         let builder = builder.with_icon_templated(image);
         #[cfg(not(target_os = "macos"))]
         let builder = builder.with_icon(image);
-        let icon = builder.with_menu_on_left_click(cfg!(target_os = "macos")).with_tooltip("Craft Hub").build().map_err(|e| e.to_string())?;
+        let icon = builder.with_menu_on_left_click(cfg!(target_os = "macos")).with_tooltip("Lantern").build().map_err(|e| e.to_string())?;
         let (tx, rx): (Sender<TrayAction>, Receiver<TrayAction>) = channel();
         let (show_id, check_id, quit_id) = (show.id().clone(), check.id().clone(), quit.id().clone());
         {
@@ -100,7 +100,7 @@ impl Tray {
                 wake();
             }
         }));
-        let labels = vec![(show, "Show Craft Hub"), (check, "Check for Updates"), (website, "Visit Craft Hub on GitHub"), (quit, "Quit Craft Hub")];
+        let labels = vec![(show, "Show Lantern"), (check, "Check for Updates"), (website, "Visit Lantern on GitHub"), (quit, "Quit Lantern")];
         Ok(Self { icon, show: show_id, check: check_id, quit: quit_id, rx, tooltip: String::new(), language: String::new(), labels })
     }
 
@@ -123,9 +123,9 @@ impl Tray {
             self.language = lang.code().to_string();
         }
         let tip = if count == 0 {
-            "Craft Hub".to_string()
+            "Lantern".to_string()
         } else {
-            i18n::trn(lang, count as u64, "Craft Hub · {n} update available", "Craft Hub · {n} updates available")
+            i18n::trn(lang, count as u64, "Lantern · {n} update available", "Lantern · {n} updates available")
         };
         if tip != self.tooltip {
             let _ = self.icon.set_tooltip(Some(&tip));

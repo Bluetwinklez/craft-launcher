@@ -67,7 +67,7 @@ fn windows_grid_shows_the_signed_catalog() {
         let catalog = artcraft_launcher_core::hosted_catalog::VerifiedCatalog::verify(bytes, sig).unwrap();
         catalog.activate(Default::default());
         let mut expected = official.to_vec();
-        expected.push("Craft Hub Test App");
+        expected.push("Lantern Test App");
         check_cards(&expected);
     }
 }

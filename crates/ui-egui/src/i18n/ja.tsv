@@ -54,8 +54,8 @@
 	Open	開く
 	Open {version}	{version} を開く
 	Open {installed} without updating. {latest} stays available.	更新せずに {installed} を開きます。{latest} は後からでもインストールできます。
-	{latest} is out, but Craft Hub can't install it over this copy.	{latest} が公開されていますが、Craft Hub はこのコピーに上書きしてインストールできません。
-	Craft Hub can't install version {version} over this copy.	Craft Hub はバージョン {version} をこのコピーに上書きしてインストールできません。
+	{latest} is out, but Lantern can't install it over this copy.	{latest} が公開されていますが、Lantern はこのコピーに上書きしてインストールできません。
+	Lantern can't install version {version} over this copy.	Lantern はバージョン {version} をこのコピーに上書きしてインストールできません。
 	Download for {os}	{os} 版をダウンロード
 	Download	ダウンロード
 	Coming soon	近日公開
@@ -88,7 +88,7 @@
 	{name} wasn't opened: a quote in its launch options isn't closed.	{name} を開けませんでした: 起動オプションの引用符が閉じられていません。
 	Save	保存
 	All releases	すべてのリリース
-	Craft Hub {version} is available.	Craft Hub {version} が利用可能です。
+	Lantern {version} is available.	Lantern {version} が利用可能です。
 	Dismiss	閉じる
 	Update and restart	更新して再起動
 	A new version is available. Would you like to relaunch with the updated version?	新しいバージョンがあります。更新後のバージョンで再起動しますか？
@@ -99,7 +99,7 @@
 	Released {date}	{date} 公開
 	Open on GitHub	GitHub で開く
 	Close	閉じる
-	Craft Hub {version}	Craft Hub {version}
+	Lantern {version}	Lantern {version}
 	Only when I ask	手動で確認したときのみ
 	Automatically download and install updates	更新を自動でダウンロードしてインストール
 	Ask for permission once when updating all apps	すべてのアプリを更新するときは権限を一度だけ求める
@@ -112,15 +112,15 @@
 	Updates always use the format an app was installed with.	更新は常に、アプリをインストールしたときの形式で行われます。
 	Running in the background	バックグラウンドで実行
 	Keep running in the tray when the window is closed	ウィンドウを閉じてもトレイで実行し続ける
-	Hide Craft Hub from the Dock while in the background	バックグラウンド実行中は Craft Hub をDockに表示しない
-	Craft Hub is still running	Craft Hub は実行中です
+	Hide Lantern from the Dock while in the background	バックグラウンド実行中は Lantern をDockに表示しない
+	Lantern is still running	Lantern は実行中です
 	It's in the tray: open it or quit it from the tray icon, or turn this off in the settings.	トレイに入りました。トレイのアイコンから開くか終了できます。設定でこの動作を無効にすることもできます。
 	Show the window on the current desktop	現在のデスクトップにウィンドウを表示
-	Start Craft Hub when I log in	ログイン時に Craft Hub を起動
+	Start Lantern when I log in	ログイン時に Lantern を起動
 	Community	コミュニティ
-	Questions, ideas and news from Craft Hub	Craft Hub からの質問、アイデア、ニュース
+	Questions, ideas and news from Lantern	Lantern からの質問、アイデア、ニュース
 	Appearance	外観
-	Quit Craft Hub	Craft Hub を終了
+	Quit Lantern	Lantern を終了
 	Done	完了
 	Uninstall {name}?	{name} をアンインストールしますか？
 	The app will be moved to the Trash. Your documents and settings stay.	アプリはゴミ箱に移動されます。ドキュメントと設定はそのまま残ります。
@@ -163,7 +163,7 @@
 	Open link	リンクを開く
 	Update	更新
 	{name} icon	{name} のアイコン
-	Loading Craft Hub…	Craft Hub を読み込み中…
+	Loading Lantern…	Lantern を読み込み中…
 	Cancel update	更新をキャンセル
 	Stop waiting; the update can be started again later	待機を中止します。更新は後で再開できます
 	Download again	再ダウンロード
@@ -251,7 +251,7 @@ month	Dec	12月
 	Version {version} installed	バージョン {version} インストール済み
 	Version {latest}	バージョン {latest}
 	No release published yet	まだリリースがありません
-	Craft Hub	Craft Hub
+	Lantern	Lantern
 	App	アプリ
 	Latest	最新
 	Released	公開日
@@ -285,7 +285,7 @@ month	Dec	12月
 	Full changelog	完全な変更履歴
 	link	リンク
 	No apps match	一致するアプリがありません
-	Open Craft Hub to update.	更新するには Craft Hub を開いてください。
+	Open Lantern to update.	更新するには Lantern を開いてください。
 	{name} {v} is available	{name} {v} が利用可能です
 	{count} updates are available	{count} 件の更新があります
 	These notes weren't fetched (GitHub's request limit was reached). They're on the release page.	このリリースノートは取得できませんでした（GitHub のリクエスト上限に達しました）。リリースページにあります。
@@ -325,7 +325,7 @@ filter	Installed	インストール済み
 
 # Message templates (@msg): toasts from the backend. {placeholders} match any text.
 @msg	Couldn't open {name}: {e}	{name} を開けませんでした: {e}
-@msg	Craft Hub couldn't start its window on {backend}: {e}	Craft Hub のウィンドウを {backend} で起動できませんでした: {e}
+@msg	Lantern couldn't start its window on {backend}: {e}	Lantern のウィンドウを {backend} で起動できませんでした: {e}
 @msg	Download cancelled	ダウンロードをキャンセルしました
 @msg	{name} updated to {version}	{name} を {version} に更新しました
 @msg	{name} installed: {version}	{name} をインストールしました: {version}
@@ -356,7 +356,7 @@ filter	Installed	インストール済み
 @id	launcher.notes	新着情報
 @id	launcher.dismiss	閉じる
 @id	settings.open	設定
-@id	settings.quit	Craft Hub を終了
+@id	settings.quit	Lantern を終了
 @id	view.grid	グリッド
 @id	view.table	テーブル
 @id	filter.all	すべて
@@ -380,14 +380,14 @@ filter	Installed	インストール済み
 @id	linux.preferred_kind	新しいアプリのインストール形式
 @id	tray.close_to_tray	ウィンドウを閉じてもトレイで実行し続ける
 @id	tray.show_on_current_desktop	現在のデスクトップにウィンドウを表示
-@id	tray.login_item	ログイン時に Craft Hub を起動
+@id	tray.login_item	ログイン時に Lantern を起動
 @id	appearance.theme	外観
 
 # Tray (menu bar) menu and tooltip
-	Show Craft Hub	Craft Hub を表示
+	Show Lantern	Lantern を表示
 	Check for Updates	更新を確認
-	Visit Craft Hub on GitHub	GitHub で Craft Hub を開く
-@plural	Craft Hub · {n} update available|Craft Hub · {n} updates available	Craft Hub · {n} 件の更新があります
+	Visit Lantern on GitHub	GitHub で Lantern を開く
+@plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} 件の更新があります
 
 	Download size: {size}	ダウンロードサイズ: {size}
 	Install folder	インストール先フォルダー
@@ -402,7 +402,7 @@ filter	Installed	インストール済み
 @msg	couldn't use install folder {path}: {reason}	インストール先フォルダー {path} を使用できませんでした: {reason}
 @msg	this release has no AppImage for a custom install folder	このリリースには任意のインストール先フォルダーで使用できる AppImage がありません
 @msg	custom install folders aren't supported on this system	このシステムではインストール先フォルダーの変更に対応していません
-@msg	{path} already exists and wasn't installed by Craft Hub	{path} は既に存在し、Craft Hub でインストールされたものではありません
+@msg	{path} already exists and wasn't installed by Lantern	{path} は既に存在し、Lantern でインストールされたものではありません
 @msg	couldn't move {path} to Trash ({reason}). Remove it in Finder instead.	{path} をゴミ箱に移動できませんでした（{reason}）。Finder で削除してください。
 @msg	Desktop shortcut created for {name}	{name} のデスクトップショートカットを作成しました
 @msg	Couldn't create the desktop shortcut: {e}	デスクトップショートカットを作成できませんでした: {e}
@@ -447,7 +447,7 @@ materialcraft	Combine noises, patterns and filters.	ノイズ、パターン、�
 materialcraft	Live previews	リアルタイムプレビュー
 materialcraft	Preview materials in 2D and on 3D models.	マテリアルを2Dと3Dモデル上でプレビューします。
 	Advanced	詳細設定
-	Migrate Flatpak bundles to Craft Hub OCI (experimental)	Flatpak バンドルを Craft Hub OCI に移行する（実験的）
+	Migrate Flatpak bundles to Lantern OCI (experimental)	Flatpak バンドルを Lantern OCI に移行する（実験的）
 	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	更新時に対応するパッケージがあれば Craft 公式アプリを移行します。なければ引き続きバンドルを使用します。
 	The OCI repository is a preview with GPG verification disabled.	OCI リポジトリはプレビュー版で、GPG 検証は無効になっています。
 anicraft	2D vector animation	2Dベクターアニメーション

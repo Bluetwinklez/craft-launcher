@@ -1,6 +1,6 @@
-//! Craft Hub is a fork of ArtCraft Launcher: the ArtCraft marks may not appear anywhere a user
+//! Lantern is a fork of ArtCraft Launcher: the ArtCraft marks may not appear anywhere a user
 //! sees them (docs/brand/LICENSE-brand.txt), the MSI must never upgrade or replace the official
-//! launcher, and Craft Hub must never update itself from the official launcher's repository.
+//! launcher, and Lantern must never update itself from the official launcher's repository.
 
 const OFFICIAL_UPGRADE_CODE: &str = "1AC08DBF-D4CF-4BA4-A81E-CAA5C1004974";
 const HUB_UPGRADE_CODE: &str = "799B7328-2EAB-4C1A-8D51-674CF7FB0753";

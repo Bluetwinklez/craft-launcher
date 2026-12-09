@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Build, sign and package Craft Hub for Windows.
+  Build, sign and package Lantern for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
@@ -33,7 +33,7 @@ $Pkg = 'artcraft-launcher'          # cargo package (and the .wxs/.wxl/.ico file
 $Stem = 'craft-hub'                  # binary and release asset stem
 $GatewayPkg = 'artcraft-launcher-mcp' # cargo package of the shipped craft-ai-mcp gateway
 $GatewayExe = 'craft-ai-mcp.exe'
-$AppName = 'Craft Hub'              # display name
+$AppName = 'Lantern'              # display name
 
 function Invoke-Native([string] $What, [scriptblock] $Block) {
   Write-Output "==> $What"
@@ -131,10 +131,10 @@ Copy-Item (Join-Path $Bin $GatewayExe) $Stage
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage $GatewayExe)
 
 # ---- MSI ---------------------------------------------------------------------------------------
-# The setup wizard's art, drawn here (System.Drawing) so the MSI shows Craft Hub rather than
+# The setup wizard's art, drawn here (System.Drawing) so the MSI shows Lantern rather than
 # WiX's stock bitmaps. Both must be 24-bit BMPs:
 #   - dialog, 493x312: the Welcome and Finish pages' backdrop. Their text sits on the right, so
-#     that stays white; the left panel is ours: the Craft Hub mark, the white name, a mono
+#     that stays white; the left panel is ours: the Lantern mark, the white name, a mono
 #     "Bluetwinklez" label and the Craft apps' icons in a hairline grid.
 #   - banner, 493x58: across the top of the inner pages. The page title is drawn over its left
 #     side, so that stays white; the right end is a dark cell with the mark.
@@ -183,7 +183,7 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
           $g.DrawImage($mark, 16, 18, 44, 44)
           $nameFont = New-Object System.Drawing.Font 'Segoe UI Semibold', 18, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
           $white = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
-          $g.DrawString('Craft Hub', $nameFont, $white, 20, 68)
+          $g.DrawString('Lantern', $nameFont, $white, 20, 68)
           $white.Dispose(); $nameFont.Dispose()
           # "BLUETWINKLEZ" in mono capitals, spaced like the site's labels (0.15 em).
           $brush = New-Object System.Drawing.SolidBrush $muted

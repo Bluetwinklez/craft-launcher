@@ -140,7 +140,7 @@ fn ukrainian_ui_translates_labels_dates_and_messages() {
     h.get_by_label("Редагування зображень");
     h.get_by_label("Оновити до 0.5.0");
     h.get_by_label_contains("Перевірка контрольної суми…");
-    h.get_by_label_contains("Перевірено 3 хвилини тому · джерела: Craft Hub catalog");
+    h.get_by_label_contains("Перевірено 3 хвилини тому · джерела: Lantern catalog");
     h.get_by_label("Застосунок LightCraft оновлено до 0.5.0");
 
     let mut table = harness(ViewMode::Table);
