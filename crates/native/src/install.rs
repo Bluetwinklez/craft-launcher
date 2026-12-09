@@ -261,6 +261,16 @@ fn install_at_with_profile(
     let destination = destination(app, kind, existing, previous, job.install_locations)?;
     #[cfg(windows)]
     let destination = msi_update_folder(app, kind, existing, destination);
+    // A community package names its own folder property (`INSTALLFOLDER` is WiX's default, not every
+    // packager's), so a chosen folder could be silently ignored or land somewhere detection never
+    // looks. It installs where its package puts it.
+    let destination = match (community, destination) {
+        (Some(_), Some(dir)) => {
+            log::info!("{}: community apps install in the folder their package chooses, not {}", app.name, dir.display());
+            None
+        }
+        (_, destination) => destination,
+    };
     if let Some(inst) = existing
         && inst.source.launcher_can_update()
         && process::is_running(Path::new(&inst.location))
@@ -301,7 +311,9 @@ fn install_at_with_profile(
             |code| crate::detect::windows::record_scope(app, code),
         )?;
         // A fresh install is machine-wide (Program Files); an update keeps the context of the copy it replaces.
-        crate::msi_context::install_scope(updated, existing.is_none())
+        // A community package keeps its own default: one built per-user asks for no elevation, so forcing
+        // it machine-wide fails without an administrator, or registers it for everyone from one profile.
+        crate::msi_context::install_scope(updated, existing.is_none() && community.is_none())
     } else {
         None
     };

@@ -108,6 +108,46 @@ fn packed_code(code: &str) -> Option<String> {
     Some(packed)
 }
 
+/// A product code from Windows Installer's packed form, [`packed_code`] read backwards.
+pub(crate) fn unpacked_code(packed: &str) -> Option<String> {
+    if packed.len() != 32 || !packed.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hex: Vec<char> = packed.chars().map(|c| c.to_ascii_uppercase()).collect();
+    let mut plain = String::with_capacity(32);
+    for range in [0..8, 8..12, 12..16] {
+        plain.extend(hex.get(range)?.iter().rev());
+    }
+    for pair in hex.get(16..)?.chunks(2) {
+        plain.extend(pair.iter().rev());
+    }
+    let code = format!("{{{}-{}-{}-{}-{}}}", plain.get(0..8)?, plain.get(8..12)?, plain.get(12..16)?, plain.get(16..20)?, plain.get(20..)?);
+    valid_product_code(&code).then_some(code)
+}
+
+/// The product codes Windows Installer lists under `upgrade_code` (`{...}`) for the machine and this
+/// account, read from its own keys: the answer `RelatedProducts` gives, without PowerShell.
+#[cfg(windows)]
+pub(crate) fn related_products_in_registry(upgrade_code: &str) -> Result<Vec<String>, String> {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
+
+    let packed = packed_code(upgrade_code).ok_or_else(|| format!("{upgrade_code} is not an upgrade code"))?;
+    let keys = [
+        (HKEY_LOCAL_MACHINE, format!(r"SOFTWARE\Classes\Installer\UpgradeCodes\{packed}")),
+        (HKEY_CURRENT_USER, format!(r"Software\Microsoft\Installer\UpgradeCodes\{packed}")),
+    ];
+    let mut codes = Vec::new();
+    for (hive, path) in keys {
+        match RegKey::predef(hive).open_subkey_with_flags(&path, KEY_READ | KEY_WOW64_64KEY) {
+            Ok(key) => codes.extend(key.enum_values().flatten().filter_map(|(name, _)| unpacked_code(&name))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("couldn't read the Windows Installer registration ({e})")),
+        }
+    }
+    Ok(codes)
+}
+
 /// Reads the product's registration for this account and the machine, as `ProductsEx` does, from
 /// Windows Installer's own keys: no other account, and never `Win32_Product` (which repairs).
 #[cfg(windows)]
@@ -150,6 +190,18 @@ mod tests {
     use super::*;
 
     const CODE: &str = "{12345678-1234-1234-1234-123456789ABC}";
+
+    /// The registry's packed name of a real per-user registration reads back as its product code.
+    #[test]
+    fn a_packed_code_reads_back_as_the_product_code() {
+        let (code, packed) = ("{F19BA507-4138-4FBA-87C1-1F3D336316CC}", "705AB91F8314ABF4781CF1D3333661CC");
+        assert_eq!(packed_code(code).as_deref(), Some(packed));
+        assert_eq!(unpacked_code(packed).as_deref(), Some(code));
+        assert_eq!(unpacked_code(&packed.to_ascii_lowercase()).as_deref(), Some(code));
+        for bad in ["", "705AB91F", "705AB91F8314ABF4781CF1D3333661CZ", "705AB91F8314ABF4781CF1D3333661CC00"] {
+            assert_eq!(unpacked_code(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn authoritative_machine_context_is_preserved() {
