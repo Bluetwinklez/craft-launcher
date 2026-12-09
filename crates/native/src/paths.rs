@@ -125,6 +125,8 @@ pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> 
     std::fs::create_dir_all(dir).map_err(|e| format!("couldn't create {} ({e})", dir.display()))?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| format!("couldn't create a temporary file in {} ({e})", dir.display()))?;
     tmp.write_all(bytes).map_err(|e| format!("couldn't write {} ({e})", tmp.path().display()))?;
+    // On disk before the rename, so a power cut leaves the old file or the new one, never an empty one.
+    tmp.as_file().sync_all().map_err(|e| format!("couldn't write {} ({e})", tmp.path().display()))?;
     tmp.persist(path).map_err(|e| format!("couldn't replace {} ({e})", path.display()))?;
     Ok(())
 }
@@ -163,7 +165,8 @@ pub fn portable_root() -> Option<PathBuf> {
 
 /// Moves the launcher's files from the folders it used before the rename to Lantern (`Craft Hub`,
 /// `craft-hub`, `CraftHubData`) into today's, so an updated copy keeps its records, settings,
-/// cache and logs. Run first thing at start-up. Returns one line per folder it moved, for the log.
+/// cache and logs. Run first thing at start-up, before logging starts. Returns one line per folder
+/// it moved and per entry it could not move, for the log.
 pub fn migrate() -> Vec<String> {
     let mut pairs = Vec::new();
     if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(std::path::Path::parent) {
@@ -175,36 +178,110 @@ pub fn migrate() -> Vec<String> {
             pairs.push(pair);
         }
     }
-    let mut moved = Vec::new();
+    let mut notes = Vec::new();
     for (old, new) in pairs {
         if old.is_dir() {
-            merge_dir(&old, &new);
+            notes.extend(merge_dir(&old, &new));
+            // The catalog cache sits in the folder itself, or in its `cache` folder in portable mode.
             rename_prefixed(&new, "craft-hub-", "lantern-");
-            moved.push(format!("moved {} to {}", old.display(), new.display()));
+            rename_prefixed(&new.join("cache"), "craft-hub-", "lantern-");
+            notes.extend(repoint_records(&new, &old, &new));
+            notes.push(format!("moved {} to {}", old.display(), new.display()));
         }
     }
-    moved
+    notes
 }
 
 /// Moves everything in `old` into `new`: the whole folder when `new` doesn't exist yet, else each
-/// entry `new` lacks. What can't move (a file another program holds open) stays behind, and
-/// `old` is removed once empty.
-pub fn merge_dir(old: &std::path::Path, new: &std::path::Path) {
+/// entry `new` lacks, merging folders both have. What can't move (a file another program holds open,
+/// or one `new` already has) stays behind, and `old` is removed once empty. Returns a line for each
+/// entry that could not move.
+pub fn merge_dir(old: &std::path::Path, new: &std::path::Path) -> Vec<String> {
+    let mut notes = Vec::new();
+    merge_into(old, new, 0, &mut notes);
+    notes
+}
+
+fn merge_into(old: &std::path::Path, new: &std::path::Path, depth: usize, notes: &mut Vec<String>) {
     if !new.exists() && std::fs::rename(old, new).is_ok() {
         return;
     }
-    if std::fs::create_dir_all(new).is_err() {
+    if let Err(e) = std::fs::create_dir_all(new) {
+        notes.push(format!("couldn't create {} ({e})", new.display()));
         return;
     }
     if let Ok(entries) = std::fs::read_dir(old) {
         for entry in entries.flatten() {
-            let target = new.join(entry.file_name());
-            if !target.exists() && std::fs::rename(entry.path(), &target).is_err() {
-                log::warn!("couldn't move {} to {}", entry.path().display(), target.display());
+            let (from, target) = (entry.path(), new.join(entry.file_name()));
+            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
+            if is_dir && target.is_dir() && depth < 8 {
+                merge_into(&from, &target, depth + 1, notes);
+            } else if target.exists() {
+                notes.push(format!("kept {}: {} already exists", from.display(), target.display()));
+            } else if let Err(e) = std::fs::rename(&from, &target) {
+                notes.push(format!("couldn't move {} to {} ({e})", from.display(), target.display()));
             }
         }
     }
     let _ = std::fs::remove_dir(old);
+}
+
+/// The launcher's records (`installed.json` and the Nightly records) name installed files by full
+/// path, so after the folder moved they would point at the old one and the apps would look gone.
+/// Rewrites every `.json` file under `dir` that names a path under `old` to name the same path under
+/// `new`. Returns a line for each record it could not rewrite.
+fn repoint_records(dir: &std::path::Path, old: &std::path::Path, new: &std::path::Path) -> Vec<String> {
+    let mut notes = Vec::new();
+    let (Some(old_text), Some(new_text)) = (json_text(old), json_text(new)) else { return notes };
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((folder, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                if depth < 6 {
+                    stack.push((path, depth + 1));
+                }
+                continue;
+            }
+            let small = entry.metadata().is_ok_and(|m| m.len() <= 8 * 1024 * 1024);
+            if !kind.is_file() || !small || path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let changed = replace_path_prefix(&text, &old_text, &new_text);
+            if changed != text
+                && let Err(e) = write_atomic(&path, changed.as_bytes())
+            {
+                notes.push(format!("couldn't update {} ({e})", path.display()));
+            }
+        }
+    }
+    notes
+}
+
+/// `path` as it appears inside a JSON string (backslashes and quotes escaped), without the quotes.
+fn json_text(path: &std::path::Path) -> Option<String> {
+    let quoted = serde_json::to_string(path.to_str()?).ok()?;
+    Some(quoted.get(1..quoted.len().checked_sub(1)?)?.to_owned())
+}
+
+/// `text` with each occurrence of `old` that is a whole path, or the start of a longer path, replaced
+/// by `new`. `C:\\Craft Hub Extra` is left alone when `old` is `C:\\Craft Hub`.
+fn replace_path_prefix(text: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(old) {
+        let (before, after) = rest.split_at(at);
+        out.push_str(before);
+        let tail = &after[old.len()..];
+        let boundary = tail.is_empty() || tail.starts_with('"') || tail.starts_with('/') || tail.starts_with("\\\\");
+        out.push_str(if boundary { new } else { old });
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Renames each entry of `dir` whose name starts with `from` to start with `to` instead, unless
@@ -233,7 +310,7 @@ mod tests {
         std::fs::create_dir_all(old.join("logs")).unwrap();
         std::fs::write(old.join("manifest.json"), "{}").unwrap();
         std::fs::write(old.join("craft-hub-stable-catalog.json"), "{}").unwrap();
-        merge_dir(&old, &new);
+        assert!(merge_dir(&old, &new).is_empty());
         rename_prefixed(&new, "craft-hub-", "lantern-");
         assert!(!old.exists());
         assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "{}");
@@ -251,10 +328,38 @@ mod tests {
         std::fs::write(old.join("manifest.json"), "old").unwrap();
         std::fs::write(old.join("feed.json"), "old").unwrap();
         std::fs::write(new.join("feed.json"), "new").unwrap();
-        merge_dir(&old, &new);
+        std::fs::create_dir_all(old.join("logs")).unwrap();
+        std::fs::create_dir_all(new.join("logs")).unwrap();
+        std::fs::write(old.join("logs").join("old.log"), "old").unwrap();
+        let notes = merge_dir(&old, &new);
+        assert!(new.join("logs").join("old.log").is_file(), "folders both have are merged");
+        assert_eq!(notes.len(), 1, "the one file that could not move is reported: {notes:?}");
         assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "old");
         assert_eq!(std::fs::read_to_string(new.join("feed.json")).unwrap(), "new", "today's file wins");
         assert!(old.join("feed.json").exists(), "what couldn't move stays behind");
+    }
+
+    #[test]
+    fn records_that_name_the_old_folder_are_pointed_at_the_new_one() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        let sibling = root.path().join("Craft Hub Extra").join("x.exe");
+        std::fs::create_dir_all(old.join("apps").join("photocraft")).unwrap();
+        let exe = old.join("apps").join("photocraft").join("photocraft.exe");
+        std::fs::write(&exe, "").unwrap();
+        let record = serde_json::json!({ "path": exe, "files": [old.join("apps")], "other": sibling, "root": old });
+        std::fs::write(old.join("installed.json"), record.to_string()).unwrap();
+        std::fs::write(old.join("notes.txt"), old.display().to_string()).unwrap();
+        assert!(merge_dir(&old, &new).is_empty());
+        assert!(repoint_records(&new, &old, &new).is_empty());
+        let read: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(new.join("installed.json")).unwrap()).unwrap();
+        let moved = new.join("apps").join("photocraft").join("photocraft.exe");
+        assert_eq!(read["path"].as_str().map(PathBuf::from), Some(moved.clone()));
+        assert!(moved.is_file(), "the rewritten path exists");
+        assert_eq!(read["files"][0].as_str().map(PathBuf::from), Some(new.join("apps")));
+        assert_eq!(read["root"].as_str().map(PathBuf::from), Some(new.clone()));
+        assert_eq!(read["other"].as_str().map(PathBuf::from), Some(sibling), "a folder that only shares the name's start is left alone");
+        assert_eq!(std::fs::read_to_string(new.join("notes.txt")).unwrap(), old.display().to_string(), "only records change");
     }
 
     #[test]
