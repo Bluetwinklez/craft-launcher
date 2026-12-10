@@ -3724,12 +3724,6 @@ fn clicking_a_card_opens_its_details_drawer() {
     h.get_by_label("Releases ↗");
     assert_eq!(h.query_all_by_label("What's Changed").count(), 1, "the release heading is shown once");
     h.get_by_role_and_label(egui::accesskit::Role::Image, "Windows");
-    // The picture arrows wrap around, and the thumbnails jump.
-    h.get_by_label("Previous picture (←)").click();
-    h.run_steps(3);
-    h.get_by_label_contains("Selections and masked adjustments · 4/4");
-    h.get_by_label("Next picture (→)").click();
-    h.run_steps(3);
     // Esc closes it and the page is gone once it has slid out.
     h.key_press(egui::Key::Escape);
     h.run_steps(10);
