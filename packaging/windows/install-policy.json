@@ -1,0 +1,54 @@
+{
+  "id": "lantern",
+  "name": "Lantern",
+  "mode": "perUser",
+  "upgradeCode": "799B7328-2EAB-4C1A-8D51-674CF7FB0753",
+  "sources": [
+    "lantern.wxs"
+  ],
+  "icon": "assets/app-icon/lantern.ico",
+  "localization": [
+    "lantern.en-us.wxl"
+  ],
+  "extensions": [
+    "UI",
+    "Util"
+  ],
+  "payloads": [
+    "NOTICE",
+    "lantern.exe",
+    "craft-ai-mcp.exe"
+  ],
+  "registry": [
+    [
+      "1",
+      "Software\\Bluetwinklez\\Lantern",
+      "InstallDir",
+      "[INSTALLFOLDER]"
+    ],
+    [
+      "1",
+      "Software\\Bluetwinklez\\Lantern",
+      "DesktopShortcutChoice",
+      "[DESKTOPSHORTCUTCHOICE]"
+    ],
+    [
+      "1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\lantern.exe",
+      "",
+      "[#ArtCraftLauncherExe]"
+    ],
+    [
+      "1",
+      "Software\\Bluetwinklez\\Lantern",
+      "StartMenuShortcut",
+      "#1"
+    ],
+    [
+      "1",
+      "Software\\Bluetwinklez\\Lantern",
+      "DesktopShortcut",
+      "#1"
+    ]
+  ]
+}

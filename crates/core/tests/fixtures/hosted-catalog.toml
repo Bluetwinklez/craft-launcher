@@ -1,0 +1,470 @@
+catalog_sequence = 3
+
+[launcher]
+id = "lantern"
+name = "Lantern"
+repo = "Bluetwinklez/lantern"
+
+[[apps]]
+id = "pdfcraft"
+name = "PdfCraft"
+tagline = "Reading, organizing and protecting PDFs"
+color = [232, 32, 79]
+ink_light = [183, 2, 40]
+ink_dark = [242, 58, 98]
+former_ids = ["printcraft"]
+former_names = ["PrintCraft"]
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "PdfCraft"
+desktop_categories = ["Office", "Viewer"]
+startup_wm_class = "pdfcraft"
+kind = "official"
+repo = "storytold/pdfcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/pdfcraft-b57406bf929777a733c97c3acd8a6cc6b1f519f5be56d232dff731e50e2cf656.png"
+icon_sha256 = "b57406bf929777a733c97c3acd8a6cc6b1f519f5be56d232dff731e50e2cf656"
+
+[apps.details]
+headline = "The open-source PDF workbench."
+about = "Read, organize, combine, split and secure PDFs in a fast, native app. No account, no telemetry and no cloud."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "World scripts, vertical Japanese, color emoji and transparency."
+title = "Faithful rendering"
+
+[[apps.details.features]]
+text = "Instant find, and text selection that follows the document's real reading order."
+title = "Search as you type"
+
+[[apps.details.features]]
+text = "Rotate, delete, insert and reorder pages, with deep undo behind every change."
+title = "Organize like cards"
+
+[[apps.details.features]]
+text = "Assemble and break apart documents while keeping links, form fields, layers and bookmarks intact."
+title = "Combine, extract, split"
+
+[[apps.details.features]]
+text = "Incremental, atomic saves with autosave and crash recovery."
+title = "Fearless saves"
+
+[[apps.details.features]]
+text = "Opens files from RC4 to AES-256 encryption and honors the author's permissions."
+title = "Built-in security"
+
+[[apps]]
+id = "wordcraft"
+name = "WordCraft"
+tagline = "Writing and document design"
+color = [63, 95, 224]
+ink_light = [42, 68, 184]
+ink_dark = [142, 162, 255]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "WordCraft"
+desktop_categories = ["Office", "WordProcessor"]
+startup_wm_class = "ai.storyteller.wordcraft"
+kind = "official"
+repo = "storytold/wordcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/wordcraft-11a877c55699750fdf4e3a6fd4c6abe8ca8ff048c621a7e92777c30e95cc422f.png"
+icon_sha256 = "11a877c55699750fdf4e3a6fd4c6abe8ca8ff048c621a7e92777c30e95cc422f"
+
+[apps.details]
+headline = "The familiar word processor, native and offline."
+about = "A word processor with the ribbon, shortcuts and behavior you already know. Open source, and built from public specifications."
+platforms = "macOS, Windows, Linux, BSD, web"
+
+[[apps.details.features]]
+text = "Ribbon tabs and groups, a live Styles gallery and the editing behavior you expect, from list continuation to Format Painter."
+title = "Familiar"
+
+[[apps.details.features]]
+text = "Opens and saves .docx, and also .odt, .rtf, .html, .md, .tex and .txt. Opens older .doc files and exports PDF with real, selectable text."
+title = "Your files"
+
+[[apps.details.features]]
+text = "Paragraph layout is cached, so typing stays responsive even in long documents."
+title = "Fast"
+
+[[apps.details.features]]
+text = "Spelling, grammar and everything else work offline."
+title = "Private"
+
+[[apps.details.features]]
+text = "Work on macOS, Windows, Linux, BSD and the web."
+title = "Everywhere"
+
+[[apps.details.features]]
+text = "Every action is a command, driven from the ribbon, shortcuts, a command-line tool, a JSON control channel or an MCP server."
+title = "Built for agents"
+
+[[apps]]
+id = "gridcraft"
+name = "GridCraft"
+tagline = "Spreadsheets and data"
+color = [31, 157, 85]
+ink_light = [18, 112, 58]
+ink_dark = [79, 214, 138]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "GridCraft"
+desktop_categories = ["Office", "Spreadsheet"]
+startup_wm_class = "ai.storyteller.gridcraft"
+kind = "official"
+repo = "storytold/gridcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/gridcraft-7cc008678193d71bbe725bc5ea9dcd56dad45e7341d5b7f79ecf333dd6bd04f4.png"
+icon_sha256 = "7cc008678193d71bbe725bc5ea9dcd56dad45e7341d5b7f79ecf333dd6bd04f4"
+
+[apps.details]
+headline = "Spreadsheets you already know how to use."
+about = "A spreadsheet with the ribbon, formula bar, sheet tabs and shortcuts you know. No subscription, no license server and no telemetry."
+platforms = "macOS, Windows, Linux, BSD, web"
+
+[[apps.details.features]]
+text = "The ribbon, formula bar, Name Box, fill handle, point-mode formulas, Format Cells, Paste Special, conditional formatting, tables and charts."
+title = "Familiar"
+
+[[apps.details.features]]
+text = "XLSX is the native format, with formulas, tables, conditional formats, charts, pivot tables and print settings round-tripping. CSV and TSV too."
+title = "Compatible"
+
+[[apps.details.features]]
+text = "A dependency-graph calculation engine with dynamic arrays, LET and LAMBDA, structured table references, sort, AutoFilter and Flash Fill."
+title = "Capable"
+
+[[apps.details.features]]
+text = "Copy-on-write workbooks, incremental recalculation and a grid that only lays out what is on screen."
+title = "Fast"
+
+[[apps.details.features]]
+text = "Every ribbon button, menu item, dialog and keystroke is a command, available over a JSON control channel, an MCP server or the CLI."
+title = "Agent-native"
+
+[[apps.details.features]]
+text = "Work on the desktop and the web."
+title = "Everywhere"
+
+[[apps]]
+id = "deckcraft"
+name = "DeckCraft"
+tagline = "Presentations and slide shows"
+color = [240, 122, 30]
+ink_light = [168, 79, 10]
+ink_dark = [255, 160, 96]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "DeckCraft"
+desktop_categories = ["Office", "Presentation"]
+startup_wm_class = "ai.storyteller.deckcraft"
+kind = "official"
+repo = "storytold/deckcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/deckcraft-bc69c6adfbf2e0f1d65ff83cfd970fda58a2ef211c7eae0ab9281ecf213be432.png"
+icon_sha256 = "bc69c6adfbf2e0f1d65ff83cfd970fda58a2ef211c7eae0ab9281ecf213be432"
+
+[apps.details]
+headline = "Create slides, tell stories and present."
+about = "A presentation app with slide masters, shapes, animations and a presenter view. In alpha, heading for beta."
+platforms = "macOS, Windows, Linux, BSD, web"
+
+[[apps.details.features]]
+text = "Slide masters and layouts with placeholders that inherit formatting, themes, sections, notes and comments."
+title = "Make decks"
+
+[[apps.details.features]]
+text = "Preset shapes with adjust handles, connectors that stay glued to shapes, freeform tools, merged shapes, gradients, shadows and glow."
+title = "Draw"
+
+[[apps.details.features]]
+text = "In-place text editing with full font and paragraph formatting, bullets and numbering, columns and autofit."
+title = "Write"
+
+[[apps.details.features]]
+text = "Pictures with crop and corrections, styled tables, charts, audio and video."
+title = "Add content"
+
+[[apps.details.features]]
+text = "Transitions including Morph, animations and motion paths, a full-screen slide show, presenter view and rehearsed timings."
+title = "Present"
+
+[[apps.details.features]]
+text = "Opens and saves .pptx presentation files and exports PDF (slides, notes pages and handouts), PNG and JPEG."
+title = "Exchange files"
+
+[[apps]]
+id = "designcraft"
+name = "DesignCraft"
+tagline = "Page layout and publishing"
+color = [123, 181, 28]
+ink_light = [69, 112, 8]
+ink_dark = [166, 224, 74]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "DesignCraft"
+desktop_categories = ["Graphics", "Publishing"]
+startup_wm_class = "ai.storyteller.designcraft"
+kind = "official"
+repo = "storytold/designcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/designcraft-0f5fef655a35dad2145b82089d85012ad9be181bc0105c81e693e63516e13185.png"
+icon_sha256 = "0f5fef655a35dad2145b82089d85012ad9be181bc0105c81e693e63516e13185"
+
+[apps.details]
+headline = "Page layout and publishing."
+about = "A native layout app with spreads, parent pages, threaded stories, styles, swatches, text wrap and a paragraph composer. No subscription, no license server and no telemetry."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "Spreads and parent pages, frames and threaded stories, with paragraph and character styles."
+title = "The layout tools you know"
+
+[[apps.details.features]]
+text = "A Knuth–Plass paragraph composer, dictionary hyphenation, optical margin alignment and baseline grids, with line breaks that match on screen and in PDF."
+title = "Beautiful type"
+
+[[apps.details.features]]
+text = "Real selectable text with embedded fonts, CMYK and spot colors, bleed, crop marks and PDF/A output."
+title = "Print-ready PDF"
+
+[[apps.details.features]]
+text = "Multithreaded rendering, instant undo and cached text composition."
+title = "Fast"
+
+[[apps.details.features]]
+text = "A documented native format, PNG export and layout interchange import and export."
+title = "Open formats"
+
+[[apps.details.features]]
+text = "Every menu item, tool, panel and dialog can be driven over a JSON control channel and an MCP server."
+title = "Built for automation"
+
+[[apps]]
+id = "filmcraft"
+name = "FilmCraft"
+tagline = "Video editing, color and sound"
+color = [139, 92, 246]
+ink_light = [106, 63, 214]
+ink_dark = [182, 156, 255]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "FilmCraft"
+desktop_categories = ["AudioVideo", "Video", "AudioVideoEditing"]
+startup_wm_class = "ai.storyteller.filmcraft"
+kind = "official"
+repo = "storytold/filmcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/filmcraft-aa00abfef77b52e5af3f8e885bbba3f2043c2e9c290e63ca6c1056d8ae1c1d6e.png"
+icon_sha256 = "aa00abfef77b52e5af3f8e885bbba3f2043c2e9c290e63ca6c1056d8ae1c1d6e"
+
+[apps.details]
+headline = "Professional video editing, rebuilt from scratch."
+about = "A native video editor with source and program monitors, a real timeline and every trim mode."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "Source and program monitors, three-point editing, every trim mode and J/K/L trimming."
+title = "A timeline you already know"
+
+[[apps.details.features]]
+text = "An integer timebase keeps 23.976 and 29.97 drop-frame footage exact, with no drift."
+title = "Frame-exact time"
+
+[[apps.details.features]]
+text = "No FFmpeg inside: native support for H.264, HEVC, ProRes, VP9, AAC and Opus."
+title = "Its own codecs"
+
+[[apps.details.features]]
+text = "Curves, color wheels, HSL secondaries, LUTs and HDR and log workflows, with scopes to check the result."
+title = "Color grading"
+
+[[apps.details.features]]
+text = "Video effects and transitions, keyframes with value and velocity graphs, and a linear-light GPU compositor."
+title = "Effects and keyframes"
+
+[[apps.details.features]]
+text = "EBU R128 loudness meters, a mixer with automation and native audio effects."
+title = "Broadcast-ready audio"
+
+[[apps]]
+id = "photocraft"
+name = "PhotoCraft"
+tagline = "Image editing"
+color = [47, 123, 245]
+ink_light = [26, 91, 196]
+ink_dark = [127, 176, 255]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "PhotoCraft"
+desktop_categories = ["Graphics", "2DGraphics", "RasterGraphics", "Photography"]
+startup_wm_class = "photocraft"
+kind = "official"
+repo = "storytold/photocraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/photocraft-8deff4f054100affe10870b9eb3a774842eb30f36c3a79fa01898ef563ed321f.png"
+icon_sha256 = "8deff4f054100affe10870b9eb3a774842eb30f36c3a79fa01898ef563ed321f"
+
+[apps.details]
+headline = "The image editor you already know how to use."
+about = "Layers, masks, adjustment layers, layer styles, type, vectors and brushes in a native app. Open source, offline, and yours.\n\nPhotoCraft keeps the menus, shortcuts and panels your hands already know, so there is nothing to relearn."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "No Electron and no web view: a fast native compositor."
+title = "Native GPU canvas"
+
+[[apps.details.features]]
+text = "Opens and saves layered PSD and PSB documents."
+title = "Real layered files"
+
+[[apps.details.features]]
+text = "Adjustment layers, live-preview filters, smart objects and layer styles."
+title = "Non-destructive editing"
+
+[[apps.details.features]]
+text = "Subject and object selection and mask refinement run locally."
+title = "On-device selection"
+
+[[apps.details.features]]
+text = "8-, 16- and 32-bit RGB, CMYK, Lab and Grayscale, with ICC color management and soft proofing."
+title = "Serious color"
+
+[[apps]]
+id = "vectorcraft"
+name = "VectorCraft"
+tagline = "Vector illustration"
+color = [232, 87, 63]
+ink_light = [184, 58, 36]
+ink_dark = [255, 138, 112]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "VectorCraft"
+desktop_categories = ["Graphics", "2DGraphics", "VectorGraphics"]
+startup_wm_class = "ai.storyteller.vectorcraft"
+kind = "official"
+repo = "storytold/vectorcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/vectorcraft-4e02d33ae5e5a566faa2b598846f4479526fd17359722720221627fe711b8cbe.png"
+icon_sha256 = "4e02d33ae5e5a566faa2b598846f4479526fd17359722720221627fe711b8cbe"
+
+[apps.details]
+headline = "Vector illustration, with familiar tools and editable effects."
+about = "A native vector illustration app with the pen, panels and shortcuts illustrators expect. Open source, and it also runs in a browser."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "Pen, direct selection, shape booleans, snapping guides and an appearance panel, laid out the way you expect."
+title = "The workflow you know"
+
+[[apps.details.features]]
+text = "Drawings with thousands of shapes stay responsive on a retina display."
+title = "Genuinely fast"
+
+[[apps.details.features]]
+text = "Shape booleans work on the exact curves, so there is no \"cannot perform operation\", and undo is unlimited."
+title = "Booleans that don't fail"
+
+[[apps.details.features]]
+text = "Blends, envelope distort, gradient mesh, repeats, glows and drop shadows all stay editable."
+title = "Live, editable effects"
+
+[[apps.details.features]]
+text = "Turn raster images into clean vector paths, with presets for the common cases."
+title = "Image tracing"
+
+[[apps.details.features]]
+text = "Native JSON documents, SVG and PDF import and export, and PNG, JPEG and WebP output."
+title = "Open formats"
+
+[[apps]]
+id = "figcraft"
+name = "FigCraft"
+tagline = "Interface design and prototyping"
+color = [2, 218, 150]
+ink_light = [4, 122, 86]
+ink_dark = [79, 232, 182]
+former_ids = []
+former_names = []
+former_bundles = []
+mac_team = "DJ6XS33FX8"
+mac_bundle_name = "FigCraft"
+desktop_categories = ["Graphics", "2DGraphics", "VectorGraphics", "X-Design"]
+startup_wm_class = "figcraft"
+kind = "official"
+repo = "storytold/figcraft"
+publisher = "Learning Machines LLC"
+msi_publisher = "Learning Machines LLC"
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/figcraft-e416a094e0390b191f73d39baac18f6d7114e3a48688d1b2d5e61df7cea55b83.png"
+icon_sha256 = "e416a094e0390b191f73d39baac18f6d7114e3a48688d1b2d5e61df7cea55b83"
+
+[apps.details]
+headline = "Interface design and prototyping."
+about = "Design screens, components and prototypes in a native app that opens instantly and works offline, with no account and no telemetry. Early alpha."
+platforms = "macOS, Windows, Linux, FreeBSD, web"
+
+[[apps.details.features]]
+text = "Rows, columns, wrap and grids with padding, gaps and Hug, Fill or Fixed sizing, plus constraints and layout grids."
+title = "Auto layout"
+
+[[apps.details.features]]
+text = "Instances with overrides, variants and properties, styles, and variables with modes bound to fills, strokes and effects."
+title = "Components"
+
+[[apps.details.features]]
+text = "Real vector networks, the pen and pencil, the shape builder, editable booleans and variable width strokes."
+title = "Vectors"
+
+[[apps.details.features]]
+text = "Connections, triggers and animated transitions, variables with conditionals, flows and a presentation view with device frames."
+title = "Prototypes"
+
+[[apps.details.features]]
+text = "Inspect mode with measurements, annotations, ready-for-dev status, and code for CSS, HTML, React, SwiftUI and Compose."
+title = "Hand off"
+
+[[apps.details.features]]
+text = "Plain .figcraft files on your own disk. SVG, PNG, JPEG, WebP and PDF in and out, and .fig files open, best effort."
+title = "Your files"
+
+[[apps]]
+id = "craft-hub-test-app"
+name = "Craft Hub Test App"
+tagline = "A signed Windows installer for the Craft Hub catalog pilot."
+kind = "community"
+repo = "Bluetwinklez/craft-hub-test-app"
+publisher = "Bluetwinklez"
+msi_publisher = "Bluetwinklez"
+authenticode_subject = "CN=Craft Hub Test App"
+upgrade_code = "E8E7E334-D5EE-40F7-98D3-0438B81E53C7"
+msi_asset = "craft-hub-test-app-{version}-windows-x64.msi"
+checksums = "SHA256SUMS.txt"
+color = [65, 83, 145]
+ink_light = [46, 66, 123]
+ink_dark = [192, 207, 255]
+icon_url = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/main/catalog/icons/craft-hub-test-app-27c3a56447dbcaba5121c499a7abac2123b32d807de3f5492e3ac7fc3c34809d.png"
+icon_sha256 = "27c3a56447dbcaba5121c499a7abac2123b32d807de3f5492e3ac7fc3c34809d"

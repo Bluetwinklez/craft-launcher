@@ -1,0 +1,553 @@
+//! Lantern's signed Windows MSI updates.
+
+use std::ffi::OsString;
+use std::fs;
+#[cfg(any(windows, test))]
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use lantern_core::PackageKind;
+use lantern_core::platform::{Arch, Os, Platform};
+use lantern_core::protocol::JobPhase;
+use lantern_core::release::Release;
+use lantern_core::version::Version;
+#[cfg(any(windows, test))]
+use ed25519_dalek::Signature;
+use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
+
+use crate::http::{Http, Stop};
+use crate::paths::Paths;
+
+pub use lantern_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
+
+const APPLY_FLAG: &str = "--lantern-apply-update";
+/// The registry key Lantern's MSI records its install folder in (value `InstallDir`).
+#[cfg(windows)]
+const INSTALL_KEY: &str = r"Software\Bluetwinklez\Lantern";
+const UPDATE_PUBLIC_KEY_PEM: &str = include_str!("../update-public-key.pem");
+#[cfg(windows)]
+const SUMS_FILE: &str = "SHA256SUMS.txt";
+#[cfg(windows)]
+const SIGNATURE_FILE: &str = "SHA256SUMS.txt.sig";
+
+/// Where to download a new Lantern by hand.
+pub const RELEASES_URL: &str = "https://github.com/Bluetwinklez/lantern/releases";
+
+/// Returns the launcher version, including the development override.
+pub fn current_version() -> Option<Version> {
+    lantern_update::self_update::current_version(&lantern_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
+}
+
+fn update_key() -> Option<VerifyingKey> {
+    VerifyingKey::from_public_key_pem(UPDATE_PUBLIC_KEY_PEM).ok()
+}
+
+/// Finds the MSI-installed copy for this user.
+#[cfg(windows)]
+pub fn current() -> Option<Install> {
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+
+    let exe = std::env::current_exe().ok()?;
+    let install_dir: OsString = RegKey::predef(HKEY_CURRENT_USER).open_subkey(INSTALL_KEY).ok()?.get_value("InstallDir").ok()?;
+    msi_install_at(&exe, Some(Path::new(&install_dir)))
+}
+
+#[cfg(not(windows))]
+pub fn current() -> Option<Install> {
+    None
+}
+
+#[cfg(any(windows, test))]
+fn msi_install_at(exe: &Path, install_dir: Option<&Path>) -> Option<Install> {
+    #[cfg(windows)]
+    use dunce::canonicalize;
+    #[cfg(not(windows))]
+    use std::fs::canonicalize;
+
+    let exe_dir = canonicalize(exe.parent()?).ok()?;
+    let install_dir = canonicalize(install_dir?).ok()?;
+    (exe_dir == install_dir).then(|| Install::Msi(exe.to_path_buf()))
+}
+
+pub fn is_self_updating() -> bool {
+    matches!(current(), Some(Install::Msi(_))) && update_key().is_some()
+}
+
+/// craft-update's copy of `release`, read from `repo` (`""` for the launcher's own). craft-update
+/// downloads only assets whose links belong to that repository.
+fn to_update_release(release: &Release, repo: &str) -> lantern_update::Release {
+    lantern_update::Release {
+        repo: repo.to_string(),
+        tag: release.tag.clone(),
+        version: release.version.clone(),
+        name: release.name.clone(),
+        published_at: release.published_at,
+        html_url: release.html_url.clone(),
+        notes: release.notes.clone(),
+        prerelease: release.prerelease,
+        assets: release
+            .assets
+            .iter()
+            .map(|a| lantern_update::Asset { name: a.name.clone(), size: a.size, url: a.url.clone(), sha256: a.sha256.clone() })
+            .collect(),
+    }
+}
+
+fn to_update_platform(platform: Platform) -> lantern_update::Platform {
+    lantern_update::Platform {
+        os: match platform.os {
+            lantern_core::Os::Windows => lantern_update::Os::Windows,
+            lantern_core::Os::MacOs => lantern_update::Os::MacOs,
+            lantern_core::Os::Linux => lantern_update::Os::Linux,
+            lantern_core::Os::FreeBsd => lantern_update::Os::FreeBsd,
+        },
+        arch: match platform.arch {
+            lantern_core::Arch::X64 => lantern_update::Arch::X64,
+            lantern_core::Arch::Arm64 => lantern_update::Arch::Arm64,
+            lantern_core::Arch::X86 => lantern_update::Arch::X86,
+            lantern_core::Arch::Riscv64 => lantern_update::Arch::Riscv64,
+        },
+    }
+}
+
+/// Whether this release was scheduled in the past ten minutes.
+pub fn just_updated_to(paths: &Paths, release: &Release) -> bool {
+    let marker = paths.data.join("launcher-update").join("scheduled.txt");
+    fs::metadata(&marker)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|age| age < Duration::from_secs(10 * 60))
+        && fs::read_to_string(marker).is_ok_and(|tag| tag == release.tag)
+}
+
+/// Returns the most recent update failure once.
+pub fn take_failure(paths: &Paths) -> Option<String> {
+    let marker = paths.data.join("launcher-update").join("failed.txt");
+    let message = fs::read_to_string(&marker).ok()?;
+    fs::remove_file(marker).ok()?;
+    Some(message)
+}
+
+fn manual_update_error() -> String {
+    format!("Lantern updates itself only when installed from its MSI and update signing is enabled. Download the new version from {RELEASES_URL}")
+}
+
+/// The release's MSI for `platform`: `lantern-<version>-windows-<arch>.msi`.
+fn msi_name(release: &Release, platform: Platform) -> Option<String> {
+    let arch = match (platform.os, platform.arch) {
+        (Os::Windows, Arch::X64) => "x64",
+        (Os::Windows, Arch::Arm64) => "arm64",
+        _ => return None,
+    };
+    let version = release.tag.strip_prefix('v').unwrap_or(&release.tag);
+    Some(format!("lantern-{version}-windows-{arch}.msi"))
+}
+
+/// The program to start once an update is in: the one that was running, or, when the update moved
+/// it (a new install folder or program name), the one the install's registry key now names.
+#[cfg(windows)]
+fn restart_target(exe: &Path) -> PathBuf {
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+
+    if exe.is_file() {
+        return exe.to_path_buf();
+    }
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(INSTALL_KEY)
+        .and_then(|key| key.get_value::<OsString, _>("InstallDir"))
+        .map(|dir| Path::new(&dir).join("lantern.exe"))
+        .ok()
+        .filter(|candidate| candidate.is_file())
+        .unwrap_or_else(|| exe.to_path_buf())
+}
+
+/// Removes the MSIs earlier updates left in `dir`, all but `keep`: each update downloads one and
+/// none is needed once it is installed.
+#[cfg(any(windows, test))]
+fn prune_msis(dir: &Path, keep: &str) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name != keep && Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case("msi")) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(any(windows, test))]
+fn verified_sha256(sums: &[u8], sig: &[u8], key: &VerifyingKey, name: &str) -> Result<String, String> {
+    let raw = sig.try_into().map_err(|_| "The update signature must be 64 bytes.")?;
+    key.verify_strict(sums, &Signature::from_bytes(raw)).map_err(|_| "The update checksum list has an invalid signature.")?;
+    let text = std::str::from_utf8(sums).map_err(|_| "The update checksum list is not valid UTF-8.")?;
+    for line in text.lines() {
+        let Some((hash, entry)) = line.split_once(' ') else { continue };
+        let entry = match entry.strip_prefix(' ') {
+            Some(entry) => entry.strip_prefix('*').unwrap_or(entry),
+            None => match entry.strip_prefix('*') {
+                Some(entry) => entry,
+                None => continue,
+            },
+        };
+        if entry != name {
+            continue;
+        }
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+            return Err(format!("The update checksum for {name} is invalid."));
+        }
+        return Ok(hash.to_owned());
+    }
+    Err(format!("The signed update checksum list does not contain {name}."))
+}
+
+/// Downloads the signed MSI and schedules installation after this process exits.
+#[allow(clippy::too_many_arguments)]
+pub fn update(
+    install: &Install,
+    release: &Release,
+    repo: &str,
+    platform: Platform,
+    http: &Http,
+    paths: &Paths,
+    stop: &Stop,
+    phase: &mut dyn FnMut(JobPhase),
+    last: &dyn Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    let (Install::Msi(exe), Some(key)) = (install, update_key()) else {
+        return Err(manual_update_error());
+    };
+
+    #[cfg(not(windows))]
+    {
+        let _ = (exe, key, release, repo, platform, http, paths, stop, phase, last);
+        Err(format!("Lantern self-update is available only on Windows. Download the new version from {RELEASES_URL}"))
+    }
+
+    #[cfg(windows)]
+    {
+        use crate::http::Transfer;
+        use lantern_core::{catalog::LAUNCHER_REPO, release::valid_tag};
+
+        if !valid_tag(&release.tag) {
+            return Err("The Lantern release tag is invalid.".into());
+        }
+        let name = msi_name(release, platform).ok_or("No Lantern MSI is available for this platform.")?;
+        let repo = if repo.is_empty() { LAUNCHER_REPO } else { repo };
+        let prefix = format!("https://github.com/{repo}/releases/download/{}/", release.tag);
+
+        let sums = http.get_bytes(&format!("{prefix}{SUMS_FILE}"), 64 * 1024)?.ok_or("The update checksum list was not found.")?;
+        let sig = http.get_bytes(&format!("{prefix}{SIGNATURE_FILE}"), 1024)?.ok_or("The update signature was not found.")?;
+        let sha = verified_sha256(&sums, &sig, &key, &name)?;
+        let msi = paths.cache.join("launcher-update").join(&name);
+        prune_msis(msi.parent().unwrap_or(&paths.cache), &name);
+        http.download(&format!("{prefix}{name}"), &msi, 0, &sha, stop, &mut |transfer| {
+            phase(match transfer {
+                Transfer::Bytes { done, total } => JobPhase::Downloading { done, total },
+                Transfer::Reconnecting { done, total } => JobPhase::Reconnecting { done, total },
+            });
+        })?;
+        phase(JobPhase::Verifying);
+        last()?;
+
+        schedule_update(paths, &release.tag, &msi, exe, &sums, &sig)
+    }
+}
+
+#[cfg(windows)]
+fn schedule_update(paths: &Paths, tag: &str, msi: &Path, exe: &Path, sums: &[u8], sig: &[u8]) -> Result<(), String> {
+    use lantern_update::process::{command, spawn_detached};
+
+    let helper_dir = paths.cache.join("launcher-update-helper");
+    match fs::remove_dir_all(&helper_dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("Could not remove the previous Lantern update helper: {error}")),
+    }
+    fs::create_dir_all(&helper_dir).map_err(|error| format!("Could not create the Lantern update helper folder: {error}"))?;
+    let helper = helper_dir.join("lantern-updater.exe");
+    let current_exe = std::env::current_exe().map_err(|error| format!("Could not locate Lantern: {error}"))?;
+    fs::copy(current_exe, &helper).map_err(|error| format!("Could not copy the Lantern update helper: {error}"))?;
+    fs::write(helper_dir.join(SUMS_FILE), sums).map_err(|error| format!("Could not stage the update checksum list: {error}"))?;
+    fs::write(helper_dir.join(SIGNATURE_FILE), sig).map_err(|error| format!("Could not stage the update signature: {error}"))?;
+
+    let update_dir = paths.data.join("launcher-update");
+    fs::create_dir_all(&update_dir).map_err(|error| format!("Could not create the Lantern update state folder: {error}"))?;
+    let marker = update_dir.join("scheduled.txt");
+    fs::write(&marker, tag).map_err(|error| format!("Could not record the scheduled Lantern update: {error}"))?;
+
+    let mut cmd = command(&helper);
+    cmd.args(helper_args(std::process::id(), msi, exe));
+    if let Err(error) = spawn_detached(cmd) {
+        let _ = fs::remove_file(marker);
+        return Err(format!("Could not start the Lantern update helper: {error}"));
+    }
+    Ok(())
+}
+
+/// The package format used by this installation.
+pub fn kind(install: &Install) -> PackageKind {
+    match update_kind(install) {
+        lantern_update::PackageKind::Msi => PackageKind::Msi,
+        lantern_update::PackageKind::PortableZip => PackageKind::PortableZip,
+        lantern_update::PackageKind::Dmg => PackageKind::Dmg,
+        lantern_update::PackageKind::AppImage => PackageKind::AppImage,
+        lantern_update::PackageKind::Deb => PackageKind::Deb,
+        lantern_update::PackageKind::Rpm => PackageKind::Rpm,
+        lantern_update::PackageKind::ArchPkg => PackageKind::ArchPkg,
+        lantern_update::PackageKind::Flatpak => PackageKind::Flatpak,
+        lantern_update::PackageKind::TarGz => PackageKind::TarGz,
+    }
+}
+
+/// [`kind`] as `lantern_update` names it.
+fn update_kind(install: &Install) -> lantern_update::PackageKind {
+    match install {
+        Install::MacApp(_) => lantern_update::PackageKind::Dmg,
+        Install::Msi(_) => lantern_update::PackageKind::Msi,
+        Install::Portable(_) => lantern_update::PackageKind::PortableZip,
+        Install::AppImage(_) => lantern_update::PackageKind::AppImage,
+        Install::Package(kind, _) => *kind,
+        Install::Flatpak => lantern_update::PackageKind::Flatpak,
+        Install::Standalone(_) if cfg!(windows) => lantern_update::PackageKind::PortableZip,
+        Install::Standalone(_) => lantern_update::PackageKind::TarGz,
+    }
+}
+
+/// Whether the release includes a package for this installation.
+pub fn installs_from(install: &Install, release: &Release, platform: Platform) -> bool {
+    if matches!(install, Install::Msi(_)) {
+        return msi_name(release, platform).is_some_and(|name| release.assets.iter().any(|asset| asset.name == name));
+    }
+    let app = &lantern_update::suite::LAUNCHER;
+    lantern_update::pick_asset(&to_update_release(release, ""), &[app.id], to_update_platform(platform), &[update_kind(install)]).is_some()
+}
+
+#[cfg(any(windows, test))]
+fn helper_args(pid: u32, msi: &Path, exe: &Path) -> Vec<OsString> {
+    vec![APPLY_FLAG.into(), pid.to_string().into(), msi.into(), exe.into()]
+}
+
+#[cfg(any(windows, test))]
+fn parse_helper_args(args: &[OsString]) -> Option<(u32, PathBuf, PathBuf)> {
+    let [flag, pid, msi, exe] = args else { return None };
+    let pid = pid.to_str()?.parse().ok()?;
+    if flag != APPLY_FLAG || pid == 0 || msi.is_empty() || exe.is_empty() {
+        return None;
+    }
+    Some((pid, PathBuf::from(msi), PathBuf::from(exe)))
+}
+
+/// Finishes an update when invoked as the update helper.
+pub fn finish(args: &[OsString]) -> Option<Result<(), String>> {
+    if args.first().is_none_or(|arg| arg != APPLY_FLAG) {
+        return None;
+    }
+
+    #[cfg(not(windows))]
+    {
+        Some(Err("The Lantern MSI update helper requires Windows.".into()))
+    }
+
+    #[cfg(windows)]
+    {
+        use lantern_update::process::{command, spawn_detached};
+
+        let Some((pid, msi, exe)) = parse_helper_args(args) else {
+            return Some(Err("The Lantern update helper received invalid arguments.".into()));
+        };
+        let result = apply_msi(pid, &msi);
+        if let Err(error) = &result {
+            record_failure(error);
+        }
+        let restart = spawn_detached(command(restart_target(&exe))).map_err(|error| format!("Could not restart Lantern: {error}"));
+        if result.is_ok()
+            && let Err(error) = &restart
+        {
+            record_failure(error);
+        }
+        Some(result.and(restart))
+    }
+}
+
+#[cfg(windows)]
+fn apply_msi(pid: u32, msi: &Path) -> Result<(), String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::process::Command;
+
+    if !lantern_update::process::wait_for_exit(pid, Duration::from_secs(60)) {
+        return Err("Lantern did not exit within 60 seconds. The update was not installed.".into());
+    }
+    let key = update_key().ok_or_else(manual_update_error)?;
+    let helper = std::env::current_exe().map_err(|error| format!("Could not locate the Lantern update helper: {error}"))?;
+    let staging = helper.parent().ok_or("The Lantern update helper has no parent directory.")?;
+    let sums = fs::read(staging.join(SUMS_FILE)).map_err(|error| format!("Could not read the staged update checksum list: {error}"))?;
+    let sig = fs::read(staging.join(SIGNATURE_FILE)).map_err(|error| format!("Could not read the staged update signature: {error}"))?;
+    let name = msi.file_name().and_then(|name| name.to_str()).ok_or("The Lantern MSI filename is invalid.")?;
+    let sha = verified_sha256(&sums, &sig, &key, name)?;
+
+    // Hold the verified MSI open with read sharing only while Windows Installer uses it.
+    const FILE_SHARE_READ: u32 = 1;
+    let _msi = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(msi)
+        .map_err(|error| format!("Could not open the Lantern MSI: {error}"))?;
+    if crate::http::sha256_file(msi)? != sha {
+        return Err("The Lantern MSI does not match the signed update checksum.".into());
+    }
+
+    let system = winsafe::GetSystemDirectory().map_err(|error| format!("Could not locate Windows Installer: {error}"))?;
+    let status = Command::new(PathBuf::from(system).join("msiexec.exe"))
+        .arg("/i")
+        .arg(msi)
+        .args(["/qn", "/norestart"])
+        .status()
+        .map_err(|error| format!("Could not run Windows Installer for the Lantern update: {error}"))?;
+    match status.code() {
+        Some(0 | 3010 | 1641) => Ok(()),
+        _ => Err(format!("Windows Installer could not apply the Lantern update ({status}).")),
+    }
+}
+
+#[cfg(windows)]
+fn record_failure(error: &str) {
+    let write_failure = || {
+        let dir = Paths::new()?.data.join("launcher-update");
+        fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("failed.txt"), error)).map_err(|err| err.to_string())
+    };
+    if let Err(err) = write_failure() {
+        log::warn!("Could not record the Lantern update failure: {err}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    const MSI: &str = "lantern-1.0.42-windows-x64.msi";
+    const HASH: &str = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+
+    #[test]
+    fn signed_checksum_requires_an_exact_msi_name() {
+        let key = SigningKey::from_bytes(&[7u8; 32]);
+        let other = SigningKey::from_bytes(&[8u8; 32]);
+        let sums = format!("{HASH}  {MSI}.bak\n{HASH}  *{MSI}\r\n");
+        let sig = key.sign(sums.as_bytes()).to_bytes();
+        let public = key.verifying_key();
+        assert_eq!(verified_sha256(sums.as_bytes(), &sig, &public, MSI), Ok(HASH.to_owned()));
+        assert!(verified_sha256(sums.as_bytes(), &sig, &other.verifying_key(), MSI).is_err());
+        assert!(verified_sha256(sums.as_bytes(), &sig[..63], &public, MSI).is_err());
+        assert!(verified_sha256(sums.as_bytes(), &sig, &public, "unlisted.msi").is_err());
+        let mut changed = sums.into_bytes();
+        changed[0] = b'b';
+        assert!(verified_sha256(&changed, &sig, &public, MSI).is_err());
+    }
+
+    #[test]
+    fn signed_checksum_rejects_invalid_hex() {
+        let key = SigningKey::from_bytes(&[7u8; 32]);
+        for hash in ["abcd".to_owned(), "g".repeat(64), HASH.to_ascii_uppercase()] {
+            let sums = format!("{hash} *{MSI}\n");
+            let sig = key.sign(sums.as_bytes()).to_bytes();
+            assert!(verified_sha256(sums.as_bytes(), &sig, &key.verifying_key(), MSI).is_err());
+        }
+    }
+
+    #[test]
+    fn an_update_removes_the_msis_earlier_updates_left() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        for name in ["craft-hub-1.0.7-windows-x64.msi", "lantern-1.0.8-windows-x64.msi", MSI, "scheduled.txt"] {
+            fs::write(dir.path().join(name), "x")?;
+        }
+        prune_msis(dir.path(), MSI);
+        let mut left: Vec<_> = fs::read_dir(dir.path())?.flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [MSI, "scheduled.txt"]);
+        Ok(())
+    }
+
+    #[test]
+    fn helper_arguments_round_trip_and_reject_malformed_input() {
+        let msi = Path::new("update folder").join(MSI);
+        let exe = Path::new("Lantern").join("lantern.exe");
+        let args = helper_args(42, &msi, &exe);
+        assert_eq!(parse_helper_args(&args), Some((42, msi, exe)));
+        assert!(parse_helper_args(&args[..3]).is_none());
+        for (index, invalid) in [(0, "--other-flag"), (1, "invalid"), (1, "0"), (2, ""), (3, "")] {
+            let mut malformed = args.clone();
+            malformed[index] = invalid.into();
+            assert!(parse_helper_args(&malformed).is_none());
+        }
+        assert!(finish(&["--other-flag".into()]).is_none());
+    }
+
+    fn windows(arch: Arch) -> Platform {
+        Platform { os: Os::Windows, arch }
+    }
+
+    #[test]
+    fn msi_names_use_the_version_and_supported_windows_architecture() {
+        let release = Release { tag: "v1.0.42".into(), ..Release::default() };
+        assert_eq!(msi_name(&release, windows(Arch::X64)).as_deref(), Some(MSI));
+        assert_eq!(msi_name(&release, windows(Arch::Arm64)).as_deref(), Some("lantern-1.0.42-windows-arm64.msi"));
+        assert!(msi_name(&release, windows(Arch::X86)).is_none());
+        assert!(msi_name(&release, Platform { os: Os::Linux, arch: Arch::X64 }).is_none());
+    }
+
+    #[test]
+    fn msi_updates_require_the_lantern_msi_for_this_architecture() {
+        use lantern_core::{catalog::LAUNCHER_REPO, release::release_from_sums};
+
+        let release = |name: &str| release_from_sums(LAUNCHER_REPO, "v1.0.42", &[(HASH.to_owned(), name.to_owned())]);
+        let install = Install::Msi(PathBuf::new());
+        assert!(installs_from(&install, &release(MSI), windows(Arch::X64)));
+        assert!(!installs_from(&install, &release(MSI), windows(Arch::Arm64)));
+        assert!(!installs_from(&install, &release("lantern-1.0.42-windows-x64-portable.zip"), windows(Arch::X64)));
+        assert!(!installs_from(&install, &release("artcraft-launcher-1.0.42-windows-x64.msi"), windows(Arch::X64)));
+    }
+
+    #[test]
+    fn msi_install_requires_the_registered_directory() -> std::io::Result<()> {
+        let installed = tempfile::tempdir()?;
+        let other = tempfile::tempdir()?;
+        let exe = installed.path().join("lantern.exe");
+        let mut trailing_separator = installed.path().as_os_str().to_os_string();
+        trailing_separator.push(std::path::MAIN_SEPARATOR_STR);
+        assert_eq!(msi_install_at(&exe, Some(installed.path())), Some(Install::Msi(exe.clone())));
+        assert_eq!(msi_install_at(&exe, Some(Path::new(&trailing_separator))), Some(Install::Msi(exe.clone())));
+        assert_eq!(msi_install_at(&exe, Some(other.path())), None);
+        assert_eq!(msi_install_at(&exe, None), None);
+        Ok(())
+    }
+
+    #[test]
+    fn the_placeholder_key_keeps_self_update_disabled() {
+        const PLACEHOLDER: &str = "# Lantern update key: not generated yet";
+        assert!(VerifyingKey::from_public_key_pem(PLACEHOLDER).is_err());
+        if UPDATE_PUBLIC_KEY_PEM.trim() == PLACEHOLDER {
+            assert!(update_key().is_none());
+            assert!(!is_self_updating());
+        } else {
+            assert!(update_key().is_some(), "The bundled update key must be a valid Ed25519 PEM.");
+        }
+    }
+
+    #[test]
+    fn a_development_build_does_not_update_itself() {
+        assert_eq!(current(), None);
+    }
+
+    #[test]
+    fn an_update_downloads_the_format_the_copy_was_installed_from() {
+        use std::path::PathBuf;
+        assert_eq!(kind(&Install::Msi(PathBuf::new())), PackageKind::Msi);
+        assert_eq!(kind(&Install::Portable(PathBuf::new())), PackageKind::PortableZip);
+        assert_eq!(kind(&Install::MacApp(PathBuf::new())), PackageKind::Dmg);
+        assert_eq!(kind(&Install::AppImage(PathBuf::new())), PackageKind::AppImage);
+        assert_eq!(kind(&Install::Package(lantern_update::PackageKind::Rpm, PathBuf::new())), PackageKind::Rpm);
+        assert_eq!(kind(&Install::Flatpak), PackageKind::Flatpak);
+        let standalone = if cfg!(windows) { PackageKind::PortableZip } else { PackageKind::TarGz };
+        assert_eq!(kind(&Install::Standalone(PathBuf::new())), standalone);
+    }
+}

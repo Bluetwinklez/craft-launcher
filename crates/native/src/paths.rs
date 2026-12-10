@@ -1,0 +1,460 @@
+//! Where the launcher keeps its own files.
+
+use std::io::Write;
+use std::path::PathBuf;
+
+/// The launcher's folders.
+#[derive(Clone, Debug)]
+pub struct Paths {
+    /// Records of what the launcher installed, and tarball installs.
+    pub data: PathBuf,
+    /// Saved release answers and in-progress downloads.
+    pub cache: PathBuf,
+}
+
+/// The launcher's own folder name under the per-user data and cache folders.
+pub const DIR: &str = if cfg!(any(target_os = "macos", target_os = "windows")) { "Lantern" } else { "lantern" };
+/// The folder name before the rename to Lantern; [`migrate`] moves what it holds.
+const OLD_DIR: &str = if cfg!(any(target_os = "macos", target_os = "windows")) { "Craft Hub" } else { "craft-hub" };
+/// The portable data folder beside the executable.
+const PORTABLE_DIR: &str = "LanternData";
+const OLD_PORTABLE_DIR: &str = "CraftHubData";
+
+impl Paths {
+    pub fn new() -> Result<Self, String> {
+        if let Some(root) = portable_root() {
+            return Ok(Self::under(&root));
+        }
+        let data = dirs::data_local_dir().ok_or("no per-user data folder on this system")?.join(DIR);
+        let cache = dirs::cache_dir().ok_or("no per-user cache folder on this system")?.join(DIR);
+        Ok(Self { data, cache })
+    }
+
+    /// [`Self::new`] with aliases in the folders the OS (or the portable zip's folder) owns
+    /// resolved, such as `/home -> var/home` on Fedora Atomic desktops (Silverblue, Bazzite).
+    /// Nightly storage refuses any alias on its path, so it starts from these physical paths;
+    /// the launcher's own folder and everything below it are kept as named, so an alias there is
+    /// still refused. Stable storage keeps [`Self::new`], so its records stay byte-for-byte.
+    pub fn new_resolved() -> Result<Self, String> {
+        let (base, own) = match portable_root() {
+            Some(root) => (root.parent().ok_or("the portable folder has no parent")?.to_path_buf(), PathBuf::from(PORTABLE_DIR)),
+            None => {
+                let data = dirs::data_local_dir().ok_or("no per-user data folder on this system")?;
+                let cache = dirs::cache_dir().ok_or("no per-user cache folder on this system")?;
+                return Ok(Self { data: resolve_existing(&data).join(DIR), cache: resolve_existing(&cache).join(DIR) });
+            }
+        };
+        Ok(Self::under(&resolve_existing(&base).join(own)))
+    }
+
+    /// For tests: everything under one folder.
+    pub fn under(root: &std::path::Path) -> Self {
+        Self { data: root.join("data"), cache: root.join("cache") }
+    }
+
+    /// A versioned namespace. Stable storage and records remain byte-for-byte compatible.
+    pub fn for_channel(mut self, channel: lantern_core::nightly::InstallChannel) -> Self {
+        if channel == lantern_core::nightly::InstallChannel::Nightly {
+            self.data = self.data.join("pre-release").join("v1");
+            self.cache = self.cache.join("pre-release").join("v1");
+        }
+        self
+    }
+
+    pub fn downloads(&self) -> PathBuf {
+        self.cache.join("downloads")
+    }
+
+    pub fn release_cache(&self) -> PathBuf {
+        self.cache.join("releases.json")
+    }
+
+    /// The GitHub API requests of the last hour, kept beside the release cache.
+    pub fn github_budget(&self) -> PathBuf {
+        self.cache.join("github-budget.json")
+    }
+
+    /// The last answer from upstream's release feed, for an instant first paint and as a fallback.
+    pub fn feed_cache(&self) -> PathBuf {
+        self.cache.join("feed.json")
+    }
+
+    /// How long to hold off calling upstream's API (after failures or HTTP 429), across restarts.
+    pub fn feed_throttle(&self) -> PathBuf {
+        self.cache.join("feed-throttle.json")
+    }
+
+    /// A picture of an app's details page, saved after its first download: under the revision of the
+    /// pictures repository it was fetched from, so a new revision never reads an old picture.
+    pub fn screenshot(&self, app: &str, key: &str) -> PathBuf {
+        self.cache.join("screenshots").join(lantern_core::details::SCREENSHOTS_REV).join(app).join(format!("{key}.jpg"))
+    }
+
+    /// Nightly-only bounded scheduling/result metadata, never release or descriptor bodies.
+    pub(crate) fn nightly_checks(&self) -> PathBuf {
+        self.data.join("nightly-checks-v1.json")
+    }
+
+    pub fn manifest(&self) -> PathBuf {
+        self.data.join("installed.json")
+    }
+
+    /// The launcher's own log files (`lantern.log` and the previous runs').
+    pub fn logs(&self) -> PathBuf {
+        self.data.join("logs")
+    }
+
+    /// Where tarball installs (FreeBSD, Linux without AppImage) are unpacked: `<data>/apps/<app>`.
+    pub fn apps(&self) -> PathBuf {
+        self.data.join("apps")
+    }
+
+    /// The folder an app unpacked in [`Self::apps`] sees as its home: `<data>/apps/<app>/home`.
+    /// A suite App keeps its settings in the XDG folders (`~/.config`, `~/.local/share`,
+    /// `~/.cache`), so pointing `HOME` and those variables here keeps every app's configuration
+    /// beside it, inside the folder the launcher owns.
+    #[cfg(target_os = "linux")]
+    pub fn app_home(&self, id: &str) -> PathBuf {
+        self.apps().join(id).join("home")
+    }
+}
+
+/// Writes `bytes` to `path` via a temporary file and a rename, so a crash never leaves half a file.
+pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    let dir = path.parent().ok_or("no parent folder")?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("couldn't create {} ({e})", dir.display()))?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| format!("couldn't create a temporary file in {} ({e})", dir.display()))?;
+    tmp.write_all(bytes).map_err(|e| format!("couldn't write {} ({e})", tmp.path().display()))?;
+    // On disk before the rename, so a power cut leaves the old file or the new one, never an empty one.
+    tmp.as_file().sync_all().map_err(|e| format!("couldn't write {} ({e})", tmp.path().display()))?;
+    tmp.persist(path).map_err(|e| format!("couldn't replace {} ({e})", path.display()))?;
+    Ok(())
+}
+
+/// `path` with the aliases in its longest existing ancestor resolved and the missing rest
+/// appended as named. Anything unresolvable (a relative path, a dangling alias, an unreadable
+/// folder) is returned unchanged, so the Nightly checks see and refuse it rather than this
+/// guessing.
+fn resolve_existing(path: &std::path::Path) -> PathBuf {
+    if !path.is_absolute() || path.components().any(|part| matches!(part, std::path::Component::CurDir | std::path::Component::ParentDir)) {
+        return path.to_path_buf();
+    }
+    for ancestor in path.ancestors() {
+        match std::fs::canonicalize(ancestor) {
+            Ok(resolved) => {
+                return match path.strip_prefix(ancestor) {
+                    Ok(rest) if rest.as_os_str().is_empty() => resolved,
+                    Ok(rest) => resolved.join(rest),
+                    Err(_) => path.to_path_buf(),
+                };
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && std::fs::symlink_metadata(ancestor).is_err() => {}
+            Err(_) => return path.to_path_buf(),
+        }
+    }
+    path.to_path_buf()
+}
+
+/// Portable mode: a `portable.txt` beside the executable keeps everything in
+/// `LanternData` next to it (the Windows portable zip ships one).
+pub fn portable_root() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    dir.join("portable.txt").is_file().then(|| dir.join(PORTABLE_DIR))
+}
+
+/// Moves the launcher's files from the folders it used before the rename to Lantern (`Craft Hub`,
+/// `craft-hub`, `CraftHubData`) into today's, so an updated copy keeps its records, settings,
+/// cache and logs. Run first thing at start-up, before logging starts. Returns one line per folder
+/// it moved and per entry it could not move, for the log.
+pub fn migrate() -> Vec<String> {
+    let mut pairs = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(std::path::Path::parent) {
+        pairs.push((dir.join(OLD_PORTABLE_DIR), dir.join(PORTABLE_DIR)));
+    }
+    for base in [dirs::data_local_dir(), dirs::cache_dir()].into_iter().flatten() {
+        let pair = (base.join(OLD_DIR), base.join(DIR));
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
+        }
+    }
+    let mut notes = Vec::new();
+    for (old, new) in pairs {
+        if old.is_dir() {
+            notes.extend(merge_dir(&old, &new));
+            // The catalog cache sits in the folder itself, or in its `cache` folder in portable mode.
+            rename_prefixed(&new, "craft-hub-", "lantern-");
+            rename_prefixed(&new.join("cache"), "craft-hub-", "lantern-");
+            notes.extend(repoint_records(&new, &old, &new));
+            notes.push(format!("moved {} to {}", old.display(), new.display()));
+        }
+    }
+    notes
+}
+
+/// Moves everything in `old` into `new`: the whole folder when `new` doesn't exist yet, else each
+/// entry `new` lacks, merging folders both have. What can't move (a file another program holds open,
+/// or one `new` already has) stays behind, and `old` is removed once empty. Returns a line for each
+/// entry that could not move.
+pub fn merge_dir(old: &std::path::Path, new: &std::path::Path) -> Vec<String> {
+    let mut notes = Vec::new();
+    merge_into(old, new, 0, &mut notes);
+    notes
+}
+
+fn merge_into(old: &std::path::Path, new: &std::path::Path, depth: usize, notes: &mut Vec<String>) {
+    if !new.exists() && std::fs::rename(old, new).is_ok() {
+        return;
+    }
+    if let Err(e) = std::fs::create_dir_all(new) {
+        notes.push(format!("couldn't create {} ({e})", new.display()));
+        return;
+    }
+    if let Ok(entries) = std::fs::read_dir(old) {
+        for entry in entries.flatten() {
+            let (from, target) = (entry.path(), new.join(entry.file_name()));
+            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
+            if is_dir && target.is_dir() && depth < 8 {
+                merge_into(&from, &target, depth + 1, notes);
+            } else if target.exists() {
+                notes.push(format!("kept {}: {} already exists", from.display(), target.display()));
+            } else if let Err(e) = std::fs::rename(&from, &target) {
+                notes.push(format!("couldn't move {} to {} ({e})", from.display(), target.display()));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(old);
+}
+
+/// The launcher's records (`installed.json` and the Nightly records) name installed files by full
+/// path, so after the folder moved they would point at the old one and the apps would look gone.
+/// Rewrites every `.json` file under `dir` that names a path under `old` to name the same path under
+/// `new`. Returns a line for each record it could not rewrite.
+fn repoint_records(dir: &std::path::Path, old: &std::path::Path, new: &std::path::Path) -> Vec<String> {
+    let mut notes = Vec::new();
+    let (Some(old_text), Some(new_text)) = (json_text(old), json_text(new)) else { return notes };
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((folder, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                if depth < 6 {
+                    stack.push((path, depth + 1));
+                }
+                continue;
+            }
+            let small = entry.metadata().is_ok_and(|m| m.len() <= 8 * 1024 * 1024);
+            if !kind.is_file() || !small || path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let changed = replace_path_prefix(&text, &old_text, &new_text);
+            if changed != text
+                && let Err(e) = write_atomic(&path, changed.as_bytes())
+            {
+                notes.push(format!("couldn't update {} ({e})", path.display()));
+            }
+        }
+    }
+    notes
+}
+
+/// `path` as it appears inside a JSON string (backslashes and quotes escaped), without the quotes.
+fn json_text(path: &std::path::Path) -> Option<String> {
+    let quoted = serde_json::to_string(path.to_str()?).ok()?;
+    Some(quoted.get(1..quoted.len().checked_sub(1)?)?.to_owned())
+}
+
+/// `text` with each occurrence of `old` that is a whole path, or the start of a longer path, replaced
+/// by `new`. `C:\\Craft Hub Extra` is left alone when `old` is `C:\\Craft Hub`.
+fn replace_path_prefix(text: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(old) {
+        let (before, after) = rest.split_at(at);
+        out.push_str(before);
+        let tail = &after[old.len()..];
+        let boundary = tail.is_empty() || tail.starts_with('"') || tail.starts_with('/') || tail.starts_with("\\\\");
+        out.push_str(if boundary { new } else { old });
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Renames each entry of `dir` whose name starts with `from` to start with `to` instead, unless
+/// that name is taken.
+fn rename_prefixed(dir: &std::path::Path, from: &str, to: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if let Some(rest) = name.to_str().and_then(|n| n.strip_prefix(from)) {
+            let target = dir.join(format!("{to}{rest}"));
+            if !target.exists() {
+                let _ = std::fs::rename(entry.path(), target);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_folder_moves_whole_when_the_new_one_is_missing() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        std::fs::create_dir_all(old.join("logs")).unwrap();
+        std::fs::write(old.join("manifest.json"), "{}").unwrap();
+        std::fs::write(old.join("craft-hub-stable-catalog.json"), "{}").unwrap();
+        assert!(merge_dir(&old, &new).is_empty());
+        rename_prefixed(&new, "craft-hub-", "lantern-");
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "{}");
+        assert!(new.join("logs").is_dir());
+        assert!(new.join("lantern-stable-catalog.json").is_file());
+        assert!(!new.join("craft-hub-stable-catalog.json").exists());
+    }
+
+    #[test]
+    fn an_old_folder_merges_into_a_new_one_without_overwriting() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("manifest.json"), "old").unwrap();
+        std::fs::write(old.join("feed.json"), "old").unwrap();
+        std::fs::write(new.join("feed.json"), "new").unwrap();
+        std::fs::create_dir_all(old.join("logs")).unwrap();
+        std::fs::create_dir_all(new.join("logs")).unwrap();
+        std::fs::write(old.join("logs").join("old.log"), "old").unwrap();
+        let notes = merge_dir(&old, &new);
+        assert!(new.join("logs").join("old.log").is_file(), "folders both have are merged");
+        assert_eq!(notes.len(), 1, "the one file that could not move is reported: {notes:?}");
+        assert_eq!(std::fs::read_to_string(new.join("manifest.json")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(new.join("feed.json")).unwrap(), "new", "today's file wins");
+        assert!(old.join("feed.json").exists(), "what couldn't move stays behind");
+    }
+
+    #[test]
+    fn records_that_name_the_old_folder_are_pointed_at_the_new_one() {
+        let root = tempfile::tempdir().unwrap();
+        let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
+        let sibling = root.path().join("Craft Hub Extra").join("x.exe");
+        std::fs::create_dir_all(old.join("apps").join("photocraft")).unwrap();
+        let exe = old.join("apps").join("photocraft").join("photocraft.exe");
+        std::fs::write(&exe, "").unwrap();
+        let record = serde_json::json!({ "path": exe, "files": [old.join("apps")], "other": sibling, "root": old });
+        std::fs::write(old.join("installed.json"), record.to_string()).unwrap();
+        std::fs::write(old.join("notes.txt"), old.display().to_string()).unwrap();
+        assert!(merge_dir(&old, &new).is_empty());
+        assert!(repoint_records(&new, &old, &new).is_empty());
+        let read: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(new.join("installed.json")).unwrap()).unwrap();
+        let moved = new.join("apps").join("photocraft").join("photocraft.exe");
+        assert_eq!(read["path"].as_str().map(PathBuf::from), Some(moved.clone()));
+        assert!(moved.is_file(), "the rewritten path exists");
+        assert_eq!(read["files"][0].as_str().map(PathBuf::from), Some(new.join("apps")));
+        assert_eq!(read["root"].as_str().map(PathBuf::from), Some(new.clone()));
+        assert_eq!(read["other"].as_str().map(PathBuf::from), Some(sibling), "a folder that only shares the name's start is left alone");
+        assert_eq!(std::fs::read_to_string(new.join("notes.txt")).unwrap(), old.display().to_string(), "only records change");
+    }
+
+    #[test]
+    fn nightly_paths_do_not_alias_stable_records_downloads_or_apps() {
+        use lantern_core::nightly::InstallChannel;
+        let root = tempfile::tempdir().unwrap();
+        let stable = Paths::under(root.path());
+        let nightly = stable.clone().for_channel(InstallChannel::Nightly);
+        assert_ne!(stable.manifest(), nightly.manifest());
+        assert_ne!(stable.downloads(), nightly.downloads());
+        assert_ne!(stable.apps(), nightly.apps());
+        assert!(nightly.data.starts_with(&stable.data));
+        assert!(nightly.cache.starts_with(&stable.cache));
+        assert_eq!(stable.clone().for_channel(InstallChannel::Stable).manifest(), stable.manifest());
+        assert!(!nightly.data.exists(), "choosing a namespace never creates or removes data");
+    }
+
+    /// Fedora Atomic desktops link `/home` to `var/home`: an alias above the launcher's own
+    /// folder is resolved, so Nightly storage is usable there, while one inside it still is not.
+    #[cfg(unix)]
+    #[test]
+    fn an_os_alias_above_the_launcher_folder_is_resolved_but_one_inside_it_is_kept() {
+        use lantern_core::nightly::InstallChannel;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("var/home/user/.local/share")).unwrap();
+        std::os::unix::fs::symlink("var/home", root.join("home")).unwrap();
+        let share = root.join("home/user/.local/share");
+        let resolved = resolve_existing(&share.join(DIR));
+        assert_eq!(resolved, root.join("var/home/user/.local/share").join(DIR));
+        let paths = Paths { data: resolved.clone(), cache: resolved.join("cache") }.for_channel(InstallChannel::Nightly);
+        assert!(crate::nightly_profile::validate_paths(&paths).is_ok(), "a resolved OS alias is accepted");
+        let raw = Paths { data: share.join(DIR), cache: share.join(DIR).join("cache") }.for_channel(InstallChannel::Nightly);
+        assert!(crate::nightly_profile::validate_paths(&raw).is_err(), "an unresolved alias is still refused");
+
+        let real = root.join("elsewhere");
+        std::fs::create_dir(&real).unwrap();
+        let own = root.join("var/home/user/.local/share").join(DIR);
+        std::os::unix::fs::symlink(&real, &own).unwrap();
+        let aliased = Paths { data: resolve_existing(&share).join(DIR), cache: resolve_existing(&share).join(DIR).join("c") }
+            .for_channel(InstallChannel::Nightly);
+        assert!(crate::nightly_profile::validate_paths(&aliased).is_err(), "an alias of the launcher's own folder is refused");
+    }
+
+    #[test]
+    fn resolving_leaves_missing_relative_and_dangling_paths_alone() {
+        assert_eq!(resolve_existing(std::path::Path::new("relative/dir")), PathBuf::from("relative/dir"));
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        assert_eq!(resolve_existing(&root.join("missing/deeper")), root.join("missing/deeper"));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("nowhere"), root.join("dangling")).unwrap();
+            assert_eq!(resolve_existing(&root.join("dangling/x")), root.join("dangling/x"));
+        }
+    }
+
+    #[test]
+    fn atomic_write_does_not_overwrite_an_unrelated_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("installed.json");
+        let unrelated = path.with_extension("tmp");
+        std::fs::write(&unrelated, b"another writer's data").unwrap();
+        write_atomic(&path, b"new manifest").unwrap();
+        assert_eq!(std::fs::read(&unrelated).unwrap(), b"another writer's data");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new manifest");
+    }
+
+    #[test]
+    fn atomic_write_replaces_a_complete_file_and_cleans_up_on_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("installed.json");
+        std::fs::write(&path, b"old manifest").unwrap();
+        write_atomic(&path, b"new manifest").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new manifest");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        let blocked = dir.path().join("directory.json");
+        std::fs::create_dir(&blocked).unwrap();
+        std::fs::write(blocked.join("keep.txt"), b"keep").unwrap();
+        assert!(write_atomic(&blocked, b"replacement").is_err());
+        assert_eq!(std::fs::read(blocked.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_does_not_follow_a_temporary_file_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("installed.json");
+        let victim = dir.path().join("unrelated.txt");
+        std::fs::write(&victim, b"keep this file").unwrap();
+        std::os::unix::fs::symlink(&victim, path.with_extension("tmp")).unwrap();
+        write_atomic(&path, b"new manifest").unwrap();
+        assert_eq!(std::fs::read(&victim).unwrap(), b"keep this file");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new manifest");
+    }
+}

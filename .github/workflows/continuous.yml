@@ -1,0 +1,119 @@
+# Lantern continuous updates: Windows x64 only. Every push to `main` builds a `v1.0.<run>`
+# MSI and portable zip, writes SHA256SUMS.txt, signs it with CRAFT_HUB_UPDATE_KEY (Ed25519),
+# publishes it as the latest GitHub Release and keeps the 5 newest `v1.0.*` releases.
+# Without CRAFT_HUB_UPDATE_KEY the job warns and uploads the artifact without publishing.
+name: Continuous
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: continuous
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    timeout-minutes: 90
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set continuous version
+        shell: pwsh
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: cargo xtask version set "1.0.$env:RUN_NUMBER"
+      - name: Install WiX 5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+      - name: Build and package
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: ./packaging/windows/package.ps1 -Arch x64
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Set-Location dist/release
+          Get-ChildItem -File -Include *.msi, *.zip -Name | Sort-Object | ForEach-Object {
+            "$((Get-FileHash -Algorithm SHA256 $_).Hash.ToLower())  $_"
+          } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+      - name: Sign SHA256SUMS
+        id: sign
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.CRAFT_HUB_UPDATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UPDATE_SIGNING_KEY)) {
+            Write-Output '::warning::CRAFT_HUB_UPDATE_KEY is not set; skipping signature and release publication.'
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'signed=false'
+            exit 0
+          }
+          $opensslCmd = Get-Command openssl -ErrorAction SilentlyContinue
+          $openssl = if ($opensslCmd) { $opensslCmd.Source } else { 'C:\Program Files\Git\usr\bin\openssl.exe' }
+          if (-not (Test-Path -LiteralPath $openssl -PathType Leaf)) {
+            throw "openssl not found on PATH or at $openssl"
+          }
+          $keyFile = Join-Path $env:RUNNER_TEMP 'lantern-update-key.pem'
+          $sigFile = 'dist/release/SHA256SUMS.txt.sig'
+          try {
+            [System.IO.File]::WriteAllText($keyFile, $env:UPDATE_SIGNING_KEY, [System.Text.UTF8Encoding]::new($false))
+            & $openssl pkeyutl -sign -inkey $keyFile -rawin -in 'dist/release/SHA256SUMS.txt' -out $sigFile
+            if ($LASTEXITCODE -ne 0) {
+              throw "openssl pkeyutl failed with exit code $LASTEXITCODE"
+            }
+          } finally {
+            Remove-Item -LiteralPath $keyFile -Force -ErrorAction SilentlyContinue
+          }
+          $sigLen = (Get-Item -LiteralPath $sigFile).Length
+          if ($sigLen -ne 64) {
+            throw "Expected 64-byte Ed25519 signature, got $sigLen bytes"
+          }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value 'signed=true'
+      - name: Publish release
+        if: steps.sign.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          $tag = "v1.0.$env:RUN_NUMBER"
+          $title = "Lantern 1.0.$env:RUN_NUMBER"
+          $notes = "Automatic build of $env:BUILD_SHA. Installed copies update themselves."
+          $files = @(Get-ChildItem dist/release -File | ForEach-Object FullName)
+          gh release create $tag --title $title --notes $notes --latest --target $env:BUILD_SHA $files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prune old continuous releases
+        if: steps.sign.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $json = gh release list --limit 100 --json tagName,isLatest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $releases = $json | ConvertFrom-Json
+          $continuous = @($releases | Where-Object { $_.tagName.StartsWith('v1.0.') })
+          $toDelete = @($continuous | Select-Object -Skip 5 | Where-Object { -not $_.isLatest })
+          foreach ($rel in $toDelete) {
+            Write-Output "Deleting old continuous release $($rel.tagName)"
+            gh release delete $rel.tagName --yes --cleanup-tag
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-continuous-windows-x64
+          path: dist/release/

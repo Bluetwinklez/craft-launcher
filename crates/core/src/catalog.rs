@@ -1,0 +1,306 @@
+//! The app suite: bundled data with a signed hosted startup snapshot.
+//!
+//! The list is data so a later version can fetch it from an API; [`SUITE`] is the built-in copy.
+//!
+//! Text here is English, the source the UI translates from: each `tagline` has a catalog row
+//! keyed by the app id (`tr_ctx(app.id, app.tagline)` in `ui-egui`).
+
+/// Who makes an app. Official apps live under [`GITHUB_OWNER`]; a community app is maintained
+/// outside upstream and is labelled as such wherever it is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppKind {
+    Official,
+    Community,
+}
+
+/// One app in the suite.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LanternApp {
+    /// Machine name: repo, binary, package and asset stem (`photocraft`).
+    pub id: &'static str,
+    /// Display name (`PhotoCraft`).
+    pub name: &'static str,
+    /// What it's for, in a few words (English; the UI translates it by app id).
+    pub tagline: &'static str,
+    /// Brand colour (sRGB), for surfaces: getartcraft.com's `--app`.
+    pub color: [u8; 3],
+    /// The brand colour for text on a light background (the site's light `--app-ink`).
+    pub ink_light: [u8; 3],
+    /// The brand colour for text on a dark background (the site's dark `--app-ink`).
+    pub ink_dark: [u8; 3],
+    /// GitHub `owner/repo`.
+    pub repo: &'static str,
+    /// The repo's `owner/repo` before its owner was renamed, asked whenever `repo` has no release, so
+    /// the launcher works on either side of the rename (MailCraft: `UCS-Care-Group` became `UCSLabs`).
+    // lean: one former name; drop it once the old name stops redirecting (storytold/craft-launcher#1593).
+    pub former_repo: Option<&'static str>,
+    /// Older names its release assets may carry (`PdfCraft` shipped as `PrintCraft` until 0.2.1).
+    pub former_ids: &'static [&'static str],
+    /// Older display names its installers registered (`PdfCraft`'s MSI said `PrintCraft` until 0.2.1).
+    pub former_names: &'static [&'static str],
+    /// The `.app` bundle stem on macOS when it differs from `name` (`ArtCraft` for `ArtCraft Studio`).
+    pub mac_bundle_name: Option<&'static str>,
+    pub kind: AppKind,
+    /// Who publishes it, as the card's byline shows it (`ArtCraft`, `Tangency Labs`).
+    pub publisher: &'static str,
+    /// The publisher its Windows installer names, when it isn't upstream's (`Learning Machines LLC`).
+    pub msi_publisher: Option<&'static str>,
+    /// The bundle id when it isn't `ai.storyteller.<id>` (a community app brings its own).
+    pub bundle: Option<&'static str>,
+    /// Older bundle ids its Flatpak shipped under (`SolidCraft` was `ai.storyteller.solidcraft`).
+    pub former_bundles: &'static [&'static str],
+    /// Its website, when it isn't a page on getartcraft.com (a community app has its own).
+    pub site: Option<&'static str>,
+    /// The Apple Developer team whose Developer ID signature its macOS build must carry. `None`
+    /// while those builds carry no signature the launcher can check: it then opens a copy that's
+    /// there and links to the releases, but installs nothing.
+    pub mac_team: Option<&'static str>,
+}
+
+impl LanternApp {
+    /// This app has a separate Nightly destination on every host, even where installation refuses.
+    /// Every official suite App in the signed catalog uses the separate Nightly channel; community
+    /// apps and the launcher itself keep the ordinary version picker.
+    pub fn has_separate_nightly_channel(&self) -> bool {
+        self.kind == AppKind::Official && self.id != LAUNCHER_ID
+    }
+
+    /// `ai.storyteller.<id>`: macOS bundle id, Flatpak id and Linux desktop-file id.
+    pub fn bundle_id(&self) -> String {
+        self.bundle.map_or_else(|| format!("ai.storyteller.{}", self.id), str::to_string)
+    }
+
+    pub fn releases_url(&self) -> String {
+        format!("https://github.com/{}/releases", self.repo)
+    }
+
+    pub fn repo_url(&self) -> String {
+        format!("https://github.com/{}", self.repo)
+    }
+
+    /// The app's website: its page on getartcraft.com, or a community app's own site.
+    pub fn website(&self) -> String {
+        self.site.map_or_else(|| self.repo_url(), str::to_string)
+    }
+
+    /// Whether the launcher installs this app from a `kind` package.
+    pub fn installs(&self, kind: crate::PackageKind) -> bool {
+        if crate::hosted_catalog::is_retired(self.id) {
+            return false;
+        }
+        if crate::hosted_catalog::community_install(self.id).is_some() {
+            return kind == crate::PackageKind::Msi;
+        }
+        kind != crate::PackageKind::Dmg || self.mac_team.is_some()
+    }
+
+    /// Whether this app runs on the given operating system.
+    pub fn runs_on(&self, os: crate::Os) -> bool {
+        match os {
+            crate::Os::FreeBsd => self.id != "artcraft",
+            _ => true,
+        }
+    }
+
+    /// Bundle ids this app may be installed under, current first.
+    pub fn bundle_ids(&self) -> impl Iterator<Item = String> + '_ {
+        std::iter::once(self.bundle_id()).chain(self.former_bundles.iter().map(ToString::to_string))
+    }
+
+    /// Asset stems this app's releases may use, current first.
+    pub fn stems(&self) -> impl Iterator<Item = &'static str> + '_ {
+        std::iter::once(self.id).chain(self.former_ids.iter().copied())
+    }
+
+    /// Display names this app's installers may have registered, current first.
+    pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        std::iter::once(self.name).chain(self.former_names.iter().copied())
+    }
+
+    /// The primary `.app` bundle stem on macOS (`ArtCraft` or `PhotoCraft`).
+    pub fn mac_bundle_name(&self) -> &'static str {
+        self.mac_bundle_name.unwrap_or(self.name)
+    }
+
+    /// Bundle stems a macOS `.app` may carry (`ArtCraft` and `ArtCraft Studio`), release name first.
+    pub fn mac_bundle_names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let primary = self.mac_bundle_name();
+        std::iter::once(primary)
+            .chain(std::iter::once(self.name).filter(move |&n| n != primary))
+            .chain(self.former_names.iter().copied().filter(move |&n| n != primary && n != self.name))
+    }
+
+    pub fn by_id(id: &str) -> Option<&'static LanternApp> {
+        crate::hosted_catalog::apps().iter().find(|a| a.id == id)
+    }
+}
+
+const fn app(
+    id: &'static str,
+    name: &'static str,
+    tagline: &'static str,
+    [color, ink_light, ink_dark]: [[u8; 3]; 3],
+    repo: &'static str,
+) -> LanternApp {
+    LanternApp {
+        id,
+        name,
+        tagline,
+        color,
+        ink_light,
+        ink_dark,
+        repo,
+        former_repo: None,
+        former_ids: &[],
+        former_names: &[],
+        mac_bundle_name: None,
+        kind: AppKind::Official,
+        publisher: "ArtCraft",
+        msi_publisher: None,
+        bundle: None,
+        former_bundles: &[],
+        site: None,
+        mac_team: Some(SUITE_TEAM_ID),
+    }
+}
+
+// The bundled suite, in website display order, then the approved community apps.
+include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
+
+/// The Apple Developer team that signs every official suite App and Lantern (Learning
+/// Machines LLC): the macOS side of the Windows publisher check.
+pub const SUITE_TEAM_ID: &str = "DJ6XS33FX8";
+
+/// The GitHub account every official suite App's repository lives under. The release feed can
+/// only move an app within it; a community app installs from its own repo, pinned in [`SUITE`].
+pub const GITHUB_OWNER: &str = "storytold";
+
+/// Lantern itself, described like a suite App so the release check and the version list use
+/// the same machinery. Its release assets are named `lantern-<ver>-…`; the internal id stays
+/// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
+pub const LAUNCHER: LanternApp = LanternApp {
+    // Its program and release assets are named `lantern` (`lantern.exe`, `lantern-<ver>-…`).
+    former_ids: &["lantern"],
+    msi_publisher: Some("Bluetwinklez"),
+    publisher: "Bluetwinklez",
+    ..app(
+        "artcraft-launcher",
+        "Lantern",
+        "Installs and updates your apps",
+        [[0x0f, 0x76, 0x6e], [0x0f, 0x76, 0x6e], [0xf2, 0xf1, 0xee]],
+        "Bluetwinklez/lantern",
+    )
+};
+
+/// The name the launcher's MSI keeps its registry key and install folder under.
+pub const LAUNCHER_REGISTRY_NAME: &str = "Lantern";
+
+/// The launcher's own repo, checked so it can say when a newer Lantern is out.
+pub const LAUNCHER_REPO: &str = "Bluetwinklez/lantern";
+/// The launcher's own asset stem.
+pub const LAUNCHER_ID: &str = "artcraft-launcher";
+
+include!(concat!(env!("OUT_DIR"), "/app_icons.rs"));
+
+/// A suite App's 128 px icon (PNG), fetched from the signed hosted catalog (or build-time cache):
+/// the UI draws it, and the Linux install puts it in the desktop menu.
+pub fn app_icon_png(id: &str) -> Option<&'static [u8]> {
+    if let Some(icon) = crate::hosted_catalog::icon(id) {
+        return Some(icon);
+    }
+    bundled_app_icon_png(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_app_has_its_icon() {
+        for app in &SUITE {
+            let png = app_icon_png(app.id).unwrap_or_else(|| panic!("no icon for {}", app.id));
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "{} icon isn't a PNG", app.id);
+        }
+        assert!(app_icon_png("notacraft").is_none());
+    }
+
+    /// Every catalog entry must have a distinct lookup key.
+    #[test]
+    fn suite_has_unique_ids() {
+        assert_eq!(SUITE.len(), 9);
+        let mut ids: Vec<_> = SUITE.iter().map(|a| a.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), SUITE.len());
+        for a in &SUITE {
+            assert_eq!(a.name.to_lowercase().replace(' ', "-"), a.id);
+            match a.kind {
+                AppKind::Official => assert_eq!(a.repo, format!("storytold/{}", a.id)),
+                AppKind::Community => assert!(!a.repo.starts_with("storytold/"), "{} is community", a.id),
+            }
+        }
+    }
+
+    /// The nightly registry serves the wider upstream suite. Check the nine bundled apps against it.
+    #[test]
+    fn separate_nightly_channel_follows_the_nine_official_apps() {
+        assert_eq!(SUITE.len(), 9);
+        assert!(!LAUNCHER.has_separate_nightly_channel());
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../native/tests/fixtures/nightly-apps.json");
+        let registry: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for app in &SUITE {
+            assert_eq!(app.kind, AppKind::Official);
+            assert_eq!(registry["apps"][app.id]["repository"].as_str(), Some(app.repo), "{}", app.id);
+            assert!(app.has_separate_nightly_channel(), "{}", app.id);
+        }
+    }
+
+    #[test]
+    fn upstream_only_apps_are_not_bundled_or_resolved_as_cards() {
+        for id in ["solidcraft", "mailcraft", "texturecraft", "materialcraft", "anicraft", "craft-anything"] {
+            assert!(LanternApp::by_id(id).is_none(), "{id}");
+        }
+        let grid = LanternApp::by_id("gridcraft").unwrap();
+        assert_eq!(grid.bundle_id(), "ai.storyteller.gridcraft");
+        assert_eq!(grid.mac_team, Some(SUITE_TEAM_ID));
+    }
+
+    #[test]
+    fn pdfcraft_also_answers_to_printcraft() {
+        let pdf = LanternApp::by_id("pdfcraft").unwrap();
+        assert_eq!(pdf.stems().collect::<Vec<_>>(), ["pdfcraft", "printcraft"]);
+        assert_eq!(pdf.names().collect::<Vec<_>>(), ["PdfCraft", "PrintCraft"]);
+        assert_eq!(pdf.website(), "https://github.com/storytold/pdfcraft");
+        assert_eq!(LanternApp::by_id("wordcraft").unwrap().website(), "https://github.com/storytold/wordcraft");
+    }
+
+    /// Apps can specify custom macOS bundle names and platform support.
+    #[test]
+    fn mac_bundle_names_and_platform_support() {
+        let photo = LanternApp::by_id("photocraft").unwrap();
+        assert_eq!(photo.mac_bundle_name(), "PhotoCraft");
+        assert_eq!(photo.mac_bundle_names().collect::<Vec<_>>(), ["PhotoCraft"]);
+        assert!(photo.runs_on(crate::Os::FreeBsd));
+        assert!(photo.runs_on(crate::Os::Linux));
+        assert!(photo.runs_on(crate::Os::MacOs));
+        assert!(photo.runs_on(crate::Os::Windows));
+
+        let custom = LanternApp {
+            former_names: &["ArtCraft"],
+            mac_bundle_name: Some("ArtCraft"),
+            ..app(
+                "artcraft",
+                "ArtCraft Studio",
+                "AI image and video creation",
+                [[47, 123, 245], [26, 91, 196], [127, 176, 255]],
+                "storytold/artcraft",
+            )
+        };
+        assert_eq!(custom.mac_bundle_name(), "ArtCraft");
+        assert_eq!(custom.mac_bundle_names().collect::<Vec<_>>(), ["ArtCraft", "ArtCraft Studio"]);
+        assert!(!custom.runs_on(crate::Os::FreeBsd));
+        assert!(custom.runs_on(crate::Os::Linux));
+        assert!(custom.runs_on(crate::Os::MacOs));
+        assert!(custom.runs_on(crate::Os::Windows));
+    }
+}
