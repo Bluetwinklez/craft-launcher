@@ -23,7 +23,7 @@ release key, unsigned Launcher, environment variable or debug/local setting. Pub
 provisioning must include current revocation/expiry state; there is no release-selected
 key retrieval or automatic trust-root refresh.
 
-Linux is provisioned with the ArtCraft Linux Release Signing Key, the same key that signs
+Linux is provisioned with the upstream Linux Release Signing Key, the same key that signs
 stable Linux releases, pinned by its primary fingerprint; its signing subkey makes the
 signatures. A test checks a real signed stable release file against the configured signer.
 Infra, who hold the key, handed over the public key and primary fingerprint, and the same

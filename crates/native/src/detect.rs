@@ -1,4 +1,4 @@
-//! Finding Craft Apps that are already installed, however they got there.
+//! Finding suite apps that are already installed, however they got there.
 //!
 //! - macOS: `<App>.app` in `/Applications` or `~/Applications`, read from its `Info.plist`.
 //! - Windows: the Windows Installer's uninstall entries (`Learning Machines LLC`), and portable
@@ -151,7 +151,7 @@ fn exe_candidates(app: &LanternApp, location: Option<&Path>, program_files: &[Pa
 }
 
 /// The folder the launcher MSI installs to under a Program Files root: `BluetwinklezLantern`.
-/// Craft apps have no such folder.
+/// suite apps have no such folder.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn suite_folders(app: &LanternApp, roots: &[PathBuf]) -> Vec<PathBuf> {
     if app.id != lantern_core::catalog::LAUNCHER_ID {
@@ -520,7 +520,7 @@ pub mod linux {
     use crate::packages::{self, Package};
     use crate::process::capture;
 
-    /// Installed Craft App packages from every package manager on this system (dpkg, rpm,
+    /// Installed suite App packages from every package manager on this system (dpkg, rpm,
     /// pacman, Flatpak). Read once per detection pass.
     pub fn packages() -> Vec<Package> {
         let ours = |name: &str| {

@@ -1,4 +1,4 @@
-//! The header's bell: ArtCraft's announcements from the release feed, out of the way until the
+//! The header's bell: upstream's announcements from the release feed, out of the way until the
 //! user looks. A count on the bell says how many are unread; opening it marks them all read.
 //! Nothing here opens by itself, makes a sound or raises a system notification.
 

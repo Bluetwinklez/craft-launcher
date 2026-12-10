@@ -1,10 +1,10 @@
-//! The Fonts page: Craft Font Manager beside the apps in the toolbar's page toggle, and its
+//! The Fonts page: suite Font Manager beside the apps in the toolbar's page toggle, and its
 //! download switch, preview settings and sources in Settings. The page runs against the bundled Google Fonts
 //! index, a font folder made per test (the launcher's own Inter, Archivo and Geist Mono, and
 //! egui's Ubuntu Light, as installed fonts) and a fake font store.
-//! `ARTCRAFT_LAUNCHER_SNAPSHOTS=<dir>` also saves screenshots; `ARTCRAFT_LAUNCHER_SNAPSHOT_FONTS=<dir>`
+//! `LANTERN_SNAPSHOTS=<dir>` also saves screenshots; `LANTERN_SNAPSHOT_FONTS=<dir>`
 //! adds the fonts in that folder to the installed ones, and
-//! `ARTCRAFT_LAUNCHER_SNAPSHOT_GOOGLE_FONTS=<google/fonts checkout>` has the fake store "download"
+//! `LANTERN_SNAPSHOT_GOOGLE_FONTS=<google/fonts checkout>` has the fake store "download"
 //! real files from it.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -45,7 +45,7 @@ struct NoHost;
 impl Host for NoHost {}
 
 /// Fonts on "the system": the launcher's own faces, egui's Ubuntu Light, and any in
-/// `ARTCRAFT_LAUNCHER_SNAPSHOT_FONTS`.
+/// `LANTERN_SNAPSHOT_FONTS`.
 fn system_fonts(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
@@ -53,7 +53,7 @@ fn system_fonts(dir: &Path) {
         std::fs::copy(assets.join(name), dir.join(name)).unwrap();
     }
     std::fs::write(dir.join("Ubuntu-Light.ttf"), epaint_default_fonts::UBUNTU_LIGHT).unwrap();
-    if let Some(extra) = std::env::var_os("ARTCRAFT_LAUNCHER_SNAPSHOT_FONTS") {
+    if let Some(extra) = std::env::var_os("LANTERN_SNAPSHOT_FONTS") {
         for entry in std::fs::read_dir(extra).into_iter().flatten().flatten() {
             let _ = std::fs::copy(entry.path(), dir.join(entry.file_name()));
         }
@@ -78,9 +78,9 @@ fn user_index() -> Vec<u8> {
 }
 
 /// A store that "downloads" every file of Abel as egui's Ubuntu Light, and with
-/// `ARTCRAFT_LAUNCHER_SNAPSHOT_GOOGLE_FONTS` any file of the index.
+/// `LANTERN_SNAPSHOT_GOOGLE_FONTS` any file of the index.
 fn store(dir: &Path, index: &Index) -> Arc<FakeStore> {
-    if let Some(checkout) = std::env::var_os("ARTCRAFT_LAUNCHER_SNAPSHOT_GOOGLE_FONTS") {
+    if let Some(checkout) = std::env::var_os("LANTERN_SNAPSHOT_GOOGLE_FONTS") {
         return Arc::new(FakeStore::new(dir, HashMap::new()).serving(checkout).serving_index(USER_INDEX, user_index()));
     }
     let mut files = HashMap::new();
@@ -323,7 +323,7 @@ fn snapshot(h: &mut Harness<'_, Option<LauncherUi>>, dir: &std::ffi::OsStr, name
 
 #[test]
 fn screenshots() {
-    let Some(dir) = std::env::var_os("ARTCRAFT_LAUNCHER_SNAPSHOTS") else { return };
+    let Some(dir) = std::env::var_os("LANTERN_SNAPSHOTS") else { return };
     let shot = |name: &str, language: &str, f: &dyn Fn(&mut Harness<'_, Option<LauncherUi>>, &FakeStore)| {
         let (mut h, store) = launcher(&format!("shot-{name}"), language);
         // The panel reads the setting when it first shows.

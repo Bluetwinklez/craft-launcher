@@ -21,7 +21,7 @@ pub struct Scenario {
     pub reconciled_at: i64,
     /// When the catalog check that published that offer started.
     pub checked_at: i64,
-    /// A persisted ArtCraft throttle hold on catalog requests until this time, if any.
+    /// A persisted upstream throttle hold on catalog requests until this time, if any.
     pub catalog_held_until: Option<i64>,
 }
 
@@ -103,7 +103,7 @@ pub fn developer_builds_backend(
     };
     let listing = crate::nightly_lookup::Listing { release: release.clone(), reconciled_at: scenario.reconciled_at };
     let outcome = crate::nightly_lookup::Outcome::Listed(Box::new(listing));
-    finish_nightly_result(app, platform, generation, outcome, Origin::ArtCraftApi, &backend.shared, &backend.paths);
+    finish_nightly_result(app, platform, generation, outcome, Origin::UpstreamApi, &backend.shared, &backend.paths);
     backend.shared.nightly_state.lock().unwrap_or_else(PoisonError::into_inner).finish();
     if !backend.shared.nightly_listings.lock().unwrap_or_else(PoisonError::into_inner).contains_key(app.id) {
         return Err("Fixture could not publish catalog offer.".into());

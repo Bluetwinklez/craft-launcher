@@ -466,7 +466,7 @@ pub fn valid_tag(tag: &str) -> bool {
     tag.len() <= 64 && !tag.starts_with('.') && plain_name(tag)
 }
 
-/// Non-empty and only `[A-Za-z0-9._+-]`, the characters every Craft release tag and asset uses.
+/// Non-empty and only `[A-Za-z0-9._+-]`, the characters every suite release tag and asset uses.
 fn plain_name(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-+".contains(&b))
 }

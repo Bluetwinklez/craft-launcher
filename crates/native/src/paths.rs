@@ -74,12 +74,12 @@ impl Paths {
         self.cache.join("github-budget.json")
     }
 
-    /// The last answer from ArtCraft's release feed, for an instant first paint and as a fallback.
+    /// The last answer from upstream's release feed, for an instant first paint and as a fallback.
     pub fn feed_cache(&self) -> PathBuf {
         self.cache.join("feed.json")
     }
 
-    /// How long to hold off calling ArtCraft's API (after failures or HTTP 429), across restarts.
+    /// How long to hold off calling upstream's API (after failures or HTTP 429), across restarts.
     pub fn feed_throttle(&self) -> PathBuf {
         self.cache.join("feed-throttle.json")
     }
@@ -110,7 +110,7 @@ impl Paths {
     }
 
     /// The folder an app unpacked in [`Self::apps`] sees as its home: `<data>/apps/<app>/home`.
-    /// A Craft App keeps its settings in the XDG folders (`~/.config`, `~/.local/share`,
+    /// A suite App keeps its settings in the XDG folders (`~/.config`, `~/.local/share`,
     /// `~/.cache`), so pointing `HOME` and those variables here keeps every app's configuration
     /// beside it, inside the folder the launcher owns.
     #[cfg(target_os = "linux")]

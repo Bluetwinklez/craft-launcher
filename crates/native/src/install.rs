@@ -1,4 +1,4 @@
-//! Installing, updating, removing and starting Craft Apps.
+//! Installing, updating, removing and starting suite apps.
 //!
 //! Apps go where their platform keeps applications, installed the platform's own way:
 //!
@@ -1285,7 +1285,7 @@ fn is_resolved_location(location: &Path) -> bool {
     location.is_absolute() && location.exists()
 }
 
-/// The environment a Craft App unpacked by the launcher runs with: its own `HOME` and the XDG
+/// The environment a suite App unpacked by the launcher runs with: its own `HOME` and the XDG
 /// base directories inside it. Apps read their settings from these, so everything they keep
 /// (settings, projects, caches) stays in that one folder.
 #[cfg(target_os = "linux")]
@@ -1755,7 +1755,7 @@ pub(crate) mod linux {
         }
     }
 
-    /// Configure signature verification for a bundle-created ArtCraft OCI origin.
+    /// Configure signature verification for a bundle-created upstream OCI origin.
     pub fn configure_bundle_lookaside(app: &LanternApp, installation: Option<&str>) {
         let scope = installation.map_or_else(|| "--user".to_string(), |name| crate::packages::flatpak_scope(Some(name)));
         let id = app.bundle_id();
@@ -1772,7 +1772,7 @@ pub(crate) mod linux {
         if !crate::packages::is_artcraft_remote(origin, &remotes) {
             return;
         }
-        let lookaside = format!("--signature-lookaside={}", crate::packages::ARTCRAFT_SIGNATURE_LOOKASIDE);
+        let lookaside = format!("--signature-lookaside={}", crate::packages::LANTERN_SIGNATURE_LOOKASIDE);
         if process::capture_flatpak(&["remote-modify", &scope, &lookaside, origin], std::time::Duration::from_secs(10)).is_none() {
             log::warn!("Could not configure the Flatpak signature lookaside for {origin}");
         }
@@ -1805,14 +1805,14 @@ pub(crate) mod linux {
         };
         let update = ["update", &scope_arg, "-y", "--noninteractive", id];
         let mut output = flatpak(&update)?;
-        // A signed bundle's origin can't carry the ArtCraft OCI signature lookaside, so its first
+        // A signed bundle's origin can't carry the upstream OCI signature lookaside, so its first
         // update from the repository finds no signature: add the lookaside once and retry.
         if !output.status.success()
             && let Some(origin) = origin
             && let Some(remotes) = process::capture_flatpak(&["remotes", &scope_arg, "--columns=name,url"], std::time::Duration::from_secs(10))
             && crate::packages::needs_signature_lookaside(&String::from_utf8_lossy(&output.stderr), origin, &remotes)
         {
-            let lookaside = format!("--signature-lookaside={}", crate::packages::ARTCRAFT_SIGNATURE_LOOKASIDE);
+            let lookaside = format!("--signature-lookaside={}", crate::packages::LANTERN_SIGNATURE_LOOKASIDE);
             if flatpak(&["remote-modify", &scope_arg, &lookaside, origin])?.status.success() {
                 output = flatpak(&update)?;
             }
@@ -4489,7 +4489,7 @@ mod tests {
 
         use super::macos::{Expect, install_dmg, signed_by};
         use super::*;
-        use lantern_core::catalog::ARTCRAFT_TEAM_ID as TEAM_ID;
+        use lantern_core::catalog::SUITE_TEAM_ID as TEAM_ID;
 
         fn photocraft() -> &'static LanternApp {
             SUITE.iter().find(|a| a.id == "photocraft").unwrap()

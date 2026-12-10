@@ -289,12 +289,12 @@ fn unreadable_existing_metadata_blocks_restart_without_replacement_until_valid_r
 #[test]
 fn catalog_verified_nightly_publishes_the_same_install_gate_with_feed_origin() {
     let (_temp, shared, paths, platform) = fixture();
-    finish_nightly_result(app(), platform, 0, Outcome::Verified(Box::new(nightly_lookup::tests::verified(20))), Origin::ArtCraftApi, &shared, &paths);
+    finish_nightly_result(app(), platform, 0, Outcome::Verified(Box::new(nightly_lookup::tests::verified(20))), Origin::UpstreamApi, &shared, &paths);
     let events = shared.events.lock().unwrap();
     assert!(
         events
             .iter()
-            .any(|event| matches!(event, Event::Latest {app, latest: LatestRelease::Found(_), from: Origin::ArtCraftApi} if app == "photocraft"))
+            .any(|event| matches!(event, Event::Latest {app, latest: LatestRelease::Found(_), from: Origin::UpstreamApi} if app == "photocraft"))
     );
     assert!(events.iter().any(|event| matches!(event, Event::Installable { app, installable: true } if app == "photocraft")));
 }
@@ -387,7 +387,7 @@ fn real_sweep_lists_catalog_even_when_the_github_budget_is_spent() {
     assert!(state.record(&nightly_lookup::key(app(), platform)).complete, "cached verified candidate still completes after quota refusal");
     assert!(state.record(&nightly_lookup::key(app(), platform)).attempted_at.is_some());
     let events = shared.events.lock().unwrap();
-    assert!(events.iter().any(|e| matches!(e,Event::Latest {app,from:Origin::ArtCraftApi,latest:LatestRelease::Found(_)} if app=="photocraft")));
+    assert!(events.iter().any(|e| matches!(e,Event::Latest {app,from:Origin::UpstreamApi,latest:LatestRelease::Found(_)} if app=="photocraft")));
     assert!(events.iter().any(|e| matches!(e, Event::CheckFinished { source: Source::Feed, .. })));
 }
 
@@ -464,12 +464,12 @@ fn persisted_absence_replays_the_live_ui_contract_only_while_fresh_and_consented
     assert!(!events.iter().any(|event| matches!(event, Event::Latest { .. })), "first opt-in must not promote saved answers");
 
     let generation = shared.nightly_state.lock().unwrap().generation;
-    finish_nightly_result(app(), platform, generation, Outcome::NotListed { published_at: now }, Origin::ArtCraftApi, &shared, &paths);
+    finish_nightly_result(app(), platform, generation, Outcome::NotListed { published_at: now }, Origin::UpstreamApi, &shared, &paths);
     let live = for_photo(backend.poll());
     let Some(expected) = live.windows(3).find(|events| {
         matches!(events, [
         Event::Installable { installable: false, .. },
-        Event::Latest { latest: LatestRelease::None, from: Origin::ArtCraftApi, .. },
+        Event::Latest { latest: LatestRelease::None, from: Origin::UpstreamApi, .. },
         Event::NightlyStatus { status, .. },
     ] if !status.stale)
     }) else {
@@ -690,7 +690,7 @@ fn deferred_sweep_restores_installability_without_bypassing_signed_source_or_for
                 shared.nightly_listings.lock().unwrap().clear();
             }
             "no build" => {
-                finish_nightly_result(app(), platform, 0, Outcome::NotListed { published_at: crate::now() }, Origin::ArtCraftApi, &shared, &paths);
+                finish_nightly_result(app(), platform, 0, Outcome::NotListed { published_at: crate::now() }, Origin::UpstreamApi, &shared, &paths);
             }
             _ => {}
         }

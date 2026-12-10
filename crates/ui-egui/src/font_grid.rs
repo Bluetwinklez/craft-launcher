@@ -34,7 +34,7 @@ pub struct LibraryFamily {
 /// folder when that is the choice, as an install from the Fonts panel does.
 /// `files` is the family's folder in the store, which tells it from a family of the same name
 /// installed from another source.
-/// Returns `false` when the copy was refused, which leaves the family installed for the Craft apps only.
+/// Returns `false` when the copy was refused, which leaves the family installed for the suite apps only.
 fn share(installer: &dyn Installer, family: &str, files: &[std::path::PathBuf]) -> Result<bool, String> {
     if !installer.available_to_all_supported() {
         return Ok(true);
@@ -52,7 +52,7 @@ fn share(installer: &dyn Installer, family: &str, files: &[std::path::PathBuf]) 
 enum Installed {
     /// Installed, and shared as the family's "available to all apps" choice asks.
     Done,
-    /// Installed for the Craft apps only: the copy into the OS user font folder was refused.
+    /// Installed for the suite apps only: the copy into the OS user font folder was refused.
     CopyRefused,
     /// The store no longer lists the family's folder after the install, so nothing was shared.
     Gone,

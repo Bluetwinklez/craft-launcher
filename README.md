@@ -8,4 +8,4 @@ Lantern installs, updates and opens the apps in its signed catalog (Noesis, Feyz
 
 ## Upstream Attribution
 
-Lantern is a fork of [storytold/craft-launcher](https://github.com/storytold/craft-launcher) by the ArtCraft team, licensed under MIT OR Apache-2.0.
+Lantern is a fork of [storytold/craft-launcher](https://github.com/storytold/craft-launcher) by the upstream team, licensed under MIT OR Apache-2.0.

@@ -4,11 +4,11 @@
   "mode": "perUser",
   "upgradeCode": "799B7328-2EAB-4C1A-8D51-674CF7FB0753",
   "sources": [
-    "artcraft-launcher.wxs"
+    "lantern.wxs"
   ],
-  "icon": "assets/app-icon/artcraft-launcher.ico",
+  "icon": "assets/app-icon/lantern.ico",
   "localization": [
-    "artcraft-launcher.en-us.wxl"
+    "lantern.en-us.wxl"
   ],
   "extensions": [
     "UI",

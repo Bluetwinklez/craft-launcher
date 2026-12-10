@@ -1,5 +1,5 @@
 //! Drives the launcher UI against a fake backend: what's shown for each status, and which
-//! commands the buttons send. `ARTCRAFT_LAUNCHER_SNAPSHOTS=<dir>` also saves screenshots; run that
+//! commands the buttons send. `LANTERN_SNAPSHOTS=<dir>` also saves screenshots; run that
 //! with `-- --test-threads=1`, as rendering on several threads at once can crash Vulkan loaders
 //! older than 1.4.350 (KhronosGroup/Vulkan-Loader#1863).
 
@@ -208,11 +208,11 @@ fn events() -> Vec<Event> {
         ev.push(Event::Latest {
             app: (*id).into(),
             latest: LatestRelease::Found(release(id, v, NOW - 86_400 - i as i64 * 600)),
-            from: Origin::ArtCraftApi,
+            from: Origin::UpstreamApi,
         });
     }
-    ev.push(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: Origin::ArtCraftApi });
-    ev.push(Event::Latest { app: "solidcraft".into(), latest: LatestRelease::None, from: Origin::ArtCraftApi });
+    ev.push(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
+    ev.push(Event::Latest { app: "solidcraft".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
     let installed = [("photocraft", "0.4.1"), ("lightcraft", "0.4.0"), ("wordcraft", "0.3.0"), ("effectcraft", "0.5.0")];
     for app in &SUITE {
         let inst = installed.iter().find(|(id, _)| *id == app.id).map(|(_, v)| Installed {
@@ -331,11 +331,11 @@ fn harness_full(
     (harness, sent)
 }
 
-/// Save a PNG under `ARTCRAFT_LAUNCHER_SNAPSHOTS` when that is set. `name` is a test-owned file
+/// Save a PNG under `LANTERN_SNAPSHOTS` when that is set. `name` is a test-owned file
 /// stem (the test names and sizes make each one unique), never a path: a separator is rejected so
 /// no caller can write outside the evidence directory.
 fn snapshot(h: &mut Harness<'_, Option<LauncherUi>>, name: &str) {
-    let Some(dir) = std::env::var_os("ARTCRAFT_LAUNCHER_SNAPSHOTS") else { return };
+    let Some(dir) = std::env::var_os("LANTERN_SNAPSHOTS") else { return };
     assert!(
         !name.is_empty() && !name.contains(['/', '\\']) && name != "." && name != "..",
         "snapshot name must be one pathless file stem, got {name:?}"
@@ -1669,7 +1669,7 @@ fn unavailable_community_apps(view: ViewMode) -> Harness<'static, Option<Launche
     for id in ["mailcraft", "notecraft"] {
         let mut incompatible = release(id, "1.0", NOW);
         incompatible.assets.clear();
-        ev.push(Event::Latest { app: id.into(), latest: LatestRelease::Found(incompatible), from: Origin::ArtCraftApi });
+        ev.push(Event::Latest { app: id.into(), latest: LatestRelease::Found(incompatible), from: Origin::UpstreamApi });
     }
     let (mut h, _) = harness_with(ev, view, egui::Theme::Dark, true, 1.0);
     h.set_size(egui::vec2(1280.0, 900.0));
@@ -2227,7 +2227,7 @@ fn a_retry_update_button_keeps_to_its_slot_and_leaves_room_for_the_menu() {
         ev.push(Event::Latest {
             app: "effectcraft".into(),
             latest: LatestRelease::Found(release("effectcraft", "0.12.0", NOW)),
-            from: Origin::ArtCraftApi,
+            from: Origin::UpstreamApi,
         });
         ev.push(Event::ReadyToInstall { app: "effectcraft".into(), ready: true });
         let (mut h, _) = harness_with(ev, view, egui::Theme::Dark, true, 1.0);
@@ -3493,7 +3493,7 @@ fn a_freebsd_system_binary_is_not_offered_an_update_it_would_refuse() {
         origin: None,
         installation: None,
     };
-    let mut ev = vec![Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(tarball), from: Origin::ArtCraftApi }];
+    let mut ev = vec![Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(tarball), from: Origin::UpstreamApi }];
     for app in &SUITE {
         ev.push(Event::Detected { app: app.id.into(), installed: (app.id == "photocraft").then(|| system.clone()) });
     }
@@ -4337,7 +4337,7 @@ fn every_page_opens_and_pages_through_its_pictures() {
     ev.push(Event::Latest {
         app: "soundcraft".into(),
         latest: LatestRelease::Found(release("soundcraft", "0.2.0", NOW - 86_400)),
-        from: Origin::ArtCraftApi,
+        from: Origin::UpstreamApi,
     });
     let (mut h, _sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     // Tall enough to show all cards at once.
@@ -4856,7 +4856,7 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
         let mut backend = Some(Windows(
             Fake {
                 events: vec![
-                    Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(r), from: Origin::ArtCraftApi },
+                    Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(r), from: Origin::UpstreamApi },
                     Event::Detected { app: "photocraft".into(), installed: None },
                     Event::CheckFinished { at: NOW, source: Source::GitHubApi, rate_limited_until: None },
                 ],
@@ -5487,7 +5487,7 @@ fn header_fits_the_gear_the_bell_and_the_pre_release_switch() {
     use lantern_core::notices::Notice;
     use egui_kittest::kittest::Queryable;
     for theme in [egui::Theme::Light, egui::Theme::Dark] {
-        // 440 is narrow enough that the wordmark gives way to the compact ArtCraft mark.
+        // 440 is narrow enough that the wordmark gives way to the compact upstream mark.
         for width in [1180.0_f32, 560.0, 440.0] {
             let mut evs = events();
             evs.push(Event::Notices {
@@ -5807,7 +5807,7 @@ fn global_search_results_scroll_inside_a_short_window() {
         h.key_press(egui::Key::ArrowDown);
         h.run_steps(3);
     }
-    // Equal ranks sort by name, so "Craft Ext Two" is the last result.
+    // Equal ranks sort by name, so "suite Ext Two" is the last result.
     let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
     assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
     assert!(in_view(last.rect()), "the active last row is out of view: {:?}, hints {hints:?}", last.rect());
@@ -5876,7 +5876,7 @@ fn global_search_up_and_enter_open_a_visible_result_from_a_hidden_focused_one() 
         h.key_press(egui::Key::ArrowDown);
         h.run_steps(3);
     }
-    // Equal ranks sort by name, so "Craft Ext Two" is the last result and "Craft Ext Three" the one before it.
+    // Equal ranks sort by name, so "suite Ext Two" is the last result and "suite Ext Three" the one before it.
     let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
     assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
     let last_rect = last.rect();

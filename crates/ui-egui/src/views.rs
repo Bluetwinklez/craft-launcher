@@ -216,7 +216,7 @@ impl LauncherUi {
             if bar == TitleBar::MacOs {
                 ui.add_space(TRAFFIC_LIGHTS_W);
             }
-            // The ArtCraft wordmark exactly as supplied, in its own cell.
+            // The upstream wordmark exactly as supplied, in its own cell.
             let (cell, _) = ui.allocate_exact_size(
                 vec2(
                     if compact_brand {
@@ -330,7 +330,7 @@ impl LauncherUi {
         }
     }
 
-    /// A banner over the toolbar when a newer ArtCraft Launcher release is known: either the
+    /// A banner over the toolbar when a newer Lantern release is known: either the
     /// update-in-place controls, or a plain link when this build can't update itself.
     fn launcher_update_banner(&mut self, ui: &mut Ui, t: &Tokens, r: &lantern_core::Release) {
         egui::Frame::new()
@@ -2414,7 +2414,7 @@ enum PinDropAxis {
     Vertical,
 }
 
-/// The pages the toolbar's toggle offers, in order: the Craft App Suite, then Fonts (desktop only).
+/// The pages the toolbar's toggle offers, in order: the app suite, then Fonts (desktop only).
 fn pages() -> Vec<(Page, widgets::Cell<'static>)> {
     if lantern_core::hosted_catalog::suite_hidden() {
         // Fonts and extensions are the suite's.

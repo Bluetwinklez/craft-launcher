@@ -26,8 +26,8 @@ fi
 
 # Size gate: Cloudflare Pages/Workers reject any single file over 25 MiB, and other
 # hosts and CDNs have similar caps. Fail well before that so a regression shows up here, not at
-# upload time. Override with ARTCRAFT_LAUNCHER_WASM_MAX_BYTES only to investigate.
-MAX_WASM_BYTES="${ARTCRAFT_LAUNCHER_WASM_MAX_BYTES:-25165824}" # 24 MiB
+# upload time. Override with LANTERN_WASM_MAX_BYTES only to investigate.
+MAX_WASM_BYTES="${LANTERN_WASM_MAX_BYTES:-25165824}" # 24 MiB
 WASM_COUNT=0
 for wasm in "$SITE"/*.wasm; do
   [[ -f "$wasm" ]] || continue

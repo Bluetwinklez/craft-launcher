@@ -1012,7 +1012,7 @@ fn catalog_first_lookup_preserves_fallback_selection_and_the_request_allowance()
         &|| true,
     )
     .unwrap();
-    assert_eq!(answer.1, Origin::ArtCraftApi);
+    assert_eq!(answer.1, Origin::UpstreamApi);
     let Outcome::Verified(verified) = answer.0 else { panic!("catalog candidate must verify") };
     assert_eq!(calls, [descriptor_url]);
     assert_eq!(used, DISCOVERY_PER_SWEEP);
@@ -1035,7 +1035,7 @@ fn catalog_first_lookup_preserves_fallback_selection_and_the_request_allowance()
         &|| true,
     )
     .unwrap();
-    assert!(matches!(answer, (Outcome::Verified(_), Origin::ArtCraftApi)));
+    assert!(matches!(answer, (Outcome::Verified(_), Origin::UpstreamApi)));
     assert!(
         lookup_prefer_catalog(
             app(),
@@ -1136,7 +1136,7 @@ fn catalog_first_lookup_respects_backoff_and_falls_back_if_descriptor_is_unavail
         &|| true,
     )
     .unwrap();
-    assert!(matches!(answer,(Outcome::Indeterminate(e),Origin::ArtCraftApi) if e.retry_at==Some(NOW+600)));
+    assert!(matches!(answer,(Outcome::Indeterminate(e),Origin::UpstreamApi) if e.retry_at==Some(NOW+600)));
     let mut calls = Vec::new();
     let answer = lookup_prefer_catalog(
         app(),
@@ -1198,7 +1198,7 @@ fn catalog_descriptor_failure_counts_as_attempt_when_fallback_is_unavailable() {
             &|| Duration::ZERO,
             &|| true,
         );
-        assert!(matches!(answer, Some((Outcome::Indeterminate(error), Origin::ArtCraftApi)) if error.why.contains("not found")));
+        assert!(matches!(answer, Some((Outcome::Indeterminate(error), Origin::UpstreamApi)) if error.why.contains("not found")));
         assert_eq!((attempts, requests), (1, 1));
     }
 }

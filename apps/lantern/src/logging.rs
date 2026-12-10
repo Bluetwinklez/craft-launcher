@@ -213,7 +213,7 @@ fn builder(sink: Arc<Mutex<Sink>>, stderr: bool) -> env_logger::Builder {
 
 /// Whether a record is a raw HTTP wire dump. `ureq_proto` traces every byte it sends and
 /// receives as hex-and-ASCII rows, `Authorization` header included (the optional
-/// `ARTCRAFT_LAUNCHER_GITHUB_TOKEN`). The rows split the header across lines, so
+/// `LANTERN_GITHUB_TOKEN`). The rows split the header across lines, so
 /// [`redact_credentials`] can't find the token in them.
 fn is_wire_dump(metadata: &log::Metadata<'_>) -> bool {
     let target = metadata.target();

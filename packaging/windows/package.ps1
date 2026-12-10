@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 # ---- app-specific values ----------------------------------------------------------------------
-$Pkg = 'artcraft-launcher'          # the .wxs/.wxl/.ico file stem
+$Pkg = 'lantern'                    # the .wxs/.wxl/.ico file stem
 $CargoPkg = 'lantern'             # cargo package
 $Stem = 'lantern'                  # binary and release asset stem
 $GatewayPkg = 'lantern-mcp' # cargo package of the shipped craft-ai-mcp gateway
@@ -43,7 +43,7 @@ function Invoke-Native([string] $What, [scriptblock] $Block) {
 }
 
 # The version lives in one place: [workspace.package] version in the root Cargo.toml.
-$Version = $env:ARTCRAFT_LAUNCHER_VERSION
+$Version = $env:LANTERN_VERSION
 if (-not $Version) {
   $inPkg = $false
   foreach ($line in Get-Content (Join-Path $Root 'Cargo.toml')) {
@@ -60,8 +60,8 @@ $Dist = if ($env:DIST) { $env:DIST } else { Join-Path $Root 'dist\release' }
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'target' }
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
-if (-not $env:ARTCRAFT_LAUNCHER_BUILD_SHA) { $env:ARTCRAFT_LAUNCHER_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
-if (-not $env:ARTCRAFT_LAUNCHER_BUILD_DATE) { $env:ARTCRAFT_LAUNCHER_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
+if (-not $env:LANTERN_BUILD_SHA) { $env:LANTERN_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
+if (-not $env:LANTERN_BUILD_DATE) { $env:LANTERN_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 
 Write-Output "$AppName $Version for Windows $Arch ($Target)"
 
@@ -71,7 +71,7 @@ if (-not $SkipBuild) {
   $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
-  $env:ARTCRAFT_LAUNCHER_REQUIRE_WINRES = '1'
+  $env:LANTERN_REQUIRE_WINRES = '1'
   # The launcher and the craft-ai-mcp gateway it ships (Settings › AI agents).
   # Cargo reports the exact core build-script OUT_DIR, including for a fresh cached build.
   # Keep compiler diagnostics visible, but select the verified outputs from this build only.
@@ -95,7 +95,7 @@ if (-not $SkipBuild) {
   if ($outputs.Count -eq 1) { $CatalogOutputDir = $outputs[0] }
 }
 if (-not $CatalogOutputDir -or -not (Test-Path -LiteralPath (Join-Path $CatalogOutputDir 'catalog.toml'))) {
-  throw 'Missing verified launcher catalog build output. Build the launcher first (ARTCRAFT_CATALOG_DIR supports offline builds), or pass -CatalogOutputDir for the exact prebuilt binary.'
+  throw 'Missing verified launcher catalog build output. Build the launcher first (LANTERN_CATALOG_DIR supports offline builds), or pass -CatalogOutputDir for the exact prebuilt binary.'
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -139,7 +139,7 @@ Copy-Item (Join-Path $Bin $GatewayExe) $Stage
 #     "Bluetwinklez" label.
 #   - banner, 493x58: across the top of the inner pages. The page title is drawn over its left
 #     side, so that stays white; the right end is a dark cell with the mark.
-# No ArtCraft mark or wordmark is used (docs/brand/LICENSE-brand.txt: forks must remove them).
+# No upstream mark or wordmark is used (docs/brand/LICENSE-brand.txt: forks must remove them).
 function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
   Add-Type -AssemblyName System.Drawing
   $ink = [System.Drawing.ColorTranslator]::FromHtml('#121316')

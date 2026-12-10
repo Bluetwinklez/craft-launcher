@@ -85,7 +85,7 @@ pub enum Command {
     Cancel {
         app: String,
     },
-    /// Download the newer ArtCraft Launcher, put it in place and restart into it.
+    /// Download the newer Lantern, put it in place and restart into it.
     UpdateLauncher,
     /// Fetch the pictures of an app's details page (`core::details`), one [`Event::Screenshot`]
     /// each, the lead picture first. Pictures already saved on this machine arrive without
@@ -101,7 +101,7 @@ pub enum Command {
 
     /// Ask for the AI agents state (the gateway, the switch, the MCP clients).
     McpState,
-    /// Let AI agents use the Craft apps (writes the gateway's app list), or stop them (removes the
+    /// Let AI agents use the suite apps (writes the gateway's app list), or stop them (removes the
     /// list and the client entries the launcher added).
     McpSetAgents {
         enabled: bool,
@@ -264,8 +264,10 @@ pub fn is_paused(error: &str) -> bool {
 /// Which service an app's release information came from (the footer names them).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Origin {
-    /// ArtCraft's release feed (storyteller-web), which polls GitHub for everyone.
-    ArtCraftApi,
+    /// upstream's release feed (storyteller-web), which polls GitHub for everyone.
+    // The name earlier versions wrote to their caches.
+    #[serde(alias = "ArtCraftApi")]
+    UpstreamApi,
     /// GitHub directly: the fallback.
     GitHub,
 }
@@ -273,7 +275,7 @@ pub enum Origin {
 impl Origin {
     pub fn label(self) -> &'static str {
         match self {
-            Self::ArtCraftApi => "Lantern catalog",
+            Self::UpstreamApi => "Lantern catalog",
             Self::GitHub => "GitHub",
         }
     }
@@ -282,7 +284,7 @@ impl Origin {
 /// Where release information came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Source {
-    /// ArtCraft's release feed (storyteller-web), which polls GitHub for everyone.
+    /// upstream's release feed (storyteller-web), which polls GitHub for everyone.
     Feed,
     /// The GitHub REST API.
     GitHubApi,
@@ -320,11 +322,11 @@ pub enum Event {
         app: String,
         result: Result<Vec<Release>, String>,
     },
-    /// The latest ArtCraft Launcher release, when it's newer than this one.
+    /// The latest Lantern release, when it's newer than this one.
     LauncherUpdate(Release),
     /// The new launcher is in place (or will be, once this one exits): quit now so it can start.
     LauncherRestarting,
-    /// News and alerts from ArtCraft's release feed (replaces any earlier set).
+    /// News and alerts from upstream's release feed (replaces any earlier set).
     Notices {
         announcements: Vec<crate::notices::Notice>,
         alerts: Vec<crate::notices::Notice>,
@@ -465,7 +467,7 @@ pub struct McpClientState {
     pub restartable: bool,
 }
 
-/// AI agents and the Craft apps: the `craft-ai-mcp` gateway (found beside the launcher?), the
+/// AI agents and the suite apps: the `craft-ai-mcp` gateway (found beside the launcher?), the
 /// switch, and the MCP clients.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct McpAgents {

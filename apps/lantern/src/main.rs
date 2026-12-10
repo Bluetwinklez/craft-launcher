@@ -1,4 +1,4 @@
-//! ArtCraft Launcher: install, update and open the Craft App Suite.
+//! Lantern: install, update and open the app suite.
 //!
 //! The window can close to the tray (menu bar) and keep checking for updates, or quit entirely.
 
@@ -372,7 +372,7 @@ const WAYLAND_CONNECT_RETRY_DELAY: Duration = Duration::from_secs(1);
 /// next process knows how many attempts remain. It is the launcher's own bookkeeping, not
 /// a setting: nothing else reads it. Its presence is also how a process knows it is a
 /// retry, and so waits before claiming the instance port.
-const WAYLAND_RETRIES_LEFT_ENV: &str = "ARTCRAFT_LAUNCHER_WAYLAND_RETRIES_LEFT";
+const WAYLAND_RETRIES_LEFT_ENV: &str = "LANTERN_WAYLAND_RETRIES_LEFT";
 
 /// Relaunches this executable with the Wayland retry budget left. `true` when the new
 /// process was started, so the caller exits and frees the instance port for it; `false`

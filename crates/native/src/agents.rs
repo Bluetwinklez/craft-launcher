@@ -1,4 +1,4 @@
-//! AI agents and the Craft apps: one switch in Settings, and one entry in each MCP client.
+//! AI agents and the suite apps: one switch in Settings, and one entry in each MCP client.
 //!
 //! With the switch on, the launcher writes the installed apps and their CLIs into
 //! `ArtCraft/mcp/apps.json` (the list the `craft-ai-mcp` gateway reads, see
@@ -194,7 +194,7 @@ pub fn unregister(config: &Path, gateway: &Path) -> Result<(), String> {
     crate::paths::write_atomic(config, text.as_bytes())
 }
 
-/// Every installed Craft app with a usable MCP command, in suite order.
+/// Every installed suite app with a usable MCP command, in suite order.
 /// The backend supplies detection so tests can substitute their own installed copies.
 pub fn installed_apps(detect: impl Fn(&LanternApp) -> Option<lantern_core::Installed>) -> Vec<AppEntry> {
     #[cfg(target_os = "linux")]
@@ -338,7 +338,7 @@ fn cli_path_for(location: &str, app: &LanternApp) -> Option<PathBuf> {
 }
 
 /// Names another `craft-ai-mcp` than the one beside the launcher (development, tests).
-pub const GATEWAY_PATH_ENV: &str = "ARTCRAFT_LAUNCHER_GATEWAY_PATH";
+pub const GATEWAY_PATH_ENV: &str = "LANTERN_GATEWAY_PATH";
 
 /// The `craft-ai-mcp` gateway the launcher ships beside itself, or [`GATEWAY_PATH_ENV`].
 pub fn locate_gateway() -> Option<PathBuf> {

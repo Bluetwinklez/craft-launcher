@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and package ArtCraft Launcher for FreeBSD:
+# Build and package Lantern for FreeBSD:
 #
 #   $DIST/artcraft-launcher-<version>-freebsd-x86_64.tar.gz   a /usr/local-style tree:
 #       artcraft-launcher-<version>-freebsd-x86_64/{bin, share/applications, share/icons,
@@ -17,7 +17,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 LINUX="$ROOT/packaging/linux"
 APP_ID=ai.storyteller.artcraft-launcher
-PKG=artcraft-launcher
+PKG=lantern
 
 SKIP_BUILD=0
 DRY_RUN=0
@@ -89,7 +89,7 @@ install -m 755 "$BIN/craft-ai-mcp" "$STAGE/bin/"
 strip "$STAGE/bin/craft-ai-mcp" 2>/dev/null || true
 # The desktop entry, metainfo and icons are the freedesktop files Linux ships.
 install -m 644 "$LINUX/$APP_ID.desktop" "$STAGE/share/applications/$APP_ID.desktop"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$ARTCRAFT_LAUNCHER_BUILD_DATE/g" \
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$LANTERN_BUILD_DATE/g" \
   "$LINUX/$APP_ID.metainfo.xml.in" >"$STAGE/share/metainfo/$APP_ID.metainfo.xml"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/share/icons/"
 copy_docs "$STAGE/share/doc/$PKG"

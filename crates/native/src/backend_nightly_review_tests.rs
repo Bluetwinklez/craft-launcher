@@ -91,7 +91,7 @@ fn review_probe_abrupt_replace_can_restart_with_old_record() {
     if isolated_probe("review_probe_abrupt_replace_can_restart_with_old_record") {
         return;
     }
-    const CHILD_ROOT: &str = "ARTCRAFT_LAUNCHER_REVIEW_CRASH_TEST_ROOT";
+    const CHILD_ROOT: &str = "LANTERN_REVIEW_CRASH_TEST_ROOT";
     if let Some(root) = std::env::var_os(CHILD_ROOT) {
         let root = std::path::PathBuf::from(root);
         let paths = paths(&root);
@@ -243,8 +243,8 @@ fn synthetic_update(
 fn run_review_child(test: &str, root: &Path, phase: &str) {
     let status = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", &format!("backend::nightly_review_tests::{test}"), "--nocapture"])
-        .env("ARTCRAFT_REVIEW_MATRIX_ROOT", root)
-        .env("ARTCRAFT_REVIEW_MATRIX_PHASE", phase)
+        .env("LANTERN_REVIEW_MATRIX_ROOT", root)
+        .env("LANTERN_REVIEW_MATRIX_PHASE", phase)
         .status()
         .unwrap();
     assert_eq!(status.code(), Some(47), "child must exit at the actual boundary, without Rust unwinding");
@@ -262,7 +262,7 @@ fn review_probe_preplan_interruptions_keep_one_preparation_and_restart() {
     if isolated_probe("review_probe_preplan_interruptions_keep_one_preparation_and_restart") {
         return;
     }
-    if let Some(root) = std::env::var_os("ARTCRAFT_REVIEW_MATRIX_ROOT") {
+    if let Some(root) = std::env::var_os("LANTERN_REVIEW_MATRIX_ROOT") {
         let root = std::path::PathBuf::from(root);
         let paths = paths(&root);
         let backend = fresh_backend(&paths);
@@ -295,11 +295,11 @@ fn review_probe_after_commit_and_cleanup_exit_keep_committed_authority() {
     if isolated_probe("review_probe_after_commit_and_cleanup_exit_keep_committed_authority") {
         return;
     }
-    if let Some(root) = std::env::var_os("ARTCRAFT_REVIEW_MATRIX_ROOT") {
+    if let Some(root) = std::env::var_os("LANTERN_REVIEW_MATRIX_ROOT") {
         let root = std::path::PathBuf::from(root);
         let paths = paths(&root);
         let backend = fresh_backend(&paths);
-        let phase = std::env::var("ARTCRAFT_REVIEW_MATRIX_PHASE").unwrap();
+        let phase = std::env::var("LANTERN_REVIEW_MATRIX_PHASE").unwrap();
         if phase == "stage-removed" {
             REVIEW_AFTER_STAGE_REMOVED.with(|hook| *hook.borrow_mut() = Some(Box::new(|| std::process::exit(47))));
         }
@@ -335,7 +335,7 @@ fn review_probe_uninstall_exit_after_commit_keeps_uninstalled_state() {
     if isolated_probe("review_probe_uninstall_exit_after_commit_keeps_uninstalled_state") {
         return;
     }
-    if let Some(root) = std::env::var_os("ARTCRAFT_REVIEW_MATRIX_ROOT") {
+    if let Some(root) = std::env::var_os("LANTERN_REVIEW_MATRIX_ROOT") {
         let root = std::path::PathBuf::from(root);
         let paths = paths(&root);
         let lease = crate::nightly_transaction::Lease::acquire(&paths, ADAPTER).unwrap();
@@ -495,7 +495,7 @@ fn review_probe_unregistered_manifest_scratch_exit_is_preserved_and_retry_is_act
     if isolated_probe(TEST) {
         return;
     }
-    if let Some(root) = std::env::var_os("ARTCRAFT_REVIEW_MATRIX_ROOT") {
+    if let Some(root) = std::env::var_os("LANTERN_REVIEW_MATRIX_ROOT") {
         let paths = paths(&std::path::PathBuf::from(root));
         let backend = fresh_backend(&paths);
         REVIEW_AFTER_MANIFEST_SCRATCH_CREATED.with(|hook| *hook.borrow_mut() = Some(Box::new(|| std::process::exit(47))));
@@ -612,9 +612,9 @@ fn review_probe_nested_unmoved_parents_restore_fresh_and_update_after_real_exit(
     if isolated_probe(TEST) {
         return;
     }
-    if let Some(root) = std::env::var_os("ARTCRAFT_REVIEW_MATRIX_ROOT") {
+    if let Some(root) = std::env::var_os("LANTERN_REVIEW_MATRIX_ROOT") {
         let paths = paths(&std::path::PathBuf::from(root));
-        let fresh = std::env::var("ARTCRAFT_REVIEW_MATRIX_PHASE").unwrap() == "fresh-root";
+        let fresh = std::env::var("LANTERN_REVIEW_MATRIX_PHASE").unwrap() == "fresh-root";
         let _ = nested_install(&paths, true, Some(if fresh { Checkpoint::RootReserved } else { Checkpoint::BackupsSaved }), true, false);
         panic!("nested exit boundary not reached");
     }

@@ -1,4 +1,4 @@
-//! Starting programs: the Craft Apps themselves, the file manager, and helper tools.
+//! Starting programs: the suite apps themselves, the file manager, and helper tools.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

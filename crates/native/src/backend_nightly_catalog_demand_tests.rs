@@ -65,7 +65,7 @@ fn cold_warm_manual_scheduled_and_failed_catalog_refresh_never_contact_github() 
             .lock()
             .unwrap()
             .iter()
-            .any(|event| matches!(event, Event::Latest { latest: LatestRelease::Found(_), from: Origin::ArtCraftApi, .. }))
+            .any(|event| matches!(event, Event::Latest { latest: LatestRelease::Found(_), from: Origin::UpstreamApi, .. }))
     );
     *backend.shared.nightly_state.lock().unwrap() = nightly_lookup::State::load(&backend.paths);
     *backend.shared.feed_throttle.lock().unwrap() = FeedThrottle::new();
@@ -120,7 +120,7 @@ fn selection(backend: &NativeBackend, run: u64) -> (String, Vec<u8>, Release) {
         backend.platform.unwrap(),
         generation,
         Outcome::Listed(Box::new(listing)),
-        Origin::ArtCraftApi,
+        Origin::UpstreamApi,
         &backend.shared,
         &backend.paths,
     );
@@ -397,7 +397,7 @@ fn multi_format_selection(backend: &NativeBackend) -> (String, Vec<u8>) {
         backend.platform.unwrap(),
         0,
         Outcome::Listed(Box::new(nightly_lookup::Listing { release, reconciled_at: crate::now() })),
-        Origin::ArtCraftApi,
+        Origin::UpstreamApi,
         &backend.shared,
         &backend.paths,
     );
@@ -583,7 +583,7 @@ fn review_catalog_publication_updates_ready_reports_and_preserves_an_unchanged_p
         backend.platform.unwrap(),
         0,
         Outcome::NotListed { published_at: crate::now() },
-        Origin::ArtCraftApi,
+        Origin::UpstreamApi,
         &backend.shared,
         &backend.paths,
     );
@@ -630,7 +630,7 @@ fn review_descriptor_deadline_does_not_block_artcraft_refresh_or_get_cleared_by_
         && backend.shared.nightly_state.lock().unwrap().record(&nightly_lookup::key(other, backend.platform.unwrap())).attempted_at.is_some()));
     *backend.shared.nightly_state.lock().unwrap() = nightly_lookup::State::load(&backend.paths);
     assert!(!backend.start_job(app().id, Work::Install(None)), "refresh/restart cannot bypass the active descriptor wait");
-    // Exercise actual catalog transport dispatches as well: the GitHub wait is not an ArtCraft throttle.
+    // Exercise actual catalog transport dispatches as well: the GitHub wait is not an upstream throttle.
     requests.lock().unwrap().clear();
     *backend.shared.feed_throttle.lock().unwrap() = FeedThrottle::new();
     backend.http = Some(Http::new().unwrap().with_test_transport(requests.clone(), |url, _| match url {
@@ -795,7 +795,7 @@ fn review_integration_activation_replay_keeps_a_conflicting_cached_listing_visib
             platform,
             0,
             Outcome::NotListed { published_at: now - 60 },
-            Origin::ArtCraftApi,
+            Origin::UpstreamApi,
             &backend.shared,
             &backend.paths,
         );
@@ -842,7 +842,7 @@ fn review_integration_activation_replay_keeps_a_conflicting_cached_listing_visib
         assert_eq!(backend.shared.nightly_state.lock().unwrap().record(&key).verified_at, Some(now - 60));
         if has_listing {
             let listing = backend.shared.nightly_listings.lock().unwrap()[app().id].clone();
-            finish_nightly_result(app(), platform, 0, Outcome::Listed(Box::new(listing)), Origin::ArtCraftApi, &backend.shared, &backend.paths);
+            finish_nightly_result(app(), platform, 0, Outcome::Listed(Box::new(listing)), Origin::UpstreamApi, &backend.shared, &backend.paths);
             backend.replay_nightly_status(crate::now);
             let reconciled = backend.poll();
             assert!(reconciled.iter().any(|event| matches!(event, Event::Installable { app: id, installable: true } if id == app().id)));
@@ -916,7 +916,7 @@ fn review_followup_install_rechecks_the_selection_after_its_download_turn() {
         *hook.borrow_mut() = Some(Box::new(move || {
             let listing = nightly_lookup::catalog_listing(&test_catalog(30).0, app(), None).unwrap();
             let generation = shared.nightly_state.lock().unwrap().generation;
-            finish_nightly_result(app(), platform, generation, Outcome::Listed(Box::new(listing)), Origin::ArtCraftApi, &shared, &paths);
+            finish_nightly_result(app(), platform, generation, Outcome::Listed(Box::new(listing)), Origin::UpstreamApi, &shared, &paths);
         }));
     });
     assert!(backend.start_job(app().id, Work::Install(None)));
@@ -1042,7 +1042,7 @@ fn review_followup_held_catalog_request_spends_no_turn_or_activation_revalidatio
             !events.iter().any(|event| matches!(event, Event::Latest { latest: LatestRelease::Failed(_), .. })),
             "cached={cached}: a held request is not a failed request: {events:?}"
         );
-        // Once the hold ends, the next scheduled check asks ArtCraft.
+        // Once the hold ends, the next scheduled check asks upstream.
         *backend.shared.feed_throttle.lock().unwrap() = FeedThrottle::new();
         backend.check_nightly_at(false, now + 3700);
         assert_catalog_only(&requests, &format!("first scheduled check after a hold (cached={cached})"));
@@ -1129,7 +1129,7 @@ fn review_followup_held_catalog_deadline_reaches_check_completion_and_gates_auto
         let status = nightly_status_with_state(&app, &backend.shared, platform, &backend.shared.nightly_state.lock().unwrap(), true, now);
         assert!(status.retry_at.is_none() && status.verification_retry_at.is_none(), "the hold is a catalog deadline only, not a stored retry");
     }
-    // Before the deadline an automatic check starts no sweep at all; at it, one sweep asks ArtCraft.
+    // Before the deadline an automatic check starts no sweep at all; at it, one sweep asks upstream.
     *backend.shared.feed_throttle.lock().unwrap() = FeedThrottle::new();
     backend.check_nightly_at(false, deadline - 1);
     assert!(requests.lock().unwrap().is_empty());
@@ -1191,7 +1191,7 @@ fn review_followup_install_offer_must_be_the_build_the_card_showed() {
                     backend.platform.unwrap(),
                     generation,
                     Outcome::Listed(Box::new(listing)),
-                    Origin::ArtCraftApi,
+                    Origin::UpstreamApi,
                     &backend.shared,
                     &backend.paths,
                 );
