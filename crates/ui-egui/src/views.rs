@@ -2280,7 +2280,7 @@ mod tests {
         Release {
             tag: "v0.4.1".into(),
             version: None,
-            name: "ArtShelf Launcher v0.4.1".into(),
+            name: "Lantern v0.4.1".into(),
             published_at: None,
             html_url: "https://github.com/storytold/shelf-launcher/releases/tag/v0.4.1".into(),
             notes: String::new(),

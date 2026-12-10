@@ -11,7 +11,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 #[cfg_attr(windows, allow(dead_code))]
-const ID: &str = "ai.storyteller.artshelf-launcher";
+const ID: &str = "ai.storyteller.lantern";
 /// The command-line flag a login start passes.
 pub const HIDDEN_FLAG: &str = "--hidden";
 /// The launcher's value in the Windows `Run` key.
@@ -22,7 +22,7 @@ const RUN_VALUE: &str = "Lantern";
 const OLD_RUN_VALUE: &str = "Craft Hub";
 /// The command the Flatpak exports (`command:` in `packaging/linux/flatpak/*.yml`).
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
-const FLATPAK_COMMAND: &str = "artshelf-launcher";
+const FLATPAK_COMMAND: &str = "lantern";
 
 /// The program to start at login: the AppImage when running from one, else this executable.
 /// Windows has no AppImage, so a leftover `$APPIMAGE` is ignored there and the running
@@ -365,7 +365,7 @@ fn flatpak_exec(app_id: &str) -> String {
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 fn entry_text(exec: &str, extra: &str) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=ArtShelf Launcher\nComment=Install and update the Shelf App Suite\nExec={exec} {HIDDEN_FLAG}\nIcon={ID}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n{extra}"
+        "[Desktop Entry]\nType=Application\nName=Lantern\nComment=Install and update your apps\nExec={exec} {HIDDEN_FLAG}\nIcon={ID}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n{extra}"
     )
 }
 
@@ -397,8 +397,8 @@ fn remove(path: &std::path::Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    const ENTRY: &str = "/home/u/.config/autostart/ai.storyteller.artshelf-launcher.desktop";
-    const SANDBOX_CONFIG: &str = "/home/u/.var/app/ai.storyteller.artshelf-launcher/config";
+    const ENTRY: &str = "/home/u/.config/autostart/ai.storyteller.lantern.desktop";
+    const SANDBOX_CONFIG: &str = "/home/u/.var/app/ai.storyteller.lantern/config";
 
     fn env<'a>(vars: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
         move |name| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| OsString::from(v))
@@ -425,7 +425,7 @@ mod tests {
     #[test]
     fn flatpak_entry_follows_host_xdg_config_home() {
         let vars = [("HOME", "/home/u"), ("XDG_CONFIG_HOME", SANDBOX_CONFIG), ("HOST_XDG_CONFIG_HOME", "/home/u/cfg")];
-        assert_eq!(autostart_path(Some(ID), env(&vars), home), Some(PathBuf::from("/home/u/cfg/autostart/ai.storyteller.artshelf-launcher.desktop")));
+        assert_eq!(autostart_path(Some(ID), env(&vars), home), Some(PathBuf::from("/home/u/cfg/autostart/ai.storyteller.lantern.desktop")));
         // A relative one isn't allowed by the XDG spec: ~/.config.
         let vars = [("HOME", "/home/u"), ("XDG_CONFIG_HOME", SANDBOX_CONFIG), ("HOST_XDG_CONFIG_HOME", "cfg")];
         assert_eq!(autostart_path(Some(ID), env(&vars), home), Some(PathBuf::from(ENTRY)));
@@ -434,13 +434,13 @@ mod tests {
     /// A renamed build beside the stable one keeps its own entry; outside a Flatpak the name stays.
     #[test]
     fn entry_file_is_named_after_the_flatpak_app_id() {
-        let devel = "ai.storyteller.artshelf-launcher.Devel";
+        let devel = "ai.storyteller.lantern.Devel";
         assert_eq!(
             autostart_path(Some(devel), env(&[]), home),
-            Some(PathBuf::from("/home/u/.config/autostart/ai.storyteller.artshelf-launcher.Devel.desktop"))
+            Some(PathBuf::from("/home/u/.config/autostart/ai.storyteller.lantern.Devel.desktop"))
         );
         let host = autostart_path(None, env(&[("FLATPAK_ID", devel)]), home);
-        assert_eq!(host, dirs::config_dir().map(|c| c.join("autostart").join("ai.storyteller.artshelf-launcher.desktop")));
+        assert_eq!(host, dirs::config_dir().map(|c| c.join("autostart").join("ai.storyteller.lantern.desktop")));
     }
 
     /// An entry left by the host build doesn't count in the Flatpak, and turning the setting on
@@ -452,7 +452,7 @@ mod tests {
         assert!(!is_enabled_at(&path, None));
         assert!(!is_enabled_at(&path, Some(ID)));
 
-        enable_at(&path, None, || Ok(PathBuf::from("/usr/bin/artshelf-launcher"))).unwrap();
+        enable_at(&path, None, || Ok(PathBuf::from("/usr/bin/lantern"))).unwrap();
         assert!(is_enabled_at(&path, None));
         assert!(!is_enabled_at(&path, Some(ID)));
 
@@ -466,10 +466,10 @@ mod tests {
         let entry = flatpak_autostart_entry(ID);
         assert!(is_flatpak_entry(&entry, ID));
         assert!(is_flatpak_entry(&entry.replace('\n', " \r\n"), ID));
-        assert!(!is_flatpak_entry(&entry, "ai.storyteller.artshelf-launcher.Devel"));
-        assert!(!is_flatpak_entry(&autostart_entry(Path::new("/usr/bin/artshelf-launcher")).unwrap(), ID));
+        assert!(!is_flatpak_entry(&entry, "ai.storyteller.lantern.Devel"));
+        assert!(!is_flatpak_entry(&autostart_entry(Path::new("/usr/bin/lantern")).unwrap(), ID));
         // Flatpak-looking id but a host Exec line: not ours.
-        let host_exec = entry.replace("Exec=flatpak run --command=artshelf-launcher", "Exec=/usr/bin/artshelf-launcher");
+        let host_exec = entry.replace("Exec=flatpak run --command=lantern", "Exec=/usr/bin/lantern");
         assert!(!is_flatpak_entry(&host_exec, ID));
     }
 
@@ -491,7 +491,7 @@ mod tests {
     fn flatpak_entry_must_start_this_app() {
         let entry = flatpak_autostart_entry(ID);
         let other = entry.replace(
-            "Exec=flatpak run --command=artshelf-launcher ai.storyteller.artshelf-launcher --hidden",
+            "Exec=flatpak run --command=lantern ai.storyteller.lantern --hidden",
             "Exec=flatpak run --command=other com.example.Other --hidden",
         );
         assert!(!is_flatpak_entry(&other, ID));
@@ -505,7 +505,7 @@ mod tests {
         let flatpak = flatpak_autostart_entry(ID);
         let in_action = format!(
             "{}[Desktop Action flatpak]\n{}",
-            autostart_entry(Path::new("/usr/bin/artshelf-launcher")).unwrap(),
+            autostart_entry(Path::new("/usr/bin/lantern")).unwrap(),
             flatpak.replace("[Desktop Entry]\n", "")
         );
         assert!(!is_flatpak_entry(&in_action, ID));
@@ -520,25 +520,25 @@ mod tests {
     fn flatpak_form_needs_flatpak_info() {
         assert_eq!(flatpak_app(false, Some("com.example.Ide")), None);
         assert_eq!(flatpak_app(false, None), None);
-        assert_eq!(flatpak_app(true, Some("ai.storyteller.artshelf-launcher.Devel")), Some("ai.storyteller.artshelf-launcher.Devel"));
+        assert_eq!(flatpak_app(true, Some("ai.storyteller.lantern.Devel")), Some("ai.storyteller.lantern.Devel"));
         assert_eq!(flatpak_app(true, None), Some(ID));
     }
 
-    /// #1204: /app/bin/artshelf-launcher exists only inside the sandbox.
+    /// #1204: /app/bin/lantern exists only inside the sandbox.
     #[test]
     fn flatpak_entry_starts_the_app_through_flatpak_run() {
-        let entry = flatpak_autostart_entry("ai.storyteller.artshelf-launcher");
+        let entry = flatpak_autostart_entry("ai.storyteller.lantern");
         let exec = exec_line(&entry);
         assert!(exec.starts_with("flatpak run "), "{exec}");
         assert!(exec.ends_with(" --hidden"), "{exec}");
-        assert_eq!(exec, "flatpak run --command=artshelf-launcher ai.storyteller.artshelf-launcher --hidden");
-        assert!(entry.contains("\nX-Flatpak=ai.storyteller.artshelf-launcher\n"), "{entry}");
+        assert_eq!(exec, "flatpak run --command=lantern ai.storyteller.lantern --hidden");
+        assert!(entry.contains("\nX-Flatpak=ai.storyteller.lantern\n"), "{entry}");
         assert!(!entry.contains("/app/"), "{entry}");
     }
 
     #[test]
     fn flatpak_id_is_the_sandboxes_when_it_is_a_valid_one() {
-        assert_eq!(flatpak_id(Some("ai.storyteller.artshelf-launcher.Devel")), "ai.storyteller.artshelf-launcher.Devel");
+        assert_eq!(flatpak_id(Some("ai.storyteller.lantern.Devel")), "ai.storyteller.lantern.Devel");
         for bad in [None, Some(""), Some("-a.b"), Some("a b.c"), Some("a.b\nExec=evil"), Some("a.b%u"), Some("nodot")] {
             assert_eq!(flatpak_id(bad), ID, "{bad:?}");
         }
@@ -547,9 +547,9 @@ mod tests {
     #[test]
     fn host_entry_is_unchanged() {
         assert_eq!(
-            autostart_entry(Path::new("/usr/bin/artshelf-launcher")).as_deref(),
+            autostart_entry(Path::new("/usr/bin/lantern")).as_deref(),
             Some(
-                "[Desktop Entry]\nType=Application\nName=ArtShelf Launcher\nComment=Install and update the Shelf App Suite\nExec=\"/usr/bin/artshelf-launcher\" --hidden\nIcon=ai.storyteller.artshelf-launcher\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+                "[Desktop Entry]\nType=Application\nName=Lantern\nComment=Install and update your apps\nExec=\"/usr/bin/lantern\" --hidden\nIcon=ai.storyteller.lantern\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
             )
         );
     }

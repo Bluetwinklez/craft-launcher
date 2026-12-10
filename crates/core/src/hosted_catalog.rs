@@ -502,6 +502,15 @@ icon_url = "{ICON_BASE}/example-app-{hash}.png"
     }
 
     #[test]
+    fn a_hyphenated_lantern_app_is_accepted() {
+        let rows = community("Bluetwinklez").replace("example-app", "lantern-pdf").replace("Example App", "Lantern PDF");
+        let snapshot = signed(&catalog(2, &rows)).unwrap().into_snapshot(HashMap::new());
+        assert_eq!((snapshot.apps[0].id, snapshot.apps[0].name), ("lantern-pdf", "Lantern PDF"));
+        let identity = snapshot.metadata["lantern-pdf"].installation.clone().unwrap();
+        assert_eq!(identity.msi_asset, "lantern-pdf-{version}-windows-x64.msi");
+    }
+
+    #[test]
     fn an_own_app_may_name_no_certificate() {
         let unsigned = community("Bluetwinklez").replace("authenticode_subject = \"CN=Example Corp\"\n", "");
         let snapshot = signed(&catalog(2, &unsigned)).unwrap().into_snapshot(HashMap::new());

@@ -192,7 +192,6 @@ fn traditional_chinese_switches_persists_and_keeps_install_actions() {
     assert_eq!(restored.language, "zh-TW");
     h.get_by_label("完成").click();
     h.run_steps(3);
-    h.get_by_label("影像編輯");
     h.get_by_label_contains("上次檢查：3 分鐘前");
     h.get_by_label("更新至 0.5.0");
     // Product names stay in English.

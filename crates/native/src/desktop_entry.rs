@@ -14,7 +14,7 @@ use std::path::Path;
 use lantern_core::LanternApp;
 
 /// The key that marks an entry as written by the launcher.
-pub const MARKER: &str = "X-ArtShelf-Launcher=true";
+pub const MARKER: &str = "X-Lantern=true";
 
 /// The menu categories and the window class each app's own `.desktop` file declares.
 pub fn meta(app: &LanternApp) -> (&'static str, Option<&'static str>) {
@@ -156,7 +156,7 @@ mod tests {
             "[Desktop Entry]\nType=Application\nName=PhotoShelf\nComment={}\n\
              Exec=\"/home/ana/Applications/photoshelf-0.6.0-linux-x86_64.AppImage\" %F\n\
              Icon=ai.storyteller.photoshelf\nTerminal=false\nCategories=Graphics;2DGraphics;RasterGraphics;Photography;\n\
-             StartupWMClass=photoshelf\nX-ArtShelf-Launcher=true\n",
+             StartupWMClass=photoshelf\nX-Lantern=true\n",
             app("photoshelf").tagline
         );
         assert_eq!(text, expected);

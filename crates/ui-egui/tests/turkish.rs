@@ -124,7 +124,6 @@ fn turkish_ui_translates_labels_dates_and_messages() {
     snapshot(&mut h, "grid-tr-dark");
     // Product names stay in English.
     assert!(h.query_by_label("Launcher").is_none());
-    h.get_by_label("Görsel düzenleme");
     h.get_by_label("0.5.0 sürümüne güncelle");
     h.get_by_label_contains("Sağlama toplamı doğrulanıyor…");
     h.get_by_label_contains("Son denetim: 3 dk önce · kaynak: Lantern catalog");

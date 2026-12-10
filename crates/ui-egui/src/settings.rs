@@ -420,7 +420,7 @@ mod tests {
     }
     #[test]
     fn settings_saved_with_removed_options_still_load() {
-        let saved = r#"{"view":"Table","nightly_enabled":true,"hide_community_apps":true,"fonts":{"size":28},"versions":{"example":"Nightly"},"filter":"Installed"}"#;
+        let saved = r#"{"view":"Table","nightly_enabled":true,"hide_community_apps":true,"fonts":{"size":28},"versions":{"example":"Nightly"},"pinned":["gone-app"],"hidden":["gone-app"],"launches":{"gone-app":3},"filter":"Installed"}"#;
         let mut s: Settings = serde_json::from_str(saved).expect("older settings");
         s.migrate();
         assert_eq!((s.view, s.filter), (ViewMode::Table, Filter::All));

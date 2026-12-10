@@ -344,7 +344,7 @@ fn version_choices_have_room_and_nightly_scrolls_with_the_versions() {
     let releases: Vec<_> = (1..=25)
         .rev()
         .map(|v| {
-            let mut r = release("artshelf-launcher", &format!("0.{v}.0"), NOW);
+            let mut r = release("lantern", &format!("0.{v}.0"), NOW);
             r.assets[0].sha256 = Some("0".repeat(64));
             r
         })
@@ -741,7 +741,7 @@ fn a_freebsd_version_row_sizes_the_tarball() {
 /// The launcher's own list in Settings sizes the launcher's download for this machine.
 #[test]
 fn the_launcher_version_list_sizes_the_launchers_download() {
-    let mut r = release("artshelf-launcher", "0.9.0", NOW);
+    let mut r = release("lantern", "0.9.0", NOW);
     r.assets[0].sha256 = Some("0".repeat(64));
     let mut ev = events();
     ev.push(Event::Versions { app: lantern_core::catalog::LAUNCHER_ID.into(), result: Ok(vec![r]) });
@@ -763,8 +763,8 @@ fn the_launcher_version_list_sizes_what_its_self_update_downloads() {
     use lantern_core::PackageKind::{AppImage, PortableZip};
     let windows = Platform { os: Os::Windows, arch: Arch::X64 };
     let linux = Platform { os: Os::Linux, arch: Arch::X64 };
-    let on_windows = release_with("artshelf-launcher", "0.9.0", &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)]);
-    let on_linux = release_with("artshelf-launcher", "0.9.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
+    let on_windows = release_with("lantern", "0.9.0", &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)]);
+    let on_linux = release_with("lantern", "0.9.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
     let cases = [
         (windows, Some(PortableZip), &on_windows, Some("90 MB"), "a portable launcher updates from the ZIP"),
         (windows, None, &on_windows, Some("120 MB"), "not known yet: the manual download, the MSI"),
@@ -2118,8 +2118,8 @@ fn an_install_waiting_for_another_says_so_and_can_be_cancelled() {
 #[test]
 fn the_launcher_update_waiting_for_other_installs_can_be_cancelled() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artshelf-launcher".into(), phase: JobPhase::Waiting });
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     snapshot(&mut h, "grid-launcher-waiting-dark");
@@ -2127,15 +2127,15 @@ fn the_launcher_update_waiting_for_other_installs_can_be_cancelled() {
     sent.borrow_mut().clear();
     h.get_by_label("Cancel update").click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Cancel { app: "artshelf-launcher".into() }]);
+    assert_eq!(*sent.borrow(), [Command::Cancel { app: "lantern".into() }]);
 }
 
 #[test]
 /// The launcher banner's Cancel crosses the action boundary once per visible frame.
 fn the_launcher_banner_cancel_is_sent_once_across_discarded_passes() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artshelf-launcher".into(), phase: JobPhase::Waiting });
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     let at = h.get_by_label("Cancel update").rect().center();
@@ -2156,9 +2156,9 @@ fn each_cancellation_says_what_it_called_off() {
     ev.push(Event::Progress { app: "lightshelf".into(), phase: JobPhase::Waiting });
     ev.push(finished("lightshelf", CANCELLED));
     // The launcher's own update, cancelled while it waited.
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artshelf-launcher".into(), phase: JobPhase::Waiting });
-    ev.push(finished("artshelf-launcher", CANCELLED));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
+    ev.push(finished("lantern", CANCELLED));
     // A download cancelled mid-way.
     ev.push(finished("filmshelf", CANCELLED));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
@@ -2951,7 +2951,7 @@ fn hostile_release_asset_urls_never_reach_the_opener() {
     assert!(!opened.iter().any(|url| url.as_str() == HOSTILE), "a hostile card asset URL reached the opener: {opened:?}");
 
     let mut ev = events();
-    let mut launcher_release = release("artshelf-launcher", "0.2.0", NOW);
+    let mut launcher_release = release("lantern", "0.2.0", NOW);
     launcher_release.assets[0].url = HOSTILE.to_string();
     ev.push(Event::LauncherUpdate(launcher_release));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, false, 1.0);
@@ -3004,7 +3004,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
     }
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut events = events();
-    events.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
+    events.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let shared_events = Rc::new(RefCell::new(Vec::new()));
     struct Scripted {
         inner: Fake,
@@ -3060,9 +3060,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
     h.run_steps(2);
     assert!(sent.borrow().contains(&Command::UpdateLauncher));
     // Downloading: the banner shows progress instead of the button.
-    shared_events
-        .borrow_mut()
-        .push(Event::Progress { app: "artshelf-launcher".into(), phase: JobPhase::Downloading { done: 5 << 20, total: 10 << 20 } });
+    shared_events.borrow_mut().push(Event::Progress { app: "lantern".into(), phase: JobPhase::Downloading { done: 5 << 20, total: 10 << 20 } });
     h.run_steps(3);
     assert!(h.query_by_label("Update and restart").is_none());
     assert!(!quit.get());
@@ -3077,7 +3075,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
 /// toolbar banner.
 fn launcher_update_prompts_to_relaunch_with_updated_version() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     // Dialog pops up on launch with the update prompt
@@ -3185,7 +3183,7 @@ fn automatic_checks_run_every_twelve_minutes() {
 /// `UpdateLauncher`.
 fn automatic_updates_queue_installs_for_outdated_apps_and_launcher() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
     let mut backend = Some(Fake { events: ev, sent: sent2, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
@@ -3321,7 +3319,7 @@ fn a_freebsd_system_binary_is_not_offered_an_update_it_would_refuse() {
 /// With auto-update off, no app install or launcher update is queued.
 fn automatic_updates_are_disabled_by_default() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artshelf-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
     let mut backend = Some(Fake { events: ev, sent: sent2, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
@@ -4140,7 +4138,6 @@ fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: lantern_
     }
     if width == 1180.0 {
         assert!(h.query_by_label("Launcher").is_none());
-        h.get_by_label("Shelf App Suite");
     }
     if [720.0, 800.0, 1180.0].contains(&width) {
         snapshot(h, &format!("header-{theme:?}-{bar:?}-{width}"));

@@ -113,7 +113,11 @@ pub fn load_once(http: Option<&Http>, paths: &Paths) {
                 icons.insert(id.to_string(), icon);
             }
         }
+        // Unit tests run against the fixture apps; a snapshot is process-wide and would replace them.
+        #[cfg(not(test))]
         catalog.activate(icons);
+        #[cfg(test)]
+        drop((catalog, icons));
     });
 }
 

@@ -3378,7 +3378,7 @@ prerelease = true
         let offered = |updating: bool, release: Release| {
             let dir = tempfile::tempdir().unwrap();
             let mut backend = backend(dir.path(), platform, None);
-            let install = crate::self_update::Install::Portable(dir.path().join("artshelf-launcher.exe"));
+            let install = crate::self_update::Install::Portable(dir.path().join("lantern.exe"));
             assert!(backend.shared.self_install.set(Some(install)).is_ok());
             assert!(backend.shared.self_updating.set(updating).is_ok());
             *backend.shared.launcher_release.lock().unwrap() = Some((release, String::new()));
@@ -3394,8 +3394,8 @@ prerelease = true
             }
             (offered, backend.launcher_kind())
         };
-        let portable = release("artshelf-launcher-0.9.0-windows-x64-portable.zip");
-        let msi_only = release("artshelf-launcher-0.9.0-windows-x64.msi");
+        let portable = release("lantern-0.9.0-windows-x64-portable.zip");
+        let msi_only = release("lantern-0.9.0-windows-x64.msi");
         assert_eq!(offered(true, portable.clone()), (true, Some(PackageKind::PortableZip)));
         assert_eq!(offered(false, portable), (false, Some(PackageKind::PortableZip)), "a copy that can't update itself (unsigned on Windows)");
         assert_eq!(offered(true, msi_only), (false, Some(PackageKind::PortableZip)), "a release without a file for this copy");
@@ -4171,15 +4171,13 @@ prerelease = true
     fn a_launcher_release_without_a_file_for_this_copy_is_offered_as_a_download() {
         use crate::self_update::Install;
         // Lantern v0.17.0's macOS file: the disk image only.
-        let name = "artshelf-launcher-0.17.0-macos-universal.dmg";
+        let name = "lantern-0.17.0-macos-universal.dmg";
         let release = Release {
             assets: vec![Asset { name: name.into(), size: 1, url: format!("https://example.invalid/{name}"), sha256: None }],
             ..Release::default()
         };
         let mac = Platform { os: Os::MacOs, arch: Arch::Arm64 };
-        for (install, updates) in
-            [(Install::MacApp("/Applications/ArtShelf Launcher.app".into()), true), (Install::Standalone("/tmp/artshelf-launcher".into()), false)]
-        {
+        for (install, updates) in [(Install::MacApp("/Applications/Lantern.app".into()), true), (Install::Standalone("/tmp/lantern".into()), false)] {
             let dir = tempfile::tempdir().unwrap();
             let mut backend = backend(dir.path(), mac, None);
             backend.shared.self_install.set(Some(install.clone())).unwrap();

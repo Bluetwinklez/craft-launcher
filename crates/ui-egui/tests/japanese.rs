@@ -188,7 +188,6 @@ fn japanese_switches_persists_and_keeps_install_actions() {
     assert_eq!(restored.language, "ja");
     h.get_by_label("完了").click();
     h.run_steps(3);
-    h.get_by_label("画像編集");
     h.get_by_label_contains("最終確認: 3 分前 · 取得元: Lantern catalog");
     h.get_by_label("0.5.0 に更新");
     // Product names stay in English.

@@ -1415,7 +1415,7 @@ mod tests {
         assert_eq!(nearest_existing_folder(None), None);
         // A default like `Program Files\ArtShelf` is often created only by the first install:
         // Browse then starts one level up, where the eye can find it again.
-        let missing = existing.join("artshelf-launcher-does-not-exist-yet");
+        let missing = existing.join("lantern-does-not-exist-yet");
         assert_eq!(nearest_existing_folder(missing.to_str()), Some(existing.clone()));
         assert_eq!(nearest_existing_folder(existing.to_str()), Some(existing));
     }
@@ -1562,7 +1562,7 @@ mod tests {
 
     #[test]
     fn with_no_window_changed_settings_are_saved_before_quitting() {
-        let dir = std::env::temp_dir().join(format!("artshelf-launcher-tray-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lantern-tray-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("app.ron");
         let seen = Arc::new(Seen { clock: AtomicI64::new(NOW), ..Seen::default() });
@@ -1584,7 +1584,7 @@ mod tests {
 
     #[test]
     fn with_no_window_unchanged_settings_are_not_written() {
-        let dir = std::env::temp_dir().join(format!("artshelf-launcher-tray-nosave-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lantern-tray-nosave-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (_, show_requests) = channel();
         let mut launcher = Launcher::new(Box::new(Quiet(Arc::new(Seen::default()))), show_requests, Some(dir.join("app.ron")));

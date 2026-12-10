@@ -533,14 +533,14 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let staging = dir.path().join("launcher-update");
         std::fs::create_dir_all(staging.join("backup")).unwrap();
-        std::fs::write(staging.join("backup").join("artshelf-launcher.exe"), "0.1.0").unwrap();
-        let zip = archive(dir.path(), "update.zip", &[("artshelf-launcher.exe", b"0.2.0")]);
-        let folder = dir.path().join("ArtShelf Launcher");
+        std::fs::write(staging.join("backup").join("lantern.exe"), "0.1.0").unwrap();
+        let zip = archive(dir.path(), "update.zip", &[("lantern.exe", b"0.2.0")]);
+        let folder = dir.path().join("Lantern");
         std::fs::create_dir_all(&folder).unwrap();
-        let error = unpack_over(&zip, &staging, &folder, std::ffi::OsStr::new("artshelf-launcher.exe"), &|_| Ok(())).unwrap_err();
+        let error = unpack_over(&zip, &staging, &folder, std::ffi::OsStr::new("lantern.exe"), &|_| Ok(())).unwrap_err();
         assert!(error.contains("previous files"), "{error}");
-        assert_eq!(std::fs::read_to_string(staging.join("backup").join("artshelf-launcher.exe")).unwrap(), "0.1.0");
-        assert!(!folder.join("artshelf-launcher.exe").exists());
+        assert_eq!(std::fs::read_to_string(staging.join("backup").join("lantern.exe")).unwrap(), "0.1.0");
+        assert!(!folder.join("lantern.exe").exists());
     }
 
     /// Validation of the installed copy is part of the transaction, while a backup still exists.
@@ -548,13 +548,13 @@ pub(crate) mod tests {
     fn a_self_update_that_fails_validation_puts_the_previous_files_back() {
         let dir = tempfile::tempdir().unwrap();
         let staging = dir.path().join("launcher-update");
-        let folder = dir.path().join("ArtShelf Launcher");
+        let folder = dir.path().join("Lantern");
         std::fs::create_dir_all(&folder).unwrap();
-        let exe = folder.join("artshelf-launcher.exe");
+        let exe = folder.join("lantern.exe");
         std::fs::write(&exe, "old launcher").unwrap();
-        let zip = archive(dir.path(), "update.zip", &[("launcher/artshelf-launcher.exe", b"new launcher"), ("launcher/README.md", b"new readme")]);
+        let zip = archive(dir.path(), "update.zip", &[("launcher/lantern.exe", b"new launcher"), ("launcher/README.md", b"new readme")]);
         let checked = std::cell::Cell::new(false);
-        let error = unpack_over(&zip, &staging, &folder, std::ffi::OsStr::new("artshelf-launcher.exe"), &|file| {
+        let error = unpack_over(&zip, &staging, &folder, std::ffi::OsStr::new("lantern.exe"), &|file| {
             if file == exe {
                 assert_eq!(std::fs::read(file).unwrap(), b"new launcher");
                 assert!(folder.join("README.md").is_file());

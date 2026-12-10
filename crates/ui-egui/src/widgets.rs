@@ -1041,14 +1041,13 @@ pub fn wordmark(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32) -> Respo
     wordmark_in(ui, app, size, true)
 }
 
-/// [`wordmark`], with "suite" in the app's colour or, when `in_colour` is false, in grey.
+/// [`wordmark`], in grey when `in_colour` is false.
 pub fn wordmark_in(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> Response {
     ui.add(egui::Label::new(wordmark_text(ui, app, size, in_colour)).selectable(false))
 }
 
 pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> egui::text::LayoutJob {
     let t = Tokens::get(ui.ctx());
-    let (prefix, shelf) = app.name.strip_suffix("Shelf").map_or((app.name, ""), |p| (p, "Shelf"));
     let mut job = egui::text::LayoutJob::default();
     let format = |color| egui::TextFormat {
         font_id: egui::FontId::new(size, if size >= 17.0 { theme::bold() } else { theme::semibold() }),
@@ -1056,8 +1055,8 @@ pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, 
         extra_letter_spacing: 0.0,
         ..Default::default()
     };
-    job.append(prefix, 0.0, format(t.ink_strong));
-    job.append(shelf, 0.0, format(if in_colour { t.app_ink(app) } else { t.muted }));
+    let color = if in_colour { t.ink_strong } else { t.muted };
+    job.append(app.name, 0.0, format(color));
     job
 }
 

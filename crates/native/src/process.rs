@@ -629,9 +629,9 @@ mod env_tests {
 
     #[test]
     fn each_variable_becomes_one_env_argument_with_its_value_intact() {
-        let path = std::ffi::OsStr::new("/home/ana/.local/share/artshelf-launcher/versions with space.json");
+        let path = std::ffi::OsStr::new("/home/ana/.local/share/lantern/versions with space.json");
         let args = env_args(&[("SHELF_VERSIONS_FILE", path)]);
-        assert_eq!(args, [std::ffi::OsString::from("--env=SHELF_VERSIONS_FILE=/home/ana/.local/share/artshelf-launcher/versions with space.json")]);
+        assert_eq!(args, [std::ffi::OsString::from("--env=SHELF_VERSIONS_FILE=/home/ana/.local/share/lantern/versions with space.json")]);
         assert!(env_args(&[]).is_empty());
     }
 }
@@ -690,7 +690,7 @@ mod tests {
 
     #[test]
     fn running_paths_are_matched_literally() {
-        let root = format!("/tmp/artshelf-launcher-process-{}", std::process::id());
+        let root = format!("/tmp/lantern-process-{}", std::process::id());
         for (actual, requested, expected) in [
             ("plain/PhotoShelf.app", "plain/PhotoShelf.app", true),
             ("Apps (work)/PhotoShelf.app", "Apps (work)/PhotoShelf.app", true),
@@ -814,8 +814,8 @@ mod explorer_tests {
 
     #[test]
     fn explorer_select_uses_backslashes() {
-        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/ArtShelf Launcher/apps/photoshelf.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\ArtShelf Launcher\apps\photoshelf.exe""#);
+        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/Lantern/apps/photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\Lantern\apps\photoshelf.exe""#);
     }
 }
 

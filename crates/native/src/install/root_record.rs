@@ -22,7 +22,7 @@ const MAX_BYTES: u64 = 16 << 20;
 
 /// Where the list for `app_id` sits, relative to the install prefix.
 pub(super) fn relative(app_id: &str) -> PathBuf {
-    Path::new("share/artshelf-launcher/installed").join(format!("{app_id}.files"))
+    Path::new("share/lantern/installed").join(format!("{app_id}.files"))
 }
 
 /// The list for `app_id` under `prefix` and every folder below `prefix` that holds it: the paths
@@ -211,7 +211,7 @@ mod tests {
         let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
         std::fs::create_dir_all(&prefix).unwrap();
         stage(&prefix, "wordshelf", &files).unwrap();
-        for d in [prefix.clone(), prefix.join("share"), prefix.join("share/artshelf-launcher"), prefix.join("share/artshelf-launcher/installed")] {
+        for d in [prefix.clone(), prefix.join("share"), prefix.join("share/lantern"), prefix.join("share/lantern/installed")] {
             std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         std::fs::set_permissions(prefix.join(relative("wordshelf")), std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -223,7 +223,7 @@ mod tests {
         let (dir, prefix) = installed(&["bin/wordshelf", "share/applications/ai.storyteller.wordshelf.desktop"]);
         let owned = owned(&prefix, "wordshelf", me(dir.path())).unwrap();
         let expected: HashSet<PathBuf> =
-            ["bin/wordshelf", "share/applications/ai.storyteller.wordshelf.desktop", "share/artshelf-launcher/installed/wordshelf.files"]
+            ["bin/wordshelf", "share/applications/ai.storyteller.wordshelf.desktop", "share/lantern/installed/wordshelf.files"]
                 .iter()
                 .map(|f| prefix.join(f))
                 .collect();
@@ -271,9 +271,9 @@ mod tests {
         let prefix = Path::new("/usr/local");
         let expected: Vec<PathBuf> = [
             "/usr/local/share",
-            "/usr/local/share/artshelf-launcher",
-            "/usr/local/share/artshelf-launcher/installed",
-            "/usr/local/share/artshelf-launcher/installed/wordshelf.files",
+            "/usr/local/share/lantern",
+            "/usr/local/share/lantern/installed",
+            "/usr/local/share/lantern/installed/wordshelf.files",
         ]
         .iter()
         .map(PathBuf::from)
@@ -356,7 +356,7 @@ mod tests {
         std::fs::write(tree.join("bin/wordshelf"), b"").unwrap();
         stage(&tree, "wordshelf", &[PathBuf::from("bin/wordshelf")]).unwrap();
         // As a loose archive or umask, or a restrictive umask, could leave the staged copy.
-        for (p, mode) in [("share", 0o777), ("share/artshelf-launcher", 0o700), ("share/artshelf-launcher/installed", 0o770)] {
+        for (p, mode) in [("share", 0o777), ("share/lantern", 0o700), ("share/lantern/installed", 0o770)] {
             std::fs::set_permissions(tree.join(p), std::fs::Permissions::from_mode(mode)).unwrap();
         }
         std::fs::set_permissions(tree.join(relative("wordshelf")), std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -400,7 +400,7 @@ mod tests {
         let outside = dir.path().join("outside");
         std::fs::create_dir_all(tree.join("share")).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, tree.join("share/artshelf-launcher")).unwrap();
+        std::os::unix::fs::symlink(&outside, tree.join("share/lantern")).unwrap();
         assert!(stage(&tree, "wordshelf", &[PathBuf::from("bin/wordshelf")]).is_err());
         assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
 

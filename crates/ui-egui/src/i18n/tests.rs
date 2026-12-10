@@ -205,7 +205,7 @@ fn update_all_accessible_name_starts_with_visible_caption_in_every_language() {
 #[test]
 fn product_names_stay_in_english() {
     for lang in Lang::all() {
-        for name in ["Lantern", "Shelf App Suite", "Launcher"] {
+        for name in ["Lantern", "Launcher"] {
             assert_eq!(tr(lang, name), name, "{}", lang.code());
         }
     }
