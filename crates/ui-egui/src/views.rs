@@ -175,7 +175,6 @@ pub(crate) fn header_height(ctx: &egui::Context) -> f32 {
 /// Height of the footer bar.
 pub(crate) const FOOTER_H: f32 = 34.0;
 
-pub(crate) const CARD_MIN_W: f32 = 320.0;
 /// The app column's name and tagline sizes, to centre them on the icon.
 const TITLE_SIZE: f32 = 16.0;
 const TAGLINE_SIZE: f32 = 12.0;
@@ -490,7 +489,7 @@ impl LauncherUi {
         let shown_before = ui.data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false));
         let query = self.search.trim().to_lowercase();
         let matches = self.search_app_matches(&query);
-        let mut groups = vec![(
+        let groups = vec![(
             tl!("Apps"),
             matches
                 .into_iter()
@@ -803,7 +802,7 @@ impl LauncherUi {
         }
     }
 
-    pub(crate) fn footer(&mut self, ui: &mut Ui) -> Option<egui::Response> {
+    pub(crate) fn footer(&mut self, ui: &mut Ui) {
         const GITHUB_URL: &str = "https://github.com/Bluetwinklez/lantern";
         let links = vec![widgets::IconLink {
             name: "GitHub",
@@ -864,7 +863,6 @@ impl LauncherUi {
                 }
             });
         });
-        None
     }
 
     // ---- grid ----------------------------------------------------------------------------

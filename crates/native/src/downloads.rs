@@ -9,7 +9,7 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use lantern_core::SUITE;
+use lantern_core::hosted_catalog;
 
 struct Waiting {
     id: u64,
@@ -35,7 +35,7 @@ impl State {
     /// the suite. `id` breaks ties, so the first to ask goes first.
     fn rank(&self, app: &str, id: u64) -> (usize, usize, u64) {
         let on_screen = self.order.iter().position(|a| a == app).unwrap_or(usize::MAX);
-        let in_suite = SUITE.iter().position(|a| a.id == app).unwrap_or(usize::MAX);
+        let in_suite = hosted_catalog::apps().iter().position(|a| a.id == app).unwrap_or(usize::MAX);
         (on_screen, in_suite, id)
     }
 
@@ -171,6 +171,7 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
+    use lantern_core::test_catalog::SUITE;
 
     const GO: fn() -> Result<(), String> = || Ok(());
 

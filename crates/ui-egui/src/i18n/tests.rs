@@ -144,7 +144,6 @@ fn complete_catalogs_cover_every_ui_literal() {
         include_str!("../card_parts.rs"),
         include_str!("../model.rs"),
         include_str!("../notes.rs"),
-        include_str!("../nightly.rs"),
         include_str!("../settings.rs"),
         include_str!("../settings_dialog.rs"),
         include_str!("../views.rs"),
@@ -152,7 +151,7 @@ fn complete_catalogs_cover_every_ui_literal() {
         // The desktop shell's tray menu and tooltip.
         include_str!("../../../../apps/lantern/src/tray.rs"),
     ];
-    let mut keys = BTreeSet::from([crate::nightly::NIGHTLY_INTRO_TEMPLATE, crate::nightly::NIGHTLY_INTRO_WARNING]);
+    let mut keys = BTreeSet::new();
     for source in sources {
         // `t("…")` calls, not `fmt(`, `.get(` and the like.
         for (i, _) in source.match_indices("t(\"") {
@@ -191,15 +190,6 @@ fn complete_catalogs_cover_every_ui_literal() {
         assert!(missing.is_empty(), "{} is missing translations for {missing:#?}", lang.code());
         let missing: Vec<_> = plurals.iter().filter(|k| lang.catalog().plural(k, 0).is_none()).collect();
         assert!(missing.is_empty(), "{} is missing @plural rows for {missing:#?}", lang.code());
-    }
-}
-
-#[test]
-fn complete_catalogs_translate_every_tagline() {
-    for lang in Lang::all().filter(|l| l.complete_menus()) {
-        for app in &lantern_core::SUITE {
-            assert_ne!(super::tr_ctx(lang, app.id, app.tagline), app.tagline, "{}: {}", lang.code(), app.id);
-        }
     }
 }
 

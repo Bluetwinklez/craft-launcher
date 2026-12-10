@@ -939,7 +939,7 @@ mod linux_tests {
 
 #[cfg(test)]
 mod tests {
-    use lantern_core::SUITE;
+    use lantern_core::test_catalog::SUITE;
 
     use super::*;
 

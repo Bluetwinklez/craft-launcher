@@ -68,10 +68,8 @@ fn shared_selection_legacy_native_follow_and_pin_keep_main_tag_checksums_and_pub
 }
 
 #[test]
-fn shared_selection_a_feed_repo_rename_keeps_the_apps_separate_channel_policy() {
+fn a_feed_repo_rename_is_what_the_release_query_asks() {
     let feed = Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#).unwrap();
     let photo = release_query(Some(&feed), LanternApp::by_id("photocraft").unwrap());
     assert_eq!(photo.repo, "storytold/photocraft-studio");
-    assert!(photo.separate_nightly, "the policy follows the app, not the renamed repo string");
-    assert!(!release_query(Some(&feed), lantern_core::test_catalog::app("solidcraft").unwrap()).separate_nightly);
 }

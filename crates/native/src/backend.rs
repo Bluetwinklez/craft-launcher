@@ -520,7 +520,7 @@ impl NativeBackend {
                     .chain(std::iter::once(&LAUNCHER))
                     .collect::<Vec<&LanternApp>>(),
             );
-            let sources = sweep(&queue, &mirror, feed.as_ref(), fallback, &source, &shared, &paths, (platform, &options), force, now, Some(&http));
+            let sources = sweep(&queue, &mirror, feed.as_ref(), fallback, &source, &shared, &paths, (platform, &options), force, now);
             source.save();
             {
                 let answered = shared.answered.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1478,7 +1478,6 @@ fn sweep(
     (platform, options): (Option<Platform>, &BackendOptions),
     force: bool,
     now: i64,
-    http: Option<&Http>,
 ) -> Vec<Source> {
     let sources = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -2310,8 +2309,7 @@ mod tests {
         let picked = Chosen { tag: "v0.4.0".into(), fallback: None };
         let (options, stop) = (BackendOptions::default(), Stop::default());
         let paths = Paths::under(dir.path());
-        let result =
-            run_install(app, &shared, &paths, None, None, &options, Some(&installed), None, &stop, None, None, None, None, Some(&picked), None);
+        let result = run_install(app, &shared, &paths, None, None, &options, Some(&installed), None, &stop, None, None, None, None, Some(&picked));
         assert!(result.as_ref().is_err_and(|e| e.as_str() != lantern_core::protocol::CANCELLED), "{result:?}");
         assert_eq!(*seen.lock().unwrap(), 0, "nothing started: no progress was reported");
     }
@@ -3665,7 +3663,7 @@ prerelease = true
         };
         let dir = tempfile::tempdir().unwrap();
         let mut backend = backend(dir.path(), platform, None);
-        let ids: Vec<&str> = lantern_core::SUITE.iter().filter(|app| app.runs_on(platform.os)).map(|app| app.id).take(3).collect();
+        let ids: Vec<&str> = lantern_core::test_catalog::SUITE.iter().filter(|app| app.runs_on(platform.os)).map(|app| app.id).take(3).collect();
         assert_eq!(ids.len(), 3);
         type Held = Vec<Box<dyn FnOnce() + Send>>;
         let held: Arc<Mutex<Held>> = Arc::default();

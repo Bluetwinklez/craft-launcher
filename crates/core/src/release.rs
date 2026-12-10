@@ -578,17 +578,6 @@ mod tests {
         assert!(!is_nightly(&choices[2]));
     }
 
-    fn nightly_release(tag: &str, published_at: Option<i64>) -> Release {
-        Release {
-            tag: tag.into(),
-            version: version::parse(tag),
-            prerelease: true,
-            published_at,
-            assets: vec![Asset { name: "app.zip".into(), sha256: Some(HASH.into()), ..Default::default() }],
-            ..Default::default()
-        }
-    }
-
     #[test]
     fn ordinary_version_list_keeps_its_order_limit_beta_filtering_and_exact_pins() {
         use crate::protocol::VersionTrack;

@@ -1009,18 +1009,14 @@ impl LauncherUi {
             .exact_size(crate::views::header_height(&ctx))
             .resizable(false)
             .show(ui, |ui| self.header(ui, host.title_bar()));
-        let footer_padding = 20;
         let show_footer = !crate::views::wide_header(&ctx) || self.checking;
-        let footer = show_footer
-            .then(|| {
-                egui::Panel::bottom("footer")
-                    .frame(egui::Frame::new().fill(tokens.bg).inner_margin(egui::Margin::symmetric(footer_padding, 0)))
-                    .exact_size(crate::views::FOOTER_H)
-                    .resizable(false)
-                    .show(ui, |ui| self.footer(ui))
-                    .inner
-            })
-            .flatten();
+        if show_footer {
+            egui::Panel::bottom("footer")
+                .frame(egui::Frame::new().fill(tokens.bg).inner_margin(egui::Margin::symmetric(20, 0)))
+                .exact_size(crate::views::FOOTER_H)
+                .resizable(false)
+                .show(ui, |ui| self.footer(ui));
+        }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(tokens.bg)).show(ui, |ui| {
             let room = ui.available_rect_before_wrap();
             let layout = crate::catalog_layout::CatalogLayout::new(room.width(), self.settings.icon_size);
