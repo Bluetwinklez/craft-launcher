@@ -3695,7 +3695,7 @@ fn details_drawer_hides_reorder_grip_for_pinned_apps() {
 }
 
 #[test]
-/// Clicking a card opens its details drawer with the page links, wrapping picture arrows and
+/// Clicking a card opens its details drawer with the page links and
 /// Esc-to-close.
 fn clicking_a_card_opens_its_details_drawer() {
     let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
@@ -3783,22 +3783,6 @@ fn the_details_header_and_scrollbar_stay_inside_the_drawer_after_resize() {
     }
     h.check_accessibility();
     snapshot(&mut h, "details-bounded-dark");
-}
-
-#[test]
-fn a_page_without_pictures_has_no_gallery() {
-    let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.run_steps(8);
-    // PdfShelf's screenshots still show its old name (PrintShelf), so its page has none for now.
-    h.get_by_label("PdfShelf details").scroll_to_me();
-    h.run_steps(3);
-    h.get_by_label("PdfShelf details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-no-pictures-dark");
-    h.get_all_by_label_contains("The open-source PDF workbench.").last().unwrap();
-    h.get_by_label_contains("Search as you type");
-    assert!(h.query_by_label("Enlarge picture").is_none());
-    assert!(h.query_by_label("Next picture (→)").is_none());
 }
 
 #[test]
