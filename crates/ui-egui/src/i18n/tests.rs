@@ -354,6 +354,22 @@ fn german_counts_dates_and_messages_work() {
 }
 
 #[test]
+fn turkish_locales_and_plurals_work() {
+    for tag in ["tr", "tr-TR", "tr_TR.UTF-8", "TR_tr"] {
+        assert_eq!(lang_from_tag(tag), Some(Lang::TR), "{tag}");
+    }
+    assert_eq!(super::detect::first_supported(["xx-XX", "tr-TR", "en-US"]), Some(Lang::TR));
+    // After a number the noun stays singular: one form for every count.
+    assert_eq!(trn(Lang::TR, 1, "{n} app", "{n} apps"), "1 uygulama");
+    assert_eq!(trn(Lang::TR, 3, "{n} app", "{n} apps"), "3 uygulama");
+    assert_eq!(trn(Lang::TR, 21, "{n} day ago", "{n} days ago"), "21 gün önce");
+    assert_eq!(super::tr_ctx(Lang::TR, "month", "Aug"), "Ağu");
+    assert_eq!(tr(Lang::TR, "{month} {day}, {year}"), "{day} {month} {year}");
+    assert_eq!(message(Lang::TR, "PhotoCraft updated to 0.5.0"), "PhotoCraft güncellendi: 0.5.0");
+    assert!(Lang::for_picker().iter().any(|l| l.code() == "tr"), "Türkçe is offered in Settings");
+}
+
+#[test]
 fn hungarian_locales_and_plurals_work() {
     for tag in ["hu", "hu-HU", "hu_HU.UTF-8", "HU_hu"] {
         assert_eq!(lang_from_tag(tag), Some(Lang::HU), "{tag}");

@@ -1,0 +1,687 @@
+# Turkish (tr) catalog for Lantern.
+# Format: context<TAB>source<TAB>translation
+# Empty context = plain UI string (tl!, t).
+# @id = command-id keyed (tr_id).
+# @plural = plural forms: ONE form for Turkish (a noun stays singular after a numeral: "3 uygulama"),
+#   so each @plural translation has no "|".
+# @msg = status/error message template (message, msg).
+# Other context = disambiguation for tr_ctx.
+#
+# Clean-room: written from the meaning of Lantern's English labels in neutral, modern Turkish, using
+# the terms Turkish users know from Windows, Steam and app stores. Buttons use the plain imperative
+# ("Güncelle", "Yükle", "Kaldır"); other text uses the informal "sen" or neutral wording.
+# Terms: install = yükle, uninstall = kaldır, update = güncelle/güncelleme, app = uygulama,
+# version/release = sürüm.
+# No suffix is attached to a {placeholder} (vowel harmony is unknown): "{name} uygulaması",
+# "{version} sürümüne", "{name}, ... yüklendi".
+#
+# Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
+# Left in English on purpose: product name "Lantern" (and its "Launcher" tag), suite name
+# "Craft App Suite", app names, "GitHub", "Discord".
+# Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
+# Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
+# {what}, {unit}, {real}, {e} must appear in translation.
+
+	Launcher	Launcher
+	Craft App Suite	Craft App Suite
+	by {name}	Geliştirici: {name}
+	Open Source Tools for Creatives, Makers, and Builders	Yaratıcılar, üreticiler ve geliştiriciler için açık kaynak araçlar
+	Settings	Ayarlar
+	Check for updates	Güncellemeleri denetle
+	Grid	Izgara
+	Table	Tablo
+	Show apps as cards	Uygulamaları kart olarak göster
+	Show apps as a table	Uygulamaları tablo olarak göster
+	All	Tümü
+	Updates	Güncellemeler
+	Not installed	Yüklü değil
+	Search apps	Uygulama ara
+	Sort	Sırala
+	Suite order	Paket sırası
+	Name	Ad
+	Inspired by	İlham kaynağı
+	Status	Durum
+	Installed version	Yüklü sürüm
+	Latest version	En son sürüm
+	Newest release	En yeni yayın
+	Discord	Discord
+	GitHub	GitHub
+	Website	Web sitesi
+	Website (coming soon)	Web sitesi (yakında)
+	Classic	Klasik
+	Classic apps	Klasik uygulamalar
+	New apps	Yeni uygulamalar
+	NEW	YENİ
+	Install	Yükle
+	Update to {v}	{v} sürümüne güncelle
+	Open	Aç
+	Open {version}	{version} sürümünü aç
+	Open {installed} without updating. {latest} stays available.	{installed} sürümünü güncellemeden aç. {latest} sürümü kullanılabilir kalır.
+	{latest} is out, but Lantern can't install it over this copy.	{latest} sürümü yayımlandı, ancak Lantern bunu bu kopyanın üzerine yükleyemiyor.
+	Lantern can't install version {version} over this copy.	Lantern, {version} sürümünü bu kopyanın üzerine yükleyemiyor.
+	Download for {os}	{os} için indir
+	Download	İndir
+	Coming soon	Yakında
+	Checking…	Denetleniyor…
+	Not available	Kullanılamıyor
+	Offline	Çevrimdışı
+	Downloading {done} of {total}	İndiriliyor: {done} / {total}
+	Downloading…	İndiriliyor…
+	Reconnecting…	Yeniden bağlanılıyor…
+	Verifying…	Doğrulanıyor…
+	Installing, then restarting…	Yükleniyor, ardından yeniden başlatılacak…
+	Installing…	Yükleniyor…
+	Removing…	Kaldırılıyor…
+	Pause download	İndirmeyi duraklat
+	Cancel download	İndirmeyi iptal et
+	Resume download	İndirmeyi sürdür
+	Discard download	İndirmeyi sil
+	Release notes	Sürüm notları
+	Show in Finder	Finder'da göster
+	Show in Explorer	Dosya Gezgini'nde göster
+	Show in Files	Dosya yöneticisinde göster
+	Reinstall	Yeniden yükle
+	Add desktop shortcut	Masaüstü kısayolu ekle
+	Uninstall…	Kaldır…
+	Launch options…	Başlatma seçenekleri…
+	{name} launch options	{name} başlatma seçenekleri
+	Flags added each time the app is opened	Uygulama her açıldığında eklenen parametreler
+	Separate flags with spaces. Quote a value that has spaces in it.	Parametreleri boşlukla ayır. Boşluk içeren bir değeri tırnak içine al.
+	A quote isn't closed.	Bir tırnak işareti kapatılmamış.
+	{name} wasn't opened: a quote in its launch options isn't closed.	{name} açılmadı: Başlatma seçeneklerindeki bir tırnak işareti kapatılmamış.
+	Save	Kaydet
+	All releases	Tüm sürümler
+	Lantern {version} is available.	Lantern {version} kullanılabilir.
+	Dismiss	Kapat
+	Update and restart	Güncelle ve yeniden başlat
+	A new version is available. Would you like to relaunch with the updated version?	Yeni bir sürüm kullanılabilir. Güncellenmiş sürümle yeniden başlatılsın mı?
+	A new version is available. Download it to replace this version?	Yeni bir sürüm kullanılabilir. Bu sürümün yerine geçmesi için indirilsin mi?
+	Later	Daha sonra
+	What's new	Yenilikler
+	No notes were published with this release.	Bu sürümle birlikte not yayımlanmadı.
+	Released {date}	Yayın tarihi: {date}
+	Open on GitHub	GitHub'da aç
+	Close	Kapat
+	Lantern {version}	Lantern {version}
+	Only when I ask	Yalnızca istediğimde
+	Automatically download and install updates	Güncellemeleri otomatik olarak indir ve yükle
+	Ask for permission once when updating all apps	Tüm uygulamalar güncellenirken izni yalnızca bir kez iste
+	Notify me when an installed app has an update	Yüklü bir uygulamanın güncellemesi olduğunda bildir
+	Include pre-releases (betas and release candidates)	Ön sürümleri dahil et (beta ve sürüm adayları)
+	Installing on Linux	Linux'ta yükleme
+	Installing on Windows	Windows'ta yükleme
+	Install new apps as	Yeni uygulamaları şu biçimde yükle
+	System package (recommended)	Sistem paketi (önerilen)
+	Updates always use the format an app was installed with.	Güncellemeler her zaman uygulamanın yüklendiği biçimi kullanır.
+	Running in the background	Arka planda çalışma
+	Keep running in the tray when the window is closed	Pencere kapatıldığında bildirim alanında çalışmaya devam et
+	Hide Lantern from the Dock while in the background	Arka plandayken Lantern simgesini Dock'tan gizle
+	Lantern is still running	Lantern hâlâ çalışıyor
+	It's in the tray: open it or quit it from the tray icon, or turn this off in the settings.	Bildirim alanında çalışıyor: Simgesinden açabilir veya kapatabilir ya da bu özelliği ayarlardan devre dışı bırakabilirsin.
+	Show the window on the current desktop	Pencereyi geçerli masaüstünde göster
+	Start Lantern when I log in	Oturum açtığımda Lantern uygulamasını başlat
+	Community	Topluluk
+	Questions, ideas and news from Lantern	Lantern hakkında sorular, fikirler ve haberler
+	Appearance	Görünüm
+	Quit Lantern	Lantern uygulamasından çık
+	Done	Bitti
+	Uninstall {name}?	{name} kaldırılsın mı?
+	The app will be moved to the Trash. Your documents and settings stay.	Uygulama Çöp Kutusu'na taşınacak. Belgelerin ve ayarların korunur.
+	Windows will remove it like any installed program. Your documents and settings stay.	Windows bunu yüklü herhangi bir program gibi kaldıracak. Belgelerin ve ayarların korunur.
+	Your system's package manager will remove it, and may ask for your password. Your documents and settings stay.	Sisteminin paket yöneticisi bunu kaldıracak ve parolanı isteyebilir. Belgelerin ve ayarların korunur.
+	The app will be removed. Your documents and settings stay.	Uygulama kaldırılacak. Belgelerin ve ayarların korunur.
+	Uninstall	Kaldır
+	Cancel	İptal
+	Checked {ago}	Son denetim: {ago}
+	just now	az önce
+	yesterday	dün
+	{month} {day}, {year}	{day} {month} {year}
+
+	Automatically	Otomatik olarak
+	Every Craft app	Tüm Craft uygulamaları
+	Apps on this computer	Bu bilgisayardaki uygulamalar
+	Installed apps with a newer version	Daha yeni sürümü olan yüklü uygulamalar
+	Apps you can install	Yükleyebileceğin uygulamalar
+	Pin to top	En üste sabitle
+	Unpin	Sabitlemeyi kaldır
+	Pinned	Sabitlendi
+	Pin {name} to top	{name} uygulamasını en üste sabitle
+	Unpin {name}	{name} uygulamasının sabitlemesini kaldır
+	Reorder {name}	{name} uygulamasını yeniden sırala
+	Move up	Yukarı taşı
+	Move down	Aşağı taşı
+	Hide App	Uygulamayı gizle
+	Unhide App	Uygulamayı göster
+	Hidden Apps	Gizli uygulamalar
+	Apps you hid	Gizlediğin uygulamalar
+	Checked {ago} · using {sources}	Son denetim: {ago} · kaynak: {sources}
+	{a} and {b}	{a} ve {b}
+	Join the Discord	Discord'a katıl
+	Learn more	Daha fazla bilgi
+	Minimize	Simge durumuna küçült
+	Maximize	Ekranı kapla
+	Restore	Geri yükle
+	New	Yeni
+	OK	Tamam
+	Open link	Bağlantıyı aç
+	Update	Güncelle
+	{name} icon	{name} simgesi
+	Loading Lantern…	Lantern yükleniyor…
+	Cancel update	Güncellemeyi iptal et
+	Stop waiting; the update can be started again later	Beklemeyi bırak; güncelleme daha sonra yeniden başlatılabilir
+	Download again	Yeniden indir
+	Install cancelled	Yükleme iptal edildi
+	Install cancelled. The download is kept for the next try.	Yükleme iptal edildi. İndirilen dosya bir sonraki deneme için saklanıyor.
+	Update cancelled	Güncelleme iptal edildi
+	Uninstall cancelled	Kaldırma iptal edildi
+	Retry install	Yüklemeyi yeniden dene
+	Retry update	Güncellemeyi yeniden dene
+	Retry update to {version}	{version} sürümüne güncellemeyi yeniden dene
+	The download is still here. It's checked again, then installed.	İndirilen dosya hâlâ burada. Yeniden denetlenip yüklenecek.
+	Waiting for another app…	Başka bir uygulama bekleniyor…
+	Waiting for another download…	Başka bir indirme bekleniyor…
+	Simultaneous downloads	Eş zamanlı indirmeler
+	No limit	Sınırsız
+	Downloads running together share your connection, so each one is slower.	Aynı anda çalışan indirmeler bağlantını paylaşır, bu yüzden her biri daha yavaş ilerler.
+	Waiting for other installs…	Diğer yüklemeler bekleniyor…
+
+# Package formats offered for download (PackageKind::label)
+	Installer (.msi)	Yükleyici (.msi)
+	Portable (.zip)	Taşınabilir (.zip)
+	Disk image (.dmg)	Disk görüntüsü (.dmg)
+	Debian package (.deb)	Debian paketi (.deb)
+	RPM package (.rpm)	RPM paketi (.rpm)
+	Arch package (.pkg.tar.zst)	Arch paketi (.pkg.tar.zst)
+	Flatpak bundle	Flatpak paketi
+	Tarball (.tar.gz)	Tar arşivi (.tar.gz)
+
+# Contextual: each app's tagline, keyed by app id
+artcraft	AI image and video creation	Yapay zekâ ile görsel ve video oluşturma
+photocraft	Image editing	Görsel düzenleme
+vectorcraft	Vector illustration	Vektör çizim
+filmcraft	Video editing, color and sound	Video düzenleme, renk ve ses
+lightcraft	Photo library and raw development	Fotoğraf kitaplığı ve RAW işleme
+pdfcraft	Reading, organizing and protecting PDFs	PDF okuma, düzenleme ve koruma
+effectcraft	Motion graphics and visual effects	Hareketli grafikler ve görsel efektler
+designcraft	Page layout and publishing	Sayfa düzeni ve yayıncılık
+wordcraft	Writing and document design	Yazma ve belge tasarımı
+deckcraft	Presentations and slide shows	Sunular ve slayt gösterileri
+gridcraft	Spreadsheets and data	Elektronik tablolar ve veriler
+craft-anything	Find out how any software works, then craft your own	Herhangi bir yazılımın nasıl çalıştığını keşfet, sonra kendininkini yap
+solidcraft	Parametric 3D CAD	Parametrik 3B CAD
+mailcraft	Mail, calendar and contacts	E-posta, takvim ve kişiler
+notecraft	Notes, notebooks and canvas pages	Notlar, defterler ve tuval sayfaları
+cadcraft	Computer-aided design and drafting	Bilgisayar destekli tasarım ve teknik çizim
+soundcraft	Recording, editing and mixing audio	Ses kaydı, düzenleme ve miksaj
+loopcraft	Pattern-based music workstation	Desen tabanlı müzik istasyonu
+figcraft	Interface design and prototyping	Arayüz tasarımı ve prototipleme
+
+# Contextual: month abbreviations for date rendering
+month	Jan	Oca
+month	Feb	Şub
+month	Mar	Mar
+month	Apr	Nis
+month	May	May
+month	Jun	Haz
+month	Jul	Tem
+month	Aug	Ağu
+month	Sep	Eyl
+month	Oct	Eki
+month	Nov	Kas
+month	Dec	Ara
+	Not checked yet	Henüz denetlenmedi
+	Next GitHub check at {time}	Sonraki GitHub denetimi: {time}
+	Next check at {time}	Sonraki denetim: {time}
+	Installing for {platform}	{platform} için yükleme
+	Downloads for {platform}	{platform} için indirmeler
+	No downloads for this system	Bu sistem için indirme yok
+	Couldn't open {name}: {e}	{name} açılamadı: {e}
+	Download cancelled	İndirme iptal edildi
+	Available to install	Yüklenebilir
+	Available	Kullanılabilir
+	Installed · up to date	Yüklü · güncel
+	Update available	Güncelleme var
+	Installed	Yüklü
+	installed	yüklü
+	Not available here	Burada kullanılamıyor
+	Updating…	Güncelleniyor…
+	Update paused	Güncelleme duraklatıldı
+	Download paused	İndirme duraklatıldı
+	{version} installed → {latest} released	{version} yüklü → {latest} yayımlandı
+	Version {version}	Sürüm {version}
+	{installed} installed · latest {latest}	{installed} yüklü · en son {latest}
+	Installed · latest {latest}	Yüklü · en son {latest}
+	Version {version} installed	Sürüm {version} yüklü
+	Version {latest}	Sürüm {latest}
+	No release published yet	Henüz sürüm yayımlanmadı
+	Lantern	Lantern
+	App	Uygulama
+	Latest	En son
+	Released	Yayımlandı
+	Auto	Otomatik
+	Language	Dil
+	Ascending	Artan
+	Descending	Azalan
+	Click to reverse the order	Sırayı tersine çevirmek için tıkla
+	Click to sort by this column	Bu sütuna göre sıralamak için tıkla
+	Like {name}	{name} benzeri
+	{done} of {total}	{done} / {total}
+	Downloading	İndiriliyor
+	Verifying checksum…	Sağlama toplamı doğrulanıyor…
+	Resume	Sürdür
+	{done} of {total} downloaded	{done} / {total} indirildi
+	{done} downloaded	{done} indirildi
+	Checking for updates…	Güncellemeler denetleniyor…
+	Downloads the new version, replaces this one and opens it again	Yeni sürümü indirir, bu sürümün yerine koyar ve yeniden açar
+	Couldn't check for updates: {f}	Güncellemeler denetlenemedi: {f}
+	GitHub repository	GitHub deposu
+	Update 1 app	1 uygulamayı güncelle
+	Update all ({count})	Tümünü güncelle ({count})
+	⊞  Grid	⊞  Izgara
+	☰  Table	☰  Tablo
+	🔍  Search apps	🔍  Uygulama ara
+	{name} {version}	{name} {version}
+	Match system	Sistemle aynı
+	Dark	Koyu
+	Light	Açık
+	Full changelog	Tüm değişiklik günlüğü
+	link	bağlantı
+	No apps match	Eşleşen uygulama yok
+	Open Lantern to update.	Güncellemek için Lantern uygulamasını aç.
+	{name} {v} is available	{name} {v} kullanılabilir
+	{count} updates are available	{count} güncelleme var
+	These notes weren't fetched (GitHub's request limit was reached). They're on the release page.	Bu notlar alınamadı (GitHub istek sınırına ulaşıldı). Notlar sürüm sayfasında bulunuyor.
+	When on, opening the launcher from the menu bar brings its window to the desktop you're on. When off, macOS switches you to the desktop the window was on.	Açıkken, Lantern menü çubuğundan açıldığında penceresi bulunduğun masaüstüne gelir. Kapalıyken macOS seni pencerenin bulunduğu masaüstüne geçirir.
+	Couldn't change the login item: {e}	Oturum açma öğesi değiştirilemedi: {e}
+
+# Contextual: table column headers
+column	App	Uygulama
+column	Installed	Yüklü
+column	Latest	En son
+column	Released	Tarih
+
+# Contextual: the filter tab names a group (the status pill says "Installed")
+filter	Installed	Yüklü olanlar
+	{name} details	{name} ayrıntıları
+
+# Plural forms for Turkish: one form for every count
+@plural	{n} app|{n} apps	{n} uygulama
+@plural	{n} min ago|{n} min ago	{n} dk önce
+@plural	{n} h ago|{n} h ago	{n} sa önce
+@plural	{n} day ago|{n} days ago	{n} gün önce
+
+# Message templates (@msg): toasts from the backend. {placeholders} match any text.
+@msg	Couldn't open {name}: {e}	{name} açılamadı: {e}
+@msg	Lantern couldn't start its window on {backend}: {e}	Lantern, {backend} üzerinde penceresini başlatamadı: {e}
+@msg	Download cancelled	İndirme iptal edildi
+@msg	{name} updated to {version}	{name} güncellendi: {version}
+@msg	{name} installed: {version}	{name} yüklendi: {version}
+@msg	{name} updated to {version} (this release publishes no checksum, so only its size was checked)	{name} güncellendi: {version} (bu sürüm sağlama toplamı yayımlamadığı için yalnızca boyutu denetlendi)
+@msg	{name} installed: {version} (this release publishes no checksum, so only its size was checked)	{name} yüklendi: {version} (bu sürüm sağlama toplamı yayımlamadığı için yalnızca boyutu denetlendi)
+@msg	{name} was removed	{name} kaldırıldı
+@msg	{name} is running. Quit it, then try again.	{name} çalışıyor. Uygulamayı kapatıp yeniden dene.
+@msg	{name} was installed from the {repo} repository or the AUR ({pkg}). Update it with {cmd} or sudo pacman -Syu	{name}, {repo} deposundan veya AUR üzerinden yüklendi ({pkg}). {cmd} ya da sudo pacman -Syu komutuyla güncelle
+@msg	{name} was installed from the {repo} repository or the AUR ({pkg}). Update it with your AUR helper (for example: yay -S {pkg}) or sudo pacman -Syu	{name}, {repo} deposundan veya AUR üzerinden yüklendi ({pkg}). AUR yardımcınla (örneğin: yay -S {pkg}) ya da sudo pacman -Syu komutuyla güncelle
+@msg	{name} was installed from the AUR ({pkg}). Update it with {cmd}	{name}, AUR üzerinden yüklendi ({pkg}). {cmd} komutuyla güncelle
+@msg	{name} was installed from the AUR ({pkg}). Update it with your AUR helper (for example: yay -S {pkg})	{name}, AUR üzerinden yüklendi ({pkg}). AUR yardımcınla güncelle (örneğin: yay -S {pkg})
+
+# Command IDs for menu items (@id)
+# Format: @id<TAB>command_id<TAB>translation
+@id	app.install	Yükle
+@id	app.update	{v} sürümüne güncelle
+@id	app.open	Aç
+@id	app.download	{os} için indir
+@id	app.reveal	Finder'da göster
+@id	app.reinstall	Yeniden yükle
+@id	app.uninstall	Kaldır…
+@id	app.notes	Sürüm notları
+@id	app.website	Web sitesi
+@id	app.github	GitHub deposu
+@id	app.releases	Tüm sürümler
+@id	launcher.update	Güncelle ve yeniden başlat
+@id	launcher.download	İndir
+@id	launcher.notes	Yenilikler
+@id	launcher.dismiss	Kapat
+@id	settings.open	Ayarlar
+@id	settings.quit	Lantern uygulamasından çık
+@id	view.grid	Izgara
+@id	view.table	Tablo
+@id	filter.all	Tümü
+@id	filter.installed	Yüklü olanlar
+@id	filter.updates	Güncellemeler
+@id	filter.notinstalled	Yüklü değil
+@id	sort.suite	Paket sırası
+@id	sort.name	Ad
+@id	sort.inspired	İlham kaynağı
+@id	sort.status	Durum
+@id	sort.installed	Yüklü sürüm
+@id	sort.latest	En son sürüm
+@id	sort.released	En yeni yayın
+@id	help.discord	Discord
+@id	help.github	GitHub
+@id	help.website	Web sitesi
+@id	update.check	Güncellemeleri denetle
+@id	update.check_auto	Güncellemeleri otomatik olarak denetle
+@id	update.notify	Yüklü bir uygulamanın güncellemesi olduğunda bildir
+@id	update.prereleases	Ön sürümleri dahil et (beta ve sürüm adayları)
+@id	linux.preferred_kind	Yeni uygulamaları şu biçimde yükle
+@id	tray.close_to_tray	Pencere kapatıldığında bildirim alanında çalışmaya devam et
+@id	tray.show_on_current_desktop	Pencereyi geçerli masaüstünde göster
+@id	tray.login_item	Oturum açtığımda Lantern uygulamasını başlat
+@id	appearance.theme	Görünüm
+
+# Tray (menu bar) menu and tooltip
+	Show Lantern	Lantern penceresini göster
+	Check for Updates	Güncellemeleri denetle
+	Visit Lantern on GitHub	GitHub'da Lantern sayfasını ziyaret et
+	App details	Uygulama ayrıntıları
+	More actions for {name}	{name} için diğer işlemler
+	Close (Esc)	Kapat (Esc)
+	Features	Özellikler
+	Latest release	En son sürüm
+	What's Changed	Neler değişti
+	Version	Sürüm
+	Platforms	Platformlar
+	Releases	Sürümler
+	Enlarge picture	Resmi büyüt
+	Click to enlarge	Büyütmek için tıkla
+	Previous picture (←)	Önceki resim (←)
+	Next picture (→)	Sonraki resim (→)
+	Loading pictures…	Resimler yükleniyor…
+	Pictures couldn't be loaded. Reopen this page to try again.	Resimler yüklenemedi. Yeniden denemek için bu sayfayı tekrar aç.
+@plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} güncelleme var
+
+	Download size: {size}	İndirme boyutu: {size}
+	Install folder	Yükleme klasörü
+	Default install folder	Varsayılan yükleme klasörü
+	System default	Sistem varsayılanı
+	Browse…	Gözat…
+	Use default	Varsayılanı kullan
+	New installs use this folder. Updates stay in their current location.	Yeni yüklemeler bu klasörü kullanır. Güncellemeler mevcut konumlarında kalır.
+	Custom folders use AppImage on Linux.	Linux'ta özel klasörler AppImage kullanır.
+	On Linux, custom folders use AppImage format.	Linux'ta özel klasörler AppImage biçimini kullanır.
+	The system manages install locations here.	Burada yükleme konumlarını sistem yönetir.
+@msg	couldn't use install folder {path}: {reason}	yükleme klasörü kullanılamadı ({path}): {reason}
+@msg	this release has no AppImage for a custom install folder	bu sürümde özel yükleme klasörü için AppImage yok
+@msg	custom install folders aren't supported on this system	özel yükleme klasörleri bu sistemde desteklenmiyor
+@msg	{path} already exists and wasn't installed by Lantern	{path} zaten var ve Lantern tarafından yüklenmedi
+@msg	couldn't move {path} to Trash ({reason}). Remove it in Finder instead.	{path} Çöp Kutusu'na taşınamadı ({reason}). Bunun yerine Finder'da kaldır.
+@msg	Desktop shortcut created for {name}	{name} için masaüstü kısayolu oluşturuldu
+@msg	Couldn't create the desktop shortcut: {e}	Masaüstü kısayolu oluşturulamadı: {e}
+@msg	A desktop shortcut named {name} already exists	{name} adlı bir masaüstü kısayolu zaten var
+	Apps are placed inside this folder.	Uygulamalar bu klasörün içine yerleştirilir.
+	Replace what's there?	Mevcut içerik değiştirilsin mi?
+	{path} already exists. Installing {name} will overwrite it.	{path} zaten var. {name} yüklenirse bunun üzerine yazılacak.
+	Replace	Değiştir
+	Recently updated	Son güncellenenler
+	Name (A–Z)	Ad (A–Z)
+	Name (Z–A)	Ad (Z–A)
+	Frequently used	Sık kullanılanlar
+	Next app	Sonraki uygulama
+	Previous app	Önceki uygulama
+	Show {n} more changes	{n} değişiklik daha göster
+	Last updated: {date}	Son güncelleme: {date}
+column	Version	Sürüm
+column	Author	Geliştirici
+	Choose version	Sürüm seç
+	latest {version}	en son {version}
+	{version} (latest release)	{version} (en son sürüm)
+	Launcher version	Lantern sürümü
+	Nightly	Gecelik
+	Nightly (none published yet)	Gecelik (henüz yayımlanmadı)
+	Install version {version}	Sürüm {version} yükle
+	Download selected version	Seçilen sürümü indir
+	Older launcher versions require a manual reinstall.	Eski Lantern sürümleri elle yeniden yükleme gerektirir.
+	Your files may not open in older versions.	Dosyaların eski sürümlerde açılmayabilir.
+	Enable automatic installs in Settings to follow new nightly builds.	Yeni gecelik sürümleri takip etmek için Ayarlar'dan otomatik yüklemeleri etkinleştir.
+texturecraft	3D texture painting	3B doku boyama
+texturecraft	Paint materials on 3D models and export textures.	3B modellere malzeme boya ve dokuları dışa aktar.
+texturecraft	Materials	Malzemeler
+texturecraft	Mesh maps	Mesh haritaları
+texturecraft	Bake mesh maps and use smart materials.	Mesh haritalarını pişir ve akıllı malzemeler kullan.
+texturecraft	Paint textures on 3D models.	3B modellere doku boya.
+	Hide community apps	Topluluk uygulamalarını gizle
+materialcraft	Procedural material design	Prosedürel malzeme tasarımı
+materialcraft	Build materials with node graphs.	Düğüm grafikleriyle malzeme oluştur.
+materialcraft	Create tileable PBR materials and export texture maps.	Döşenebilir PBR malzemeleri oluştur ve doku haritalarını dışa aktar.
+materialcraft	Node graphs	Düğüm grafikleri
+materialcraft	Combine noises, patterns and filters.	Gürültüleri, desenleri ve filtreleri birleştir.
+materialcraft	Live previews	Canlı önizlemeler
+materialcraft	Preview materials in 2D and on 3D models.	Malzemeleri 2B olarak ve 3B modeller üzerinde önizle.
+	Advanced	Gelişmiş
+	Migrate Flatpak bundles to Lantern OCI (experimental)	Flatpak paketlerini Lantern OCI'ye taşı (deneysel)
+	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	Güncellemede, eşleşen paket mevcutsa birinci taraf uygulamaları geçir. Aksi hâlde paketleri kullanmaya devam et.
+	The OCI repository is a preview with GPG verification disabled.	OCI deposu, GPG doğrulaması devre dışı bırakılmış bir önizlemedir.
+anicraft	2D vector animation	2B vektör animasyonu
+anicraft	Vector animation on a timeline you know.	Tanıdık bir zaman çizelgesinde vektör animasyonu.
+anicraft	Open-source 2D vector animation, built in pure Rust.	Tamamen Rust ile geliştirilmiş, açık kaynak 2B vektör animasyonu.
+anicraft	Familiar by design	Tanıdık tasarım
+anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	Sahne, araçlar, zaman çizelgesi, katmanlar, anahtar kareler, Özellikler ve Kitaplık animatörlerin beklediği yerde; ara kareler için onion skinning de var.
+anicraft	Tweens that ease	Yumuşak geçişli tween'ler
+anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	Sekiz yumuşatma ön ayarı ve özel yumuşatma eğrileriyle klasik tween'ler; ayrıca bir vektör konturunu diğerine dönüştüren şekil tween'leri.
+	Version pinned to {version}. Click to unlock.	Sürüm {version} olarak sabitlendi. Kilidi açmak için tıkla.
+	Unlock version?	Sürüm kilidi açılsın mı?
+	{app} is pinned to {version}. Follow the latest release instead?	{app}, {version} sürümüne sabitlendi. Bunun yerine en son sürüm takip edilsin mi?
+	Unlock	Kilidi aç
+
+	AI agents	Yapay zekâ ajanları
+	While this is on, AI apps that use MCP, such as Claude, Cursor or LM Studio, can work with every installed Craft app through one entry. While it is off, no agent can reach them, and the entries added here are removed.	Bu açıkken Claude, Cursor veya LM Studio gibi MCP kullanan yapay zekâ uygulamaları, tek bir giriş üzerinden yüklü tüm Craft uygulamalarıyla çalışabilir. Kapalıyken hiçbir ajan onlara erişemez ve buradan eklenen girişler kaldırılır.
+	Quick install	Hızlı yükleme
+	Adds the Craft apps to that client. Restart the client afterwards.	Craft uygulamalarını bu istemciye ekler. Ardından istemciyi yeniden başlat.
+	Other clients	Diğer istemciler
+	Copy the configuration and paste it into the client's MCP settings.	Yapılandırmayı kopyala ve istemcinin MCP ayarlarına yapıştır.
+	Copy JSON	JSON'u kopyala
+	Copy for VS Code	VS Code için kopyala
+	Copy for Codex (TOML)	Codex için kopyala (TOML)
+	Configuration copied.	Yapılandırma kopyalandı.
+	{client} loads its MCP servers only when it starts, so the Craft apps appear after a restart. Restarting closes {client}, including a reply it is still writing.	{client}, MCP sunucularını yalnızca başlarken yükler; bu yüzden Craft uygulamaları yeniden başlatmadan sonra görünür. Yeniden başlatma, hâlâ yazılmakta olan bir yanıt dahil {client} uygulamasını kapatır.
+	Restart {client}	{client} uygulamasını yeniden başlat
+	Restarting {client}…	{client} yeniden başlatılıyor…
+	The Craft gateway (craft-ai-mcp) is not installed beside the launcher.	Craft ağ geçidi (craft-ai-mcp) Lantern ile birlikte yüklü değil.
+	Let AI agents use Craft apps	Yapay zekâ ajanlarının Craft uygulamalarını kullanmasına izin ver
+	Apps agents can reach: {count}	Ajanların erişebildiği uygulamalar: {count}
+	Added	Eklendi
+	Remove	Kaldır
+	Add	Ekle
+# The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
+	Fonts	Yazı tipleri
+	Allow font downloads	Yazı tipi indirmelerine izin ver
+	Couldn't change the font download setting: {e}	Yazı tipi indirme ayarı değiştirilemedi: {e}
+	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	Yazı tipleri yalnızca birini yüklediğinde kaynaklarından indirilir. Yazı tipi önizlemelerinin aşağıda kendi ayarı var. Tüm Craft uygulamaları bu ayarı paylaşır.
+	Sources	Kaynaklar
+	Apps	Uygulamalar
+	Fonts for every Craft app	Tüm Craft uygulamaları için yazı tipleri
+# The font preview settings in Settings' Fonts box.
+	Show font previews	Yazı tipi önizlemelerini göster
+	Font preview server	Yazı tipi önizleme sunucusu
+	Couldn't use this server: {e}	Bu sunucu kullanılamadı: {e}
+	Couldn't change the font previews setting: {e}	Yazı tipi önizleme ayarı değiştirilemedi: {e}
+	Set by {name} in the environment.	Ortamda {name} ile ayarlandı.
+	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	Yüklemediğin yazı tiplerinin önizlemeleri bu sunucudan gelir ve yüklemeler önce bu sunucuyu dener. Boş bırakılırsa varsayılan sunucu kullanılır.
+
+# Developer builds (pre-release UI)
+	Enable developer builds	Geliştirici sürümlerini etkinleştir
+	Enable developer builds?	Geliştirici sürümleri etkinleştirilsin mi?
+	Install developer build	Geliştirici sürümünü yükle
+	New builds as the apps evolve. Stable copies stay separate.	Uygulamalar geliştikçe yeni sürümler. Kararlı kopyalar ayrı kalır.
+	No developer build is available yet.	Henüz geliştirici sürümü yok.
+	Only this developer build will be removed. Stable copies and user data are kept.	Yalnızca bu geliştirici sürümü kaldırılacak. Kararlı kopyalar ve kullanıcı verileri korunur.
+	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Yalnızca doğrulanmış, yalıtılmış sürümler yüklenebilir. Bunu kapatmak yüklü kopyaları veya verilerini asla silmez.
+	Open stable	Kararlı sürümü aç
+	Developer Builds	Geliştirici Sürümleri
+	Developer Build	Geliştirici Sürümü
+	Developer builds are off. Installed copies and their data are kept.	Geliştirici sürümleri kapalı. Yüklü kopyalar ve verileri korunur.
+	Developer build installation is unavailable on this platform.	Bu platformda geliştirici sürümü yüklenemez.
+	Show installed copy	Yüklü kopyayı göster
+	Stable	Kararlı
+	These are developer builds. They will have issues and may lose work.	Bunlar geliştirici sürümleridir. Sorunlar içerecek ve çalışmalarını kaybettirebilir.
+	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	Ayrı ayarlarla ayrı olarak yüklenirler. Yedek al: Daha yeni bir sürümle kaydedilen dosyalar kararlı sürümlerde açılmayabilir.
+	Try nightly builds	Gecelik sürümleri dene
+	Turn off developer builds	Geliştirici sürümlerini kapat
+	Uninstall developer build	Geliştirici sürümünü kaldır
+	Uninstall developer build?	Geliştirici sürümü kaldırılsın mı?
+	Uninstall developer build…	Geliştirici sürümünü kaldır…
+
+	Developer builds are off.	Geliştirici sürümleri kapalı.
+	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Yüklü kopyalar ve verileri korunur. Yeni sürümleri keşfetmek için Ayarlar'dan geliştirici sürümlerini etkinleştir.
+	Installed developer build	Yüklü geliştirici sürümü
+	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Gecelik sürümler ayrı bir yükleme ve ayarlar kullanır. Kararlı güncellemeler değişmeden kalır.
+
+	Could not check for developer builds.	Geliştirici sürümleri denetlenemedi.
+	No developer builds are available yet.	Henüz geliştirici sürümü yok.
+	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	Geliştirici kanalı her gece en son kodla otomatik olarak güncellenir. Hatalar, performans ve kararlılık sorunları ve tamamlanmamış özellikler içerebilir. Önemli işlerin için lütfen kararlı kanalı kullan.
+	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	Geliştirici kanalı her gece en son kodla otomatik olarak güncellenir. {warning} Önemli işlerin için lütfen kararlı kanalı kullan.
+	It may have bugs, performance and stability issues, and unfinished work.	Hatalar, performans ve kararlılık sorunları ve tamamlanmamış özellikler içerebilir.
+
+	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	Geliştirici sürümleri yenilikleri erken denemeni sağlar, ancak hatalar içerecek ve kaydedilmemiş çalışmalarını kaybettirebilir.
+	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	Kararlı uygulamalarının yanına kendi ayarları ve verileriyle yüklenir; kararlı kurulumun olduğu gibi kalır. Önemli dosyaları bir geliştirici sürümünde açmadan önce her zaman yedekle, çünkü daha yeni sürümlerle kaydedilenler kararlı sürümlerde açılmayabilir.
+	You can turn this off at any time without deleting your installed developer builds or their data.	Bunu, yüklü geliştirici sürümlerini veya verilerini silmeden istediğin zaman kapatabilirsin.
+
+# Nightly build calendar date (date-only, never publication time or a local timestamp).
+	{month}/{day}/{year}	{day}.{month}.{year}
+
+# Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
+	Nightly builds	Gecelik sürümler
+	Discover nightly builds (Developer Builds page)	Gecelik sürümleri keşfet (Geliştirici Sürümleri sayfası)
+	Separate installs, settings and data. Turning this off keeps installed copies and their data.	Ayrı yüklemeler, ayarlar ve veriler. Bunu kapatmak yüklü kopyaları ve verilerini korur.
+	Developer builds aren't available on this platform yet.	Geliştirici sürümleri bu platformda henüz kullanılamıyor.
+	Betas and release candidates can replace your stable installation.	Beta ve sürüm adayları kararlı yüklemenin yerini alabilir.
+
+# Nightly status
+	Previous verified result is stale. Check again before installing.	Önceki doğrulama sonucu eskidi. Yüklemeden önce yeniden denetle.
+	Last verified: {ago}	Son doğrulama: {ago}
+	Last attempt: {ago}	Son deneme: {ago}
+	Retry available in {minutes} min	Yeniden deneme {minutes} dk sonra
+	Announcements	Duyurular
+	No announcements	Duyuru yok
+@plural	Announcements, {n} unread|Announcements, {n} unread	Duyurular, {n} okunmamış
+# Going back from a copy whose version has no release of its own.
+	Go back to {version}?	{version} sürümüne dönülsün mü?
+	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} yayımlanmamış; bu nedenle {chosen} sürümüne dönüş başarısız olursa Lantern bunun yerine {fallback} sürümünü yeniden yükler. Büyük olasılıkla sendeki sürüm budur.
+	Go back	Geri dön
+	{app} {version} isn't published any more, so it couldn't be put back if going back fails.	{app} {version} artık yayımlanmıyor; bu nedenle geri dönüş başarısız olursa geri getirilemez.
+	Going back to an older version of {app} isn't available for this kind of install yet.	{app} için eski bir sürüme dönmek bu yükleme türünde henüz kullanılamıyor.
+@msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Bu Geliştirici Sürümünün doğrulaması, sunucunun yeniden deneme süresini bekliyor. Kataloğu yenilemek bu beklemeyi atlatmaz.
+
+# Developer Builds card and operation feedback
+	Available · {date}	Kullanılabilir · {date}
+	Available: {version}	Kullanılabilir: {version}
+	Build details	Sürüm ayrıntıları
+	Build info is outdated.	Sürüm bilgisi güncel değil.
+	Check for updates.	Güncellemeleri denetle.
+	Couldn’t check {app} for updates: {reason}	{app} için güncellemeler denetlenemedi: {reason}
+	Couldn’t finish installing the {app} developer build: {reason}	{app} geliştirici sürümünün yüklenmesi tamamlanamadı: {reason}
+	Couldn’t finish uninstalling the {app} developer build: {reason}	{app} geliştirici sürümünün kaldırılması tamamlanamadı: {reason}
+	Couldn’t open the {app} developer build: {reason}	{app} geliştirici sürümü açılamadı: {reason}
+	Couldn’t show the {app} developer build: {reason}	{app} geliştirici sürümü gösterilemedi: {reason}
+	Couldn’t verify the latest build.	En son sürüm doğrulanamadı.
+	Installed · {date}	Yüklü · {date}
+	Installed: {version}	Yüklü: {version}
+	Last seen	Son görülen
+	Last seen · {date}	Son görülen · {date}
+	Last seen: {version}	Son görülen: {version}
+	No verified build information.	Doğrulanmış sürüm bilgisi yok.
+	Not checked yet.	Henüz denetlenmedi.
+	This build can’t be installed.	Bu sürüm yüklenemez.
+	Update available · {date}	Güncelleme var · {date}
+	Wait for the next check.	Sonraki denetimi bekle.
+	{app} developer build: {reason}	{app} geliştirici sürümü: {reason}
+	Check for updates to install.	Yüklemek için güncellemeleri denetle.
+	Show in folder	Klasörde göster
+	Check details	Ayrıntıları incele
+	Couldn’t check for developer builds.	Geliştirici sürümleri denetlenemedi.
+	Developer builds need attention.	Geliştirici sürümleri ilgi bekliyor.
+	No developer builds available · checked {ago}	Geliştirici sürümü yok · son denetim: {ago}
+	Some apps couldn’t be checked.	Bazı uygulamalar denetlenemedi.
+	Some apps still need to be checked.	Bazı uygulamaların hâlâ denetlenmesi gerekiyor.
+	Try checking again.	Yeniden denetlemeyi dene.
+	Nightly only	Yalnızca gecelik
+	Available in Developer Builds	Geliştirici Sürümleri'nde kullanılabilir
+stencilcraft	Vinyl, stencil and laser cut studio	Vinil, şablon ve lazer kesim stüdyosu
+	Icon size	Simge boyutu
+	Small	Küçük
+	Medium	Orta
+	Large	Büyük
+	All apps	Tüm uygulamalar
+	Extensions	Uzantılar
+	Filter extensions	Uzantıları filtrele
+	No matching extensions	Eşleşen uzantı yok
+	Retry	Yeniden dene
+	Connection lost	Bağlantı kesildi
+	Installed for the Craft apps only: the copy into the system font folder was refused	Yalnızca Craft uygulamaları için yüklendi: Sistem yazı tipi klasörüne kopyalama reddedildi
+	The font is no longer installed, so it was not shared	Yazı tipi artık yüklü olmadığından paylaşılmadı
+	Previous	Önceki
+	Next	Sonraki
+	General	Genel
+	Storage	Depolama
+	Overview	Genel bakış
+	Manage	Yönet
+	Discover	Keşfet
+	View	Görünüm
+	All fonts	Tüm yazı tipleri
+	Favourites	Favoriler
+	Filters	Filtreler
+	Search fonts	Yazı tipi ara
+	Preview	Önizleme
+	Make every pixel yours	Her pikseli kendine göre tasarla
+	Variable fonts	Değişken yazı tipleri
+	No fonts found	Yazı tipi bulunamadı
+	Description	Açıklama
+	Publisher	Yayıncı
+	Actions	İşlemler
+	Search apps, fonts, extensions	Uygulama, yazı tipi ve uzantı ara
+	About this app	Bu uygulama hakkında
+	Installation	Yükleme
+	Top rated	En yüksek puanlılar
+	Browse by Craft app	Craft uygulamasına göre göz at
+	New on craft.ing	craft.ing'de yeni
+	Theme	Tema
+	Density	Yoğunluk
+	Compact	Sıkışık
+	Comfortable	Rahat
+	Text size	Metin boyutu
+	Unread	Okunmamış
+	Mark all read	Tümünü okundu olarak işaretle
+	View announcement	Duyuruyu görüntüle
+	Add a community app	Topluluk uygulaması ekle
+	Browse community projects on craft.ing.	craft.ing'deki topluluk projelerine göz at.
+	Open Extensions	Uzantıları aç
+	Custom app icons	Özel uygulama simgeleri
+	Change icon	Simgeyi değiştir
+	Set icon	Simge ayarla
+	Reset icon	Simgeyi sıfırla
+	{count} downloads · {size}	{count} indirme · {size}
+	All categories	Tüm kategoriler
+	Close matches for “{query}”	“{query}” için yakın eşleşmeler
+	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ Gezin   Enter Aç   Esc Kapat
+	Works with	Uyumlu olduğu uygulamalar
+	Mode	Mod
+	Themes and presets	Temalar ve ön ayarlar
+	Show less	Daha az göster
+	View all	Tümünü görüntüle
+	Update all	Tümünü güncelle
+	Sort available: {order}	Kullanılabilir olanları sırala: {order}
+	No stable release	Kararlı sürüm yok
+	Featured	Öne çıkanlar
+	Follow the system or choose a mode.	Sistemi takip et veya bir mod seç.
+	Launcher color palette.	Lantern renk paleti.
+	Comfortable gives controls more room.	Rahat seçeneği denetimlere daha fazla alan verir.
+	Scales interface text.	Arayüz metnini ölçeklendirir.
+	Sets the app icon size on catalog cards.	Katalog kartlarındaki uygulama simgesi boyutunu ayarlar.
+	{count} styles	{count} stil
+	View details	Ayrıntıları görüntüle
+	Catalog source	Katalog kaynağı
+	App access	Uygulama erişimi
+	Reset filters	Filtreleri sıfırla
+	Script	Yazı sistemi
+	Any script	Tüm yazı sistemleri
+	Any language	Tüm diller
+	Source	Kaynak
+	All sources	Tüm kaynaklar
+	Catalog order	Katalog sırası
+	Styles	Stiller
+	Category	Kategori
+	All types	Tüm türler
+	{count} extensions	{count} uzantı
+	By {name}	Geliştirici: {name}
+	Current Version	Yüklü sürüm
