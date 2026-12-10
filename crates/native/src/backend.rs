@@ -4301,7 +4301,9 @@ mod tests {
 
     #[test]
     fn signed_feed_round_trips_through_offline_cache_and_rejects_tampering() {
-        use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, SIGNATURE_URL};
+        use lantern_core::feed::{
+            FEED_SIGNATURE_URL as SIGNATURE_URL, FEED_URL as CATALOG_URL, FIXTURE_FEED_SIG as BUILD_CATALOG_SIG, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML,
+        };
         let (feed, mut saved) = signed_feed(CATALOG_URL, |url, _| match url {
             CATALOG_URL => Ok(Some(BUILD_CATALOG_TOML.to_vec())),
             SIGNATURE_URL => Ok(Some(BUILD_CATALOG_SIG.to_vec())),
@@ -4347,7 +4349,7 @@ mod tests {
 
     #[test]
     fn signed_catalog_429_stops_retries_and_preserves_backoff_after_restart() {
-        use lantern_core::hosted_catalog::{BUILD_CATALOG_TOML, CATALOG_URL};
+        use lantern_core::feed::{FEED_URL as CATALOG_URL, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML};
         for throttle_signature in [false, true] {
             let dir = tempfile::tempdir().unwrap();
             let paths = Paths::under(dir.path());
