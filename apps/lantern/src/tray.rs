@@ -27,9 +27,8 @@ pub struct Tray {
 }
 
 fn load_icon() -> Result<tray_icon::Icon, String> {
-    // The upstream "A" mark (an upstream trademark, not MIT/Apache: docs/brand/LICENSE-brand.txt).
-    // macOS tints the black mark to the menu bar's colours as a template image; elsewhere the
-    // blue mark is shown as supplied.
+    // The Lantern mark: macOS tints the black one to the menu bar's colours as a template image;
+    // elsewhere the colour one is shown.
     let bytes: &[u8] = if cfg!(target_os = "macos") {
         include_bytes!("../../../assets/brand/lantern-mark-black-44.png")
     } else {

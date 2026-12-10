@@ -66,19 +66,6 @@ fn desaturate(pixels: &mut [u8]) {
     }
 }
 
-/// The upstream wordmark, as supplied: dark ink for light backgrounds, white for dark ones.
-/// An upstream trademark, not covered by the MIT/Apache license (`docs/brand/LICENSE-brand.txt`).
-pub fn artcraft_logo(dark_background: bool) -> ImageSource<'static> {
-    if dark_background {
-        egui::include_image!("../../../docs/brand/artcraft-logo-white.svg")
-    } else {
-        egui::include_image!("../../../docs/brand/artcraft-logo.svg")
-    }
-}
-
-/// The upstream wordmark's width / height (its SVG view box: 1038.05 × 108).
-pub const ARTCRAFT_LOGO_ASPECT: f32 = 1038.05 / 108.0;
-
 /// A social service's logo (Simple Icons, white, for tinting).
 pub fn social(service: &str) -> Option<ImageSource<'static>> {
     Some(match service {

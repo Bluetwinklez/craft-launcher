@@ -254,8 +254,7 @@ fn main() -> ExitCode {
 /// in charge, and wgpu limits are clamped to the adapter so a short adapter cannot fail device
 /// creation.
 fn native_options(hidden: bool, backends: Option<eframe::wgpu::Backends>) -> eframe::NativeOptions {
-    let icon =
-        eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.artcraft-launcher.png")).ok();
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/app-icon/lantern-256.png")).ok();
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Lantern")
         .with_app_id(APP_ID)

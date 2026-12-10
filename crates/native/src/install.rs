@@ -1211,7 +1211,7 @@ pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths:
     // or a launcher whose data folder moved.
     let pins = lantern_update::pins::Pins::default_path();
     let env: Vec<(&str, &std::ffi::OsStr)> = pins.iter().map(|p| (lantern_update::pins::PATH_ENV, p.as_os_str())).collect();
-    let notice: Option<String> = None;
+    let notice: Option<&'static str> = None;
     match installed.source {
         InstallSource::Flatpak => {
             let mut cmd = process::flatpak_command();

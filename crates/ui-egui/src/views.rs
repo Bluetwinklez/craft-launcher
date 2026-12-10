@@ -191,8 +191,8 @@ impl LauncherUi {
         let wide = wide_header(ui.ctx());
         // Developer Builds are the suite's; without it there is nothing to switch to.
         let channel_width = self.channel_navigation_width(ui).filter(|_| !lantern_core::hosted_catalog::suite_hidden());
-        let logo_h = if wide { 16.5 } else { 14.0 };
-        let logo = vec2(logo_h * crate::icons::ARTCRAFT_LOGO_ASPECT, logo_h);
+        // The width the brand cell keeps clear for the mark and name.
+        let logo_w = if wide { 158.6 } else { 134.6 };
         // The Settings gear and the announcements bell are each one h-wide cell.
         let right_inset = if bar == TitleBar::Custom {
             0.0
@@ -207,7 +207,7 @@ impl LauncherUi {
             + theme::PAD
             + if bar == TitleBar::Custom { widgets::window_buttons_width() } else { 0.0 }
             + if bar == TitleBar::MacOs { TRAFFIC_LIGHTS_W } else { 0.0 };
-        let compact_brand = channel_width.is_some() && logo.x + 40.0 + reserved > ui.available_width();
+        let compact_brand = channel_width.is_some() && logo_w + 40.0 + reserved > ui.available_width();
         if bar != TitleBar::Native {
             widgets::title_bar_drag(ui);
         }
@@ -216,7 +216,7 @@ impl LauncherUi {
             if bar == TitleBar::MacOs {
                 ui.add_space(TRAFFIC_LIGHTS_W);
             }
-            // The upstream wordmark exactly as supplied, in its own cell.
+            // The Lantern mark and name, in their own cell.
             let (cell, _) = ui.allocate_exact_size(
                 vec2(
                     if compact_brand {
@@ -224,7 +224,7 @@ impl LauncherUi {
                     } else if wide {
                         258.0
                     } else {
-                        logo.x + 40.0
+                        logo_w + 40.0
                     },
                     h,
                 ),
