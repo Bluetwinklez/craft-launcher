@@ -216,12 +216,6 @@ impl Drop for JobGuard {
         process.remove(&self.app_id);
         if let Some(completion) = self.completion.take() {
             events.push(completion);
-            #[cfg(test)]
-            REVIEW_AFTER_JOB_COMPLETION.with(|hook| {
-                if let Some(hook) = hook.borrow_mut().take() {
-                    hook();
-                }
-            });
         }
     }
 }
@@ -557,22 +551,11 @@ impl NativeBackend {
     /// can reach a free download slot ahead of a row above it that hasn't taken its place yet.
     fn prepare_job(&self, app_id: &str, work: Work) -> Option<Box<dyn FnOnce() + Send>> {
         let uninstall = matches!(work, Work::Uninstall);
-        let launching = matches!(work, Work::Launch(_));
         let app = LanternApp::by_id(app_id)?;
         if self.platform.is_some_and(|p| !app.runs_on(p.os)) {
             return None;
         }
-        log::info!(
-            "{}: starting {} job",
-            app.name,
-            if uninstall {
-                "uninstall"
-            } else if launching {
-                "open"
-            } else {
-                "install/update"
-            }
-        );
+        log::info!("{}: starting {} job", app.name, if uninstall { "uninstall" } else { "install/update" });
         #[cfg(test)]
         tests::note_job_preparation("job reservation");
         let stop = Arc::new(Stop::default());
@@ -594,7 +577,7 @@ impl NativeBackend {
         let source = self.source.clone();
         // Taken now, before the job's thread runs, so apps started together (Update all) download
         // in screen order whichever job reaches its download first.
-        let place = (!uninstall && !launching).then(|| {
+        let place = (!uninstall).then(|| {
             #[cfg(test)]
             tests::note_job_preparation("download queue");
             install::DOWNLOADS.join(app.id)
@@ -623,7 +606,7 @@ impl NativeBackend {
                     let (approved, batch) = match &work {
                         Work::Replace(path) => (Some(path.as_str()), None),
                         Work::Install(batch) => (None, batch.clone()),
-                        Work::Uninstall | Work::Launch(_) | Work::Chosen(_) => (None, None),
+                        Work::Uninstall | Work::Chosen(_) => (None, None),
                     };
                     let by_name = match &work {
                         Work::Chosen(chosen) => Some(chosen),
@@ -789,7 +772,6 @@ enum Work {
     /// Install over the path the user agreed to overwrite (see [`Command::Replace`]).
     Replace(String),
     Uninstall,
-    Launch(Vec<String>),
     /// Install the release the person picked by name (see [`Command::InstallChosen`]).
     Chosen(Chosen),
 }
@@ -4218,59 +4200,5 @@ prerelease = true
 }
 
 #[cfg(test)]
-thread_local! { static REVIEW_BEFORE_MANIFEST_SAVE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None); }
-#[cfg(test)]
-pub(crate) fn review_before_manifest_save() {
-    REVIEW_BEFORE_MANIFEST_SAVE.with(|hook| {
-        if let Some(hook) = hook.borrow_mut().take() {
-            hook();
-        }
-    });
-}
-
-#[cfg(test)]
-type ReviewDetectionHook = Box<dyn FnOnce(bool) + Send>;
-#[cfg(test)]
-type ReviewManifestReplaceHook = Box<dyn FnOnce() -> Result<(), String>>;
-#[cfg(test)]
-thread_local! {
-    static REVIEW_AFTER_SCHEDULING_FAILURE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
-    static REVIEW_AFTER_JOB_COMPLETION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
-    static REVIEW_AFTER_MANIFEST_REPLACE: std::cell::RefCell<Option<ReviewManifestReplaceHook>> = std::cell::RefCell::new(None);
-    static REVIEW_AFTER_MANIFEST_SCRATCH_CREATED: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
-    static REVIEW_AFTER_STAGE_REMOVED: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
-}
-#[cfg(test)]
-pub(crate) fn review_after_manifest_replace() -> Result<(), String> {
-    REVIEW_AFTER_MANIFEST_REPLACE.with(|hook| hook.borrow_mut().take().map_or(Ok(()), |hook| hook()))
-}
-#[cfg(test)]
-pub(crate) fn review_after_stage_removed() {
-    REVIEW_AFTER_STAGE_REMOVED.with(|hook| {
-        if let Some(hook) = hook.borrow_mut().take() {
-            hook();
-        }
-    });
-}
-
-#[cfg(test)]
-pub(crate) fn review_after_manifest_scratch_created() {
-    REVIEW_AFTER_MANIFEST_SCRATCH_CREATED.with(|hook| {
-        if let Some(hook) = hook.borrow_mut().take() {
-            hook();
-        }
-    });
-}
-
-#[cfg(test)]
 #[path = "backend_shared_selection_tests.rs"]
 mod shared_selection_tests;
-
-#[cfg(test)]
-fn review_after_scheduling_failure() {
-    REVIEW_AFTER_SCHEDULING_FAILURE.with(|hook| {
-        if let Some(hook) = hook.borrow_mut().take() {
-            hook();
-        }
-    });
-}

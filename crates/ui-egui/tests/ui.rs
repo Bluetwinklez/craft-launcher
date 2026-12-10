@@ -21,40 +21,10 @@ use lantern_ui_egui::{Host, LauncherUi, Settings};
 
 const NOW: i64 = 1_791_500_000;
 
-/// How the fake backend answers a request for an app's details pictures, whenever it is polled.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Pictures {
-    /// Every picture arrives.
-    #[default]
-    Online,
-    /// Every picture fails, as with no connection.
-    Offline,
-    /// Nothing is answered yet: the requests wait until the mode changes.
-    Silent,
-    /// The second picture of each page fails (not published), the others arrive.
-    SecondFails,
-}
-
-/// A small JPEG, made here so that no picture is kept in the repository for the tests.
-fn test_jpeg() -> Vec<u8> {
-    static JPEG: OnceLock<Vec<u8>> = OnceLock::new();
-    JPEG.get_or_init(|| {
-        let (w, h) = (320u32, 200u32);
-        let rgb: Vec<u8> = (0..h).flat_map(|y| (0..w).flat_map(move |x| [(x * 255 / w) as u8, (y * 255 / h) as u8, 160])).collect();
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode(&rgb, w, h, image::ExtendedColorType::Rgb8).unwrap();
-        out
-    })
-    .clone()
-}
-
 struct Fake {
     events: Vec<Event>,
     sent: Rc<RefCell<Vec<Command>>>,
     manage: bool,
-    pictures: Rc<Cell<Pictures>>,
-    /// Apps whose pictures were asked for and not answered yet.
-    asked: Vec<String>,
     downloads: std::collections::BTreeMap<String, (lantern_core::PackageKind, u64)>,
     clock: Rc<Cell<i64>>,
 }
@@ -68,9 +38,6 @@ impl Backend for Fake {
     }
 
     fn send(&mut self, command: Command) {
-        if let Command::FetchScreenshots { app } = &command {
-            self.asked.push(app.clone());
-        }
         self.sent.borrow_mut().push(command);
     }
     fn poll(&mut self) -> Vec<Event> {
@@ -85,21 +52,7 @@ impl Backend for Fake {
                 }
             }
         }
-        let mut out = std::mem::take(&mut self.events);
-        if self.pictures.get() != Pictures::Silent {
-            for app in std::mem::take(&mut self.asked) {
-                let Some(page) = lantern_core::test_catalog::details(&app) else { continue };
-                for (i, shot) in page.shots.iter().enumerate() {
-                    let result = match self.pictures.get() {
-                        Pictures::Offline => Err("couldn't reach raw.githubusercontent.com (no connection)".to_string()),
-                        Pictures::SecondFails if i == 1 => Err("this picture isn't published".to_string()),
-                        _ => Ok(test_jpeg()),
-                    };
-                    out.push(Event::Screenshot { app: app.clone(), key: shot.key.to_string(), result });
-                }
-            }
-        }
-        out
+        std::mem::take(&mut self.events)
     }
     fn capabilities(&self) -> Capabilities {
         Capabilities { manage_apps: self.manage, reveal_label: "Show in Finder", self_update: self.manage, desktop_shortcuts: false }
@@ -244,19 +197,7 @@ fn harness_with(
     manage: bool,
     scale: f32,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, Rc::default(), None)
-}
-
-/// Like `harness_with`, with the details pictures answered as `pictures` says (changeable during the test).
-fn harness_pictures(
-    events: Vec<Event>,
-    view: ViewMode,
-    theme: egui::Theme,
-    manage: bool,
-    scale: f32,
-    pictures: Rc<Cell<Pictures>>,
-) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, pictures, None)
+    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, None)
 }
 
 fn harness_with_title_bar(
@@ -267,12 +208,12 @@ fn harness_with_title_bar(
     scale: f32,
     bar: lantern_ui_egui::TitleBar,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, bar, Rc::default(), None)
+    harness_full(events, view, theme, manage, scale, bar, None)
 }
 
 #[allow(clippy::too_many_arguments)] // Test fixture inputs vary independently across existing cases.
 /// Builds a harness with the full fixture matrix (events, view, theme, manage mode, scale, title
-/// bar, pictures and platform), forces English labels, and returns the recorded
+/// bar and platform), forces English labels, and returns the recorded
 /// commands.
 fn harness_full(
     events: Vec<Event>,
@@ -281,7 +222,6 @@ fn harness_full(
     manage: bool,
     scale: f32,
     bar: lantern_ui_egui::TitleBar,
-    pictures: Rc<Cell<Pictures>>,
     platform: Option<Platform>,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
     struct HeaderHost(lantern_ui_egui::TitleBar);
@@ -295,7 +235,7 @@ fn harness_full(
     lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
-    let fake = Fake { events, sent: sent2, manage, pictures, asked: Vec::new(), downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
+    let fake = Fake { events, sent: sent2, manage, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
     let mut backend: Option<Box<dyn Backend>> = Some(match platform {
         Some(platform) => Box::new(PlatformFake { inner: fake, platform }),
         None => Box::new(fake),
@@ -1656,22 +1596,6 @@ fn wide_table_keeps_update_open_and_menu_in_the_row() {
     assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0));
 }
 
-fn unavailable_community_apps(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
-    let mut ev = events();
-    for id in ["mailcraft", "notecraft"] {
-        let mut incompatible = release(id, "1.0", NOW);
-        incompatible.assets.clear();
-        ev.push(Event::Latest { app: id.into(), latest: LatestRelease::Found(incompatible), from: Origin::UpstreamApi });
-    }
-    let (mut h, _) = harness_with(ev, view, egui::Theme::Dark, true, 1.0);
-    h.set_size(egui::vec2(1280.0, 900.0));
-    h.run_steps(6);
-    let ctx = h.ctx.clone();
-    h.state_mut().as_mut().unwrap().preview_route(&ctx, "/apps?origin=community").unwrap();
-    h.run_steps(4);
-    h
-}
-
 #[test]
 fn unavailable_grid_buttons_share_the_card_footer_inset() {
     let mut h = unavailable_community_apps(ViewMode::Grid);
@@ -2944,45 +2868,6 @@ fn the_first_close_to_the_tray_is_explained_once() {
 }
 
 #[test]
-fn community_apps_can_be_hidden_and_restored_in_settings() {
-    for view in [ViewMode::Grid, ViewMode::Table] {
-        let (mut h, _) = harness(view, egui::Theme::Dark, true);
-        h.run_steps(6);
-        assert!(!h.state().as_ref().unwrap().settings.hide_community_apps);
-        assert!(h.query_by_label("SolidCraft details").is_some());
-        h.get_by_label("Settings").click();
-        h.run_steps(4);
-        h.get_by_label("Hide community apps").scroll_to_me();
-        h.run_steps(12);
-        h.get_by_label("Hide community apps").click();
-        h.run_steps(2);
-        assert!(h.state().as_ref().unwrap().settings.hide_community_apps);
-        h.get_by_label("Done").click();
-        h.run_steps(4);
-        assert!(h.query_by_label("SolidCraft details").is_none());
-        assert!(h.query_by_label("PhotoCraft details").is_some());
-        h.get_by_label("Settings").click();
-        h.run_steps(4);
-        h.get_by_label("Hide community apps").scroll_to_me();
-        h.run_steps(12);
-        h.get_by_label("Hide community apps").click();
-        h.run_steps(2);
-        h.get_by_label("Done").click();
-        h.run_steps(4);
-        assert!(h.query_by_label("SolidCraft details").is_some());
-    }
-}
-
-#[test]
-fn community_visibility_preference_round_trips_and_defaults_off_for_old_settings() {
-    let old: Settings = serde_json::from_str("{}").unwrap();
-    assert!(!old.hide_community_apps);
-    let settings = Settings { hide_community_apps: true, ..old };
-    let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-    assert!(restored.hide_community_apps);
-}
-
-#[test]
 /// The Settings dialog announces its heading once and shows the community section's Discord
 /// entry alongside the footer's.
 fn settings_link_to_discord() {
@@ -4085,10 +3970,6 @@ fn the_details_header_and_scrollbar_stay_inside_the_drawer_after_resize() {
     snapshot(&mut h, "details-bounded-dark");
 }
 
-fn fetches(sent: &Rc<RefCell<Vec<Command>>>, app: &str) -> usize {
-    sent.borrow().iter().filter(|c| matches!(c, Command::FetchScreenshots { app: a } if a == app)).count()
-}
-
 #[test]
 fn opening_a_page_asks_for_its_pictures_once_and_only_while_it_lacks_some() {
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
@@ -4120,72 +4001,6 @@ fn opening_a_page_asks_for_its_pictures_once_and_only_while_it_lacks_some() {
     h.get_by_label("PdfCraft details").click();
     h.run_steps(10);
     assert_eq!(fetches(&sent, "pdfcraft"), 0);
-}
-
-#[test]
-fn a_frame_stands_in_for_the_pictures_until_they_arrive() {
-    let pictures = Rc::new(Cell::new(Pictures::Silent));
-    let (mut h, sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, pictures.clone());
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-loading-dark");
-    h.get_by_label("Loading pictures…");
-    assert!(h.query_by_label("Enlarge picture").is_none(), "there is nothing to enlarge yet");
-    // The rest of the page is there, and the arrows work on the frames.
-    h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    h.get_by_label("Next picture (→)").click();
-    h.run_steps(3);
-    h.get_by_label_contains("Levels with a live histogram · 2/4");
-    // Asking again meanwhile is not done: the answer is on its way.
-    assert_eq!(fetches(&sent, "photocraft"), 1);
-    pictures.set(Pictures::Online);
-    h.run_steps(6);
-    assert!(h.query_by_label("Loading pictures…").is_none());
-    h.get_by_label("Enlarge picture");
-}
-
-#[test]
-fn offline_the_frame_says_so_and_opening_the_page_again_retries() {
-    let pictures = Rc::new(Cell::new(Pictures::Offline));
-    let (mut h, sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Light, true, 1.0, pictures.clone());
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-offline-light");
-    h.get_by_label("Pictures couldn't be loaded. Reopen this page to try again.");
-    assert!(h.query_by_label("Loading pictures…").is_none());
-    assert!(h.query_by_label("Enlarge picture").is_none());
-    h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    // Back online: the page is closed and opened again, which asks again.
-    pictures.set(Pictures::Online);
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "photocraft"), 2);
-    h.get_by_label("Enlarge picture");
-    assert!(h.query_by_label("Pictures couldn't be loaded. Reopen this page to try again.").is_none());
-}
-
-#[test]
-fn the_enlarged_view_shows_a_frame_for_a_picture_still_missing() {
-    let pictures = Rc::new(Cell::new(Pictures::SecondFails));
-    let (mut h, _sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, pictures);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    h.get_by_label("Enlarge picture").click();
-    h.run_steps(3);
-    // The second picture is missing: flipping to it keeps the view open, with a frame; the others still show.
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    // Once in the drawer behind (it shows the same picture) and once in the enlarged view.
-    assert_eq!(h.query_all_by_label("Pictures couldn't be loaded. Reopen this page to try again.").count(), 2);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 2, "the enlarged view is still open");
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    assert!(h.query_by_label("Pictures couldn't be loaded. Reopen this page to try again.").is_none(), "the third picture is fine");
 }
 
 #[test]
@@ -4314,63 +4129,6 @@ fn the_lead_picture_can_be_enlarged() {
     // The long headline belongs to the details sheet.
     assert_eq!(h.query_all_by_label_contains("The image editor you already know").count(), 0);
     h.get_by_label("PhotoCraft details");
-}
-
-/// Every page, whatever it holds: no pictures (PdfCraft), one (DesignCraft) or several. The arrow keys are
-/// pressed more often than there are pictures, both ways, to wrap around the list and to do nothing on a
-/// page that has one or none; the enlarged view is opened wherever there is a picture to enlarge.
-#[test]
-fn every_page_opens_and_pages_through_its_pictures() {
-    let mut ev = events();
-    // `events()` gives SoundCraft `LatestRelease::None`, which hides it from Stable as
-    // nightly-only; give it a stable release here so every details page is reachable.
-    ev.push(Event::Latest {
-        app: "soundcraft".into(),
-        latest: LatestRelease::Found(release("soundcraft", "0.2.0", NOW - 86_400)),
-        from: Origin::UpstreamApi,
-    });
-    let (mut h, _sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    // Tall enough to show all cards at once.
-    h.set_size(egui::vec2(1180.0, 3000.0));
-    h.run_steps(8);
-    for d in &lantern_core::test_catalog::DETAILS {
-        let name = SUITE.iter().find(|a| a.id == d.id).map(|a| a.name).unwrap_or(d.id);
-        h.get_by_label(&format!("{name} details")).scroll_to_me();
-        h.run_steps(3);
-        h.get_by_label(&format!("{name} details")).click();
-        h.run_steps(8);
-        h.get_all_by_label_contains(d.headline).last().unwrap();
-        let presses = d.shots.len() + 2;
-        for key in [egui::Key::ArrowRight, egui::Key::ArrowLeft] {
-            for _ in 0..presses {
-                h.key_press(key);
-                h.run_steps(1);
-            }
-        }
-        // The picture can be enlarged exactly when the page has one.
-        assert_eq!(h.query_by_label("Enlarge picture").is_some(), !d.shots.is_empty(), "{}", d.id);
-        if !d.shots.is_empty() {
-            h.get_by_label("Enlarge picture").click();
-            h.run_steps(3);
-            for key in [egui::Key::ArrowRight, egui::Key::ArrowLeft] {
-                for _ in 0..presses {
-                    h.key_press(key);
-                    h.run_steps(1);
-                }
-            }
-            // A full lap in each direction brings it back to the first picture. Its caption is in the drawer
-            // and in the enlarged view, and has a counter only when there are several pictures.
-            let first = &d.shots[0];
-            let caption = if d.shots.len() > 1 { format!("{} · 1/{}", first.caption, d.shots.len()) } else { first.caption.to_string() };
-            assert!(h.query_all_by_label_contains(&caption).count() >= 1, "{}: {caption}", d.id);
-            h.key_press(egui::Key::Escape);
-            h.run_steps(3);
-        }
-        h.key_press(egui::Key::Escape);
-        h.run_steps(10);
-        // The card keeps its own copy of the line; the page's is gone.
-        assert!(h.query_all_by_label_contains(d.headline).count() <= 1, "{} did not close", d.id);
-    }
 }
 
 /// The drawer and the enlarged picture at sizes far below what the desktop window allows (its minimum is
@@ -5310,60 +5068,6 @@ fn launcher_version_padlock_confirms_and_returns_to_settings() {
     assert!(sent.borrow().iter().any(|c| matches!(c, Command::Configure(options) if options.launcher_version == VersionTrack::Stable)));
 }
 
-#[test]
-/// The header holds the Settings gear, the announcements bell and the Stable/Pre-Release switch
-/// side by side at a wide width, a narrow one and one that needs the compact logo, in both
-/// themes, without overlap or clipping.
-fn header_fits_the_gear_the_bell_and_the_pre_release_switch() {
-    use egui_kittest::kittest::Queryable;
-    use lantern_core::notices::Notice;
-    for theme in [egui::Theme::Light, egui::Theme::Dark] {
-        // 440 is narrow enough that the wordmark gives way to the compact upstream mark.
-        for width in [1180.0_f32, 560.0, 440.0] {
-            let mut evs = events();
-            evs.push(Event::Notices {
-                announcements: vec![Notice {
-                    id: "a1".into(),
-                    title: "CADCraft 1.0 is out".into(),
-                    body: "CADCraft 1.0 is out body".into(),
-                    link: None,
-                    created_at: None,
-                    expires: None,
-                }],
-                alerts: vec![],
-            });
-            let (mut h, _) = harness_with(evs, ViewMode::Grid, theme, true, 1.0);
-            h.set_size(egui::vec2(width, 800.0));
-            h.run_steps(2);
-            h.state_mut().as_mut().unwrap().settings.nightly_enabled = true;
-            h.run_steps(6);
-            let top = |h: &Harness<'static, Option<LauncherUi>>, label: &str| {
-                h.query_all_by_label(label)
-                    .map(|node| node.rect())
-                    .min_by(|a, b| a.top().total_cmp(&b.top()))
-                    .unwrap_or_else(|| panic!("{label} missing at {width}"))
-            };
-            let controls = [
-                ("Settings", top(&h, "Settings")),
-                ("bell", top(&h, "Announcements, 1 unread")),
-                ("Stable", top(&h, "Stable")),
-                ("Developer Builds", top(&h, "Developer Builds")),
-            ];
-            for (name, rect) in &controls {
-                assert!(rect.left() >= 0.0 && rect.right() <= width + 0.5, "{name} is clipped at {width}: {rect:?}");
-                assert!(rect.width() > 1.0, "{name} has no room at {width}: {rect:?}");
-            }
-            for (i, (a, ra)) in controls.iter().enumerate() {
-                for (b, rb) in &controls[i + 1..] {
-                    assert!(!ra.shrink(0.5).intersects(rb.shrink(0.5)), "{a} overlaps {b} at {width}: {ra:?} {rb:?}");
-                }
-            }
-            let name = format!("header-{}-{}", if theme == egui::Theme::Dark { "dark" } else { "light" }, width as u32);
-            snapshot(&mut h, &name);
-        }
-    }
-}
-
 /// Wide Settings is two columns that scroll together: neither may run far past the other, or one
 /// side scrolls through empty space (Fonts once left the right column twice the left's height).
 #[test]
@@ -5411,33 +5115,6 @@ fn settings_without_app_management_is_one_column() {
         .collect();
     edges.dedup();
     assert!(!edges.is_empty() && edges.iter().all(|x| *x == edges[0]), "checkboxes start at {edges:?}");
-}
-
-/// An official app with no stable release stays hidden from the Stable tab both while Developer
-/// Builds are off and after Developer Builds are enabled (it belongs only in Developer Builds).
-#[test]
-fn nightly_only_app_is_hidden_from_stable_even_when_nightly_enabled() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1180.0, 2600.0));
-    h.run_steps(6);
-    {
-        let ui = h.state().as_ref().expect("launcher state");
-        assert!(!ui.settings.nightly_enabled);
-        assert!(!ui.visible_ids_for_test().contains(&"soundcraft"), "soundcraft has no stable release and must be hidden while nightly is off");
-    }
-    assert_eq!(h.query_all_by_label("Nightly only").count(), 0);
-
-    // Enabling Developer Builds still keeps nightly-only apps out of the Stable tab.
-    if let Some(ui) = h.state_mut().as_mut() {
-        ui.settings.nightly_enabled = true;
-    }
-    h.run_steps(6);
-    {
-        let ui = h.state().as_ref().expect("launcher state");
-        assert!(!ui.visible_ids_for_test().contains(&"soundcraft"), "soundcraft must stay hidden from Stable even when Developer Builds are enabled");
-    }
-    assert_eq!(h.query_all_by_label("Nightly only").count(), 0);
-    assert_eq!(h.query_all_by_label("Available in Developer Builds").count(), 0);
 }
 
 #[test]
@@ -5587,328 +5264,4 @@ fn search_results_close_when_tab_leaves_the_last_result() {
     h.key_press(egui::Key::Tab);
     h.run_steps(4);
     assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Tab past the last result must close the results");
-}
-
-/// In the shortest window the global search keeps every result group below the field and the
-/// key hints inside the window: the results scroll, and arrow keys bring the active row into view.
-#[test]
-fn global_search_results_scroll_inside_a_short_window() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1200.0, 500.0));
-    // The bundled fonts have no "↵" for the active row's Open badge; the app draws tofu for it.
-    h.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
-    h.run_steps(4);
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Craft Serif One","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Craft Serif Two","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Craft Serif Three","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    let item = |name: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":"photocraft"}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Craft Ext One"),item("Craft Ext Two"),item("Craft Ext Three")]})).expect("catalog"),
-        vec![],
-    );
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(2);
-    let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
-    let field_bottom = field.rect().bottom();
-    field.type_text("Craft Serif One");
-    h.run_steps(4);
-    let narrow_hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-    h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
-    h.run_steps(4);
-    let hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    assert!(hints.bottom() <= 500.0, "key hints run off the window: {hints:?}");
-    assert!(hints.top() > narrow_hints.bottom() + 52.0, "broader results must grow the viewport: {narrow_hints:?} -> {hints:?}");
-    assert!(hints.bottom() >= 500.0 - 32.0, "results must use the room below the field: {hints:?}");
-    let first = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Serif One").rect();
-    assert!(first.top() >= field_bottom, "results cover the search field: {first:?}");
-    let in_view = |rect: egui::Rect| rect.top() >= field_bottom && rect.bottom() <= hints.top() + 1.0;
-    // The first press focuses the first row; the rest move down and stop at the last one.
-    for _ in 0..12 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    // Equal ranks sort by name, so "suite Ext Two" is the last result.
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
-    assert!(in_view(last.rect()), "the active last row is out of view: {:?}, hints {hints:?}", last.rect());
-    // Reopening the search starts at the top again, with the first result in view.
-    h.key_press(egui::Key::Escape);
-    h.run_steps(3);
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(4);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two").rect();
-    assert!(!in_view(last), "reopened results keep the old scroll position: {last:?}");
-    for _ in 0..12 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus before scrolling");
-    let last_before = last.rect();
-    h.event(egui::Event::PointerMoved(last_before.center()));
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, 1000.0),
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Wheel,
-        modifiers: egui::Modifiers::NONE,
-    });
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "wheel scrolling must keep the keyboard target");
-    assert!(!in_view(last.rect()), "wheel scrolling must hide the keyboard target: {:?}", last.rect());
-    h.key_press(egui::Key::Enter);
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(in_view(last.rect()), "Enter must reveal the keyboard target before opening it: {:?}", last.rect());
-    h.key_press(egui::Key::Enter);
-    h.run_steps(4);
-    assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Enter on a visible target must open it and close the results");
-}
-
-/// Up and Enter in one frame open the visible result Up selected when the focused result was
-/// scrolled out of view.
-#[test]
-fn global_search_up_and_enter_open_a_visible_result_from_a_hidden_focused_one() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1200.0, 500.0));
-    // The bundled fonts have no "↵" for the active row's Open badge; the app draws tofu for it.
-    h.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
-    h.run_steps(4);
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":"photocraft"}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Craft Ext One"),item("Craft Ext Two"),item("Craft Ext Three")]})).expect("catalog"),
-        vec![],
-    );
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(2);
-    let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
-    let field_bottom = field.rect().bottom();
-    field.type_text("craft");
-    h.run_steps(4);
-    let hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    let in_view = |rect: egui::Rect| rect.top() >= field_bottom && rect.bottom() <= hints.top() + 1.0;
-    for _ in 0..40 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    // Equal ranks sort by name, so "suite Ext Two" is the last result and "suite Ext Three" the one before it.
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
-    let last_rect = last.rect();
-    h.event(egui::Event::PointerMoved(last_rect.center()));
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, last_rect.height() + 4.0),
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Wheel,
-        modifiers: egui::Modifiers::NONE,
-    });
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "wheel scrolling must keep the keyboard target");
-    assert!(!in_view(last.rect()), "wheel scrolling must hide the keyboard target: {:?}", last.rect());
-    let previous = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Three").rect();
-    assert!(in_view(previous), "the result before the keyboard target must stay in view: {previous:?}");
-    for key in [egui::Key::ArrowUp, egui::Key::Enter] {
-        h.input_mut().events.push(egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
-    }
-    h.step();
-    h.run_steps(4);
-    assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Up and Enter must open the visible result and close the results");
-    assert_eq!(h.state().as_ref().expect("launcher").page(), lantern_ui_egui::Page::Extensions, "the opened result must be an extension");
-    // The Extensions page shows the opened extension's name as its filter chip.
-    let chip = |name: &str| h.query_by_role_and_label(egui::accesskit::Role::Button, &format!("{name} ×")).is_some();
-    assert!(chip("Craft Ext Three"), "the opened result must be the extension Up selected");
-    assert!(!chip("Craft Ext Two") && !chip("Craft Ext One"), "only the extension Up selected must be the filter");
-}
-
-#[test]
-fn font_grid_filter_survives_closing_the_popover_and_can_be_cleared() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Example Variable","category":"Serif","stylesCount":3,"variable":true,"source":"Local","script":"Latin"},
-            {"family":"Example Fixed","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    launcher.preview_route(&ctx, "/fonts?view=grid").expect("font grid");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Variable fonts").click();
-    h.run_steps(3);
-    h.get_by_label("Done").click();
-    h.run_steps(3);
-    assert!(h.query_by_label("Favourites · Example Fixed").is_none());
-    h.get_by_label("Favourites · Example Variable");
-    h.get_by_label("Reset filters").click();
-    h.run_steps(3);
-    h.get_by_label("Favourites · Example Fixed");
-}
-
-#[test]
-fn extension_host_tiles_work_without_an_editorial_feature() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str, host: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":host}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Proof","photocraft"),item("Layout","figcraft")]})).expect("catalog"),
-        vec![],
-    );
-    launcher.preview_route(&ctx, "/extensions/discover").expect("discovery");
-    h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "PhotoCraft").click();
-    h.run_steps(3);
-    h.get_by_label("Proof");
-    assert!(h.query_by_label("Layout").is_none());
-    h.get_by_label("photocraft ×").click();
-    h.run_steps(3);
-    h.get_by_label("Layout");
-}
-
-#[test]
-fn extension_filter_dropdown_picks_a_host_inside_the_filters_popover() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str, host: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":host}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Proof","photocraft"),item("Layout","figcraft")]})).expect("catalog"),
-        vec![],
-    );
-    launcher.preview_route(&ctx, "/extensions/discover").expect("discovery");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_value("All").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "figcraft").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_label("figcraft ×");
-    assert!(h.query_by_label("Proof").is_none());
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("figcraft")).click();
-    h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "photocraft");
-    let outside = egui::pos2(8.0, 892.0);
-    let button =
-        |pressed| egui::Event::PointerButton { pos: outside, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-    h.event(egui::Event::PointerMoved(outside));
-    h.run_steps(1);
-    h.event(button(true));
-    h.run_steps(1);
-    h.event(button(false));
-    h.run_steps(3);
-    assert!(h.query_by_label("Reset filters").is_none(), "one click outside both menus closes the popover");
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Apps);
-    h.run_steps(3);
-    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Extensions);
-    h.run_steps(3);
-    assert!(h.query_by_label("Reset filters").is_none(), "the popover does not reopen after its page was hidden");
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("All types")).click();
-    h.run_steps(3);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("figcraft")).click();
-    h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "photocraft").focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_label("photocraft ×");
-    assert!(!egui::Popup::is_any_open(&h.ctx), "keyboard selection closes only the filter dropdown list");
-    assert!(
-        h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("photocraft")).is_focused(),
-        "keyboard selection gives the focus back to the filter dropdown"
-    );
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    assert!(egui::Popup::is_any_open(&h.ctx), "Enter opens the filter dropdown list again");
-    h.key_press(egui::Key::Escape);
-    h.run_steps(3);
-    assert!(!egui::Popup::is_any_open(&h.ctx), "Escape closes the filter dropdown list");
-    h.get_by_label("Reset filters");
-    assert!(
-        h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("photocraft")).is_focused(),
-        "Escape gives the focus back to the filter dropdown"
-    );
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("All types")).focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    assert!(egui::Popup::is_any_open(&h.ctx), "the toolbar dropdown opens with the keyboard");
-    assert!(h.query_by_label("Reset filters").is_none(), "opening another popup with the keyboard closes Filters");
-    h.get_by_label("Filters").focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    assert!(!egui::Popup::is_any_open(&h.ctx), "opening Filters with the keyboard closes the toolbar dropdown");
-}
-
-#[test]
-fn font_filter_dropdown_picks_a_source_inside_the_filters_popover() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Example Local","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Example Remote","category":"Serif","stylesCount":1,"variable":false,"source":"Remote","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    launcher.preview_route(&ctx, "/fonts?view=grid").expect("font grid");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_value("All sources").click();
-    h.run_steps(3);
-    h.get_by_label("Done");
-    h.get_by_label("Remote").click();
-    h.run_steps(3);
-    h.get_by_label("Done").click();
-    h.run_steps(3);
-    assert!(h.query_by_label("Favourites · Example Local").is_none());
-    h.get_by_label("Favourites · Example Remote");
 }

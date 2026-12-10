@@ -186,11 +186,6 @@ impl Http {
         self
     }
 
-    #[cfg(test)]
-    pub(crate) fn has_test_transport(&self) -> bool {
-        self.test_transport.is_some()
-    }
-
     fn request<'a>(&'a self, logical: &'a str, default: &'a ureq::Agent) -> Result<(std::borrow::Cow<'a, str>, &'a ureq::Agent), String> {
         self.intercept_test_request(logical)?;
         Ok((std::borrow::Cow::Borrowed(logical), default))

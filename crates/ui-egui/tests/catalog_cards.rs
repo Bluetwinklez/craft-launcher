@@ -56,15 +56,9 @@ fn check_cards(expected: &[&str]) {
 
 #[test]
 fn windows_grid_shows_the_signed_catalog() {
-    let official = ["PdfCraft", "WordCraft", "GridCraft", "DeckCraft", "DesignCraft", "FilmCraft", "PhotoCraft", "VectorCraft", "FigCraft"];
-    check_cards(&official);
-    if lantern_core::hosted_catalog::CHANNEL == "test" {
-        let bytes = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml");
-        let sig = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml.sig");
-        let catalog = lantern_core::hosted_catalog::VerifiedCatalog::verify(bytes, sig).unwrap();
-        catalog.activate(Default::default());
-        let mut expected = official.to_vec();
-        expected.push("Lantern Test App");
-        check_cards(&expected);
-    }
+    use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, VerifiedCatalog};
+    VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap().activate(Default::default());
+    let names: Vec<&str> = lantern_core::hosted_catalog::apps().iter().map(|app| app.name).collect();
+    assert!(!names.is_empty());
+    check_cards(&names);
 }

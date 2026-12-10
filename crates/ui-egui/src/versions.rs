@@ -502,23 +502,4 @@ mod tests {
         assert_eq!(behind(&VersionTrack::Stable, &installed("0.16.0"), &releases), None);
         assert_eq!(behind(&VersionTrack::Nightly, &installed("0.16.0"), &releases), None);
     }
-    #[derive(Clone)]
-    struct PickerRecorder(std::rc::Rc<std::cell::RefCell<Vec<lantern_core::protocol::Command>>>);
-    impl lantern_core::protocol::Backend for PickerRecorder {
-        fn send(&mut self, command: lantern_core::protocol::Command) {
-            self.0.borrow_mut().push(command);
-        }
-        fn poll(&mut self) -> Vec<lantern_core::protocol::Event> {
-            Vec::new()
-        }
-        fn capabilities(&self) -> lantern_core::protocol::Capabilities {
-            lantern_core::protocol::Capabilities { manage_apps: true, reveal_label: "Show", self_update: false, desktop_shortcuts: false }
-        }
-        fn platform(&self) -> Option<lantern_core::Platform> {
-            Some(lantern_core::Platform { os: lantern_core::Os::Windows, arch: lantern_core::Arch::X64 })
-        }
-        fn now(&self) -> i64 {
-            1000
-        }
-    }
 }
