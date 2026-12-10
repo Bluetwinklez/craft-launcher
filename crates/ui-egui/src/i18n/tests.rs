@@ -144,7 +144,6 @@ fn complete_catalogs_cover_every_ui_literal() {
         include_str!("../card_parts.rs"),
         include_str!("../model.rs"),
         include_str!("../notes.rs"),
-        include_str!("../nightly.rs"),
         include_str!("../settings.rs"),
         include_str!("../settings_dialog.rs"),
         include_str!("../views.rs"),
@@ -152,7 +151,7 @@ fn complete_catalogs_cover_every_ui_literal() {
         // The desktop shell's tray menu and tooltip.
         include_str!("../../../../apps/lantern/src/tray.rs"),
     ];
-    let mut keys = BTreeSet::from([crate::nightly::NIGHTLY_INTRO_TEMPLATE, crate::nightly::NIGHTLY_INTRO_WARNING]);
+    let mut keys = BTreeSet::new();
     for source in sources {
         // `t("…")` calls, not `fmt(`, `.get(` and the like.
         for (i, _) in source.match_indices("t(\"") {
@@ -195,15 +194,6 @@ fn complete_catalogs_cover_every_ui_literal() {
 }
 
 #[test]
-fn complete_catalogs_translate_every_tagline() {
-    for lang in Lang::all().filter(|l| l.complete_menus()) {
-        for app in &lantern_core::SUITE {
-            assert_ne!(super::tr_ctx(lang, app.id, app.tagline), app.tagline, "{}: {}", lang.code(), app.id);
-        }
-    }
-}
-
-#[test]
 fn update_all_accessible_name_starts_with_visible_caption_in_every_language() {
     for lang in Lang::all() {
         let caption = tr(lang, "Update all");
@@ -215,7 +205,7 @@ fn update_all_accessible_name_starts_with_visible_caption_in_every_language() {
 #[test]
 fn product_names_stay_in_english() {
     for lang in Lang::all() {
-        for name in ["Lantern", "Craft App Suite", "Launcher"] {
+        for name in ["Lantern", "Launcher"] {
             assert_eq!(tr(lang, name), name, "{}", lang.code());
         }
     }
@@ -254,7 +244,7 @@ fn ukrainian_locales_and_plurals_work() {
     assert_eq!(trn(Lang::UK, 3, "{n} unknown item", "{n} unknown items"), "3 unknown items");
     assert_eq!(super::tr_ctx(Lang::UK, "month", "Mar"), "бер.");
     assert_eq!(tr(Lang::UK, "{month} {day}, {year}"), "{day} {month} {year}");
-    assert_eq!(message(Lang::UK, "PhotoCraft updated to 0.5.0"), "Застосунок PhotoCraft оновлено до 0.5.0");
+    assert_eq!(message(Lang::UK, "PhotoShelf updated to 0.5.0"), "Застосунок PhotoShelf оновлено до 0.5.0");
     assert_eq!(tr(Lang::UK, "Untranslated diagnostic"), "Untranslated diagnostic");
 }
 
@@ -349,7 +339,7 @@ fn german_counts_dates_and_messages_work() {
     assert_eq!(trn(Lang::DE, 1, "{n} day ago", "{n} days ago"), "vor 1 Tag");
     assert_eq!(super::tr_ctx(Lang::DE, "month", "Mar"), "März");
     assert_eq!(tr(Lang::DE, "{month} {day}, {year}"), "{day}. {month} {year}");
-    assert_eq!(message(Lang::DE, "PhotoCraft updated to 0.5.0"), "PhotoCraft auf 0.5.0 aktualisiert");
+    assert_eq!(message(Lang::DE, "PhotoShelf updated to 0.5.0"), "PhotoShelf auf 0.5.0 aktualisiert");
     assert_eq!(tr(Lang::DE, "Untranslated diagnostic"), "Untranslated diagnostic");
 }
 
@@ -365,7 +355,7 @@ fn turkish_locales_and_plurals_work() {
     assert_eq!(trn(Lang::TR, 21, "{n} day ago", "{n} days ago"), "21 gün önce");
     assert_eq!(super::tr_ctx(Lang::TR, "month", "Aug"), "Ağu");
     assert_eq!(tr(Lang::TR, "{month} {day}, {year}"), "{day} {month} {year}");
-    assert_eq!(message(Lang::TR, "PhotoCraft updated to 0.5.0"), "PhotoCraft güncellendi: 0.5.0");
+    assert_eq!(message(Lang::TR, "PhotoShelf updated to 0.5.0"), "PhotoShelf güncellendi: 0.5.0");
     assert!(Lang::for_picker().iter().any(|l| l.code() == "tr"), "Türkçe is offered in Settings");
 }
 
@@ -383,7 +373,7 @@ fn hungarian_locales_and_plurals_work() {
     assert_eq!(trn(Lang::HU, 1, "{n} day ago", "{n} days ago"), "1 napja");
     assert_eq!(super::tr_ctx(Lang::HU, "month", "Mar"), "márc.");
     assert_eq!(tr(Lang::HU, "{month} {day}, {year}"), "{year}. {month} {day}.");
-    assert_eq!(message(Lang::HU, "PhotoCraft updated to 0.5.0"), "PhotoCraft frissítve. Verzió: 0.5.0");
+    assert_eq!(message(Lang::HU, "PhotoShelf updated to 0.5.0"), "PhotoShelf frissítve. Verzió: 0.5.0");
     assert_eq!(tr(Lang::HU, "Untranslated diagnostic"), "Untranslated diagnostic");
 }
 
@@ -411,7 +401,7 @@ fn spanish_locales_and_plurals_work() {
     assert_eq!(trn(Lang::ES, 1, "{n} app", "{n} apps"), "1 aplicación");
     assert_eq!(trn(Lang::ES, 3, "{n} day ago", "{n} days ago"), "hace 3 días");
     assert_eq!(tr(Lang::ES, "{month} {day}, {year}"), "{day} {month} {year}");
-    assert_eq!(message(Lang::ES, "PhotoCraft updated to 0.5.0"), "PhotoCraft actualizada a 0.5.0");
+    assert_eq!(message(Lang::ES, "PhotoShelf updated to 0.5.0"), "PhotoShelf actualizada a 0.5.0");
 }
 
 /// Bosnian locale tags resolve to Bosnian, its plural rule picks `one`, `few` and `other` at the
@@ -438,7 +428,7 @@ fn bosnian_locales_and_plurals_work() {
     assert_eq!(tr(Lang::BS, "{month} {day}, {year}"), "{day}. {month} {year}.");
     assert_eq!(super::tr_ctx(Lang::BS, "month", "Mar"), "mar");
     assert_eq!(super::tr_ctx(Lang::BS, "month", "May"), "maj");
-    assert_eq!(message(Lang::BS, "PhotoCraft updated to 0.5.0"), "PhotoCraft je ažuriran na 0.5.0");
+    assert_eq!(message(Lang::BS, "PhotoShelf updated to 0.5.0"), "PhotoShelf je ažuriran na 0.5.0");
 }
 
 #[test]
@@ -473,7 +463,7 @@ fn chinese_counts_and_english_fallback_work() {
     }
     assert_eq!(trn(Lang::ZH_CN, 2, "{n} unknown item", "{n} unknown items"), "2 unknown items");
     assert_eq!(tr(Lang::ZH_CN, "Untranslated diagnostic"), "Untranslated diagnostic");
-    assert_eq!(message(Lang::ZH_CN, "PhotoCraft updated to 0.5.0"), "PhotoCraft 已更新至 0.5.0");
+    assert_eq!(message(Lang::ZH_CN, "PhotoShelf updated to 0.5.0"), "PhotoShelf 已更新至 0.5.0");
 }
 
 #[test]
@@ -496,7 +486,7 @@ fn traditional_chinese_locales_and_counts_work() {
     assert_eq!(tr(Lang::ZH_TW, "Uninstall…"), "解除安裝…");
     // The product's "Launcher" tag stays in English (AGENTS.md).
     assert_eq!(tr(Lang::ZH_TW, "Launcher"), "Launcher");
-    assert_eq!(message(Lang::ZH_TW, "PhotoCraft updated to 0.5.0"), "PhotoCraft 已更新至 0.5.0");
+    assert_eq!(message(Lang::ZH_TW, "PhotoShelf updated to 0.5.0"), "PhotoShelf 已更新至 0.5.0");
 }
 
 #[test]
@@ -514,7 +504,7 @@ fn japanese_locales_and_counts_work() {
     assert_eq!(tr(Lang::JA, "Untranslated diagnostic"), "Untranslated diagnostic");
     assert_eq!(super::tr_ctx(Lang::JA, "month", "Mar"), "3月");
     assert_eq!(tr(Lang::JA, "{month} {day}, {year}"), "{year}年{month}{day}日");
-    assert_eq!(message(Lang::JA, "PhotoCraft updated to 0.5.0"), "PhotoCraft を 0.5.0 に更新しました");
+    assert_eq!(message(Lang::JA, "PhotoShelf updated to 0.5.0"), "PhotoShelf を 0.5.0 に更新しました");
 }
 
 #[test]
@@ -532,7 +522,7 @@ fn georgian_locales_and_counts_work() {
     assert_eq!(tr(Lang::KA, "Untranslated diagnostic"), "Untranslated diagnostic");
     assert_eq!(super::tr_ctx(Lang::KA, "month", "Mar"), "მარ");
     assert_eq!(tr(Lang::KA, "{month} {day}, {year}"), "{day} {month}, {year}");
-    assert_eq!(message(Lang::KA, "PhotoCraft updated to 0.5.0"), "PhotoCraft განახლდა ვერსიამდე 0.5.0");
+    assert_eq!(message(Lang::KA, "PhotoShelf updated to 0.5.0"), "PhotoShelf განახლდა ვერსიამდე 0.5.0");
     // Georgian has no letter case: no Mtavruli (U+1C90–U+1CBF) in the interface.
     assert!(!Lang::KA.0.source.chars().any(|c| ('\u{1c90}'..='\u{1cbf}').contains(&c)));
 }
@@ -698,10 +688,10 @@ fn message_templates_match_real_messages() {
          @msg\t{a}{b}\tnever\n",
     );
     assert_eq!(cat.message("Download cancelled").as_deref(), Some("Скачивание отменено"));
-    assert_eq!(cat.message("Couldn't open PhotoCraft: no such file: x").as_deref(), Some("Не удалось открыть PhotoCraft: no such file: x"));
-    assert_eq!(cat.message("PhotoCraft updated to 0.5.0").as_deref(), Some("PhotoCraft обновлено до 0.5.0"));
+    assert_eq!(cat.message("Couldn't open PhotoShelf: no such file: x").as_deref(), Some("Не удалось открыть PhotoShelf: no such file: x"));
+    assert_eq!(cat.message("PhotoShelf updated to 0.5.0").as_deref(), Some("PhotoShelf обновлено до 0.5.0"));
     // The template that spells out more of the message wins.
-    assert_eq!(cat.message("PhotoCraft updated to 0.5.0 (no checksum)").as_deref(), Some("PhotoCraft обновлено до 0.5.0 (без суммы)"));
+    assert_eq!(cat.message("PhotoShelf updated to 0.5.0 (no checksum)").as_deref(), Some("PhotoShelf обновлено до 0.5.0 (без суммы)"));
     // Placeholders never match nothing, and unknown messages aren't touched.
     assert_eq!(cat.message("Couldn't open : x"), None);
     assert_eq!(cat.message("Something else"), None);

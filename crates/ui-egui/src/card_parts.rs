@@ -26,9 +26,6 @@ pub(crate) fn byline(publisher: &str, t: &crate::theme::Tokens) -> egui::text::L
 /// newer release), the note left plain so it informs without asking for anything. Empty when
 /// nothing is known yet.
 pub(crate) fn strip_version(e: &AppEntry, status: &AppStatus, behind: Option<&str>) -> Vec<(String, bool)> {
-    if e.installed_without_stable_release() {
-        return vec![(tl!("No stable release").to_string(), false)];
-    }
     let installed = e.installed.as_ref().and_then(|i| i.version.as_ref().map(ToString::to_string));
     let latest = e.latest_label();
     match (status, installed.as_deref(), latest.as_deref()) {
@@ -70,7 +67,7 @@ mod tests {
     use super::*;
 
     fn entry(installed: &str, latest: &str) -> AppEntry {
-        let mut e = AppEntry::new(LanternApp::by_id("photocraft").unwrap());
+        let mut e = AppEntry::new(LanternApp::by_id("photoshelf").unwrap());
         e.installed = Some(Installed {
             version: version::parse(installed),
             source: InstallSource::Msi,

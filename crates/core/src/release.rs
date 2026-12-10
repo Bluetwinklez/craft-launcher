@@ -24,7 +24,7 @@ pub struct Asset {
 pub struct Release {
     pub tag: String,
     pub version: Option<Version>,
-    /// `PhotoCraft v0.5.0`
+    /// `PhotoShelf v0.5.0`
     pub name: String,
     /// Unix seconds; `None` when only the tag is known.
     pub published_at: Option<i64>,
@@ -120,7 +120,7 @@ pub fn download_prefix(repo: &str) -> String {
 /// Whether `url` is a download that truly belongs to `repo`.
 ///
 /// A raw `starts_with(prefix)` check is not enough: a value such as
-/// `https://github.com/storytold/craft-launcher/releases/download/../../../ATTACKER/REPO/releases/download/v1/x`
+/// `https://github.com/storytold/shelf-launcher/releases/download/../../../ATTACKER/REPO/releases/download/v1/x`
 /// shares the prefix textually, yet its interpreted path escapes the repository. The link is
 /// accepted only when the text after the prefix is exactly `<tag>/<name>` — two non-empty path
 /// segments with no traversal (`.`/`..`), no additional slashes, no query or fragment, and no
@@ -199,72 +199,30 @@ pub fn is_nightly(release: &Release) -> bool {
     release.prerelease && release.version.as_ref().is_some_and(|v| v.pre.as_str().split('.').any(|part| part.eq_ignore_ascii_case("nightly")))
 }
 
-/// Canonical parser-level Nightly eligibility, not descriptor or target validation.
-///
-/// Only a strict SemVer tag, optionally prefixed with lowercase `v`, qualifies. The parsed
-/// version must agree with the release, including build metadata, and its first prerelease
-/// component must be exactly `nightly`. Short canonical tags remain candidates for the native
-/// layer to validate against their descriptors.
-pub fn canonical_nightly_version(release: &Release) -> Option<Version> {
-    if !release.prerelease {
-        return None;
-    }
-    let tag = release.tag.strip_prefix('v').unwrap_or(&release.tag);
-    let parsed = Version::parse(tag).ok()?;
-    if parsed.to_string() != tag || release.version.as_ref() != Some(&parsed) || parsed.pre.as_str().split('.').next() != Some("nightly") {
-        return None;
-    }
-    Some(parsed)
-}
-
 /// Whether a release has a published checksum or checksum-list asset.
 pub fn has_published_checksum(r: &Release) -> bool {
     r.sums_asset().is_some() || r.assets.iter().any(|a| a.sha256.is_some())
 }
 
-/// Selects a published release. A nightly must be canonical and have a published checksum;
-/// a pin never falls back. Nightlies use SemVer precedence, ignoring build metadata. Equal
-/// precedence prefers the lexically smallest tag, never publication time or a separate run ordinal.
+/// Selects a published release. A nightly must have a published checksum; a pin never falls back.
+/// Nightlies are ordered by publication time.
 pub fn choose_version(releases: &[Release], track: &crate::protocol::VersionTrack) -> Option<Release> {
-    choose_version_with_policy(releases, track, NightlySelection::Canonical)
+    use crate::protocol::VersionTrack;
+    match track {
+        VersionTrack::Stable => releases
+            .iter()
+            .filter(|r| !r.prerelease && r.version.as_ref().is_some_and(version::is_stable))
+            .max_by(|a, b| a.version.cmp(&b.version))
+            .cloned(),
+        VersionTrack::Nightly => releases.iter().filter(|r| is_nightly(r) && has_published_checksum(r)).max_by_key(|r| r.published_at).cloned(),
+        VersionTrack::Pinned(tag) => releases.iter().find(|r| r.tag == *tag).cloned(),
+    }
 }
 
-/// The separate channel has canonical build ordering; ordinary legacy Nightly tracks retain
-/// main's publication-time ordering. Eligibility such as checksums/targets remains caller-owned.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NightlySelection {
-    Canonical,
-    Published,
-}
-
-/// Best candidates first, without cloning release bodies or fetching evidence.
-/// Stable sorting then reversing also preserves the old last-input winner on exact ties.
-/// Native discovery must reject malformed candidate identities before calling this helper and
-/// must not silently prefilter missing checksum evidence; ordinary selection requires checksums.
-pub fn ranked_nightly_candidates<'a>(releases: impl IntoIterator<Item = &'a Release>, policy: NightlySelection) -> std::vec::IntoIter<&'a Release> {
-    let mut ordered = match policy {
-        NightlySelection::Canonical => {
-            let mut candidates: Vec<_> =
-                releases.into_iter().filter_map(|release| canonical_nightly_version(release).map(|version| (version, release))).collect();
-            candidates.sort_by(|(av, a), (bv, b)| version::compare(av, bv).then_with(|| b.tag.cmp(&a.tag)));
-            candidates.into_iter().map(|(_, release)| release).collect::<Vec<_>>()
-        }
-        NightlySelection::Published => {
-            let mut candidates: Vec<_> = releases.into_iter().filter(|release| is_nightly(release)).collect();
-            candidates.sort_by_key(|release| release.published_at);
-            candidates
-        }
-    };
-    ordered.reverse();
-    ordered.into_iter()
-}
-
-/// What to ask GitHub about one app's releases. `repo` may follow the feed's repo renames, so
-/// whether the app's nightlies have their own channel is decided by the app, never by `repo`.
+/// What to ask GitHub about one app's releases. `repo` may follow the feed's repo renames.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReleaseQuery {
     pub repo: String,
-    pub separate_nightly: bool,
     /// The app's [`former_repo`](crate::LanternApp::former_repo), asked when `repo` has no release.
     pub former_repo: Option<String>,
     /// Who is waiting for the answer, when the GitHub budget runs short.
@@ -284,18 +242,11 @@ pub enum Priority {
     NotInstalled,
     /// A background check of an app following the nightly.
     NightlyTrack,
-    /// Finding new builds for the Developer Builds page.
-    Discovery,
 }
 
 impl ReleaseQuery {
     pub fn for_app(app: &crate::LanternApp, repo: impl Into<String>) -> Self {
-        Self {
-            repo: repo.into(),
-            separate_nightly: app.has_separate_nightly_channel(),
-            former_repo: app.former_repo.map(str::to_string),
-            priority: Priority::User,
-        }
+        Self { repo: repo.into(), former_repo: app.former_repo.map(str::to_string), priority: Priority::User }
     }
 
     /// The same question, asked on behalf of `priority`.
@@ -306,7 +257,7 @@ impl ReleaseQuery {
     /// The same question about the former repo, when there is one. Its answer's downloads must be
     /// under the former repo, as for any repo asked.
     pub fn former(&self) -> Option<Self> {
-        self.former_repo.clone().map(|repo| Self { repo, separate_nightly: self.separate_nightly, former_repo: None, priority: self.priority })
+        self.former_repo.clone().map(|repo| Self { repo, former_repo: None, priority: self.priority })
     }
 }
 
@@ -315,7 +266,7 @@ fn nightly_version(version: &Version) -> bool {
     version.pre.as_str().split('.').any(|part| part.eq_ignore_ascii_case("nightly"))
 }
 
-/// A Nightly of an app with its own channel: by its flag or by its tag alone, so a build published
+/// A Nightly by its flag or by its tag alone, so a build published
 /// without the prerelease flag still stays out of the ordinary channel.
 pub fn separate_channel_nightly(release: &Release) -> bool {
     is_nightly(release) || release.version.as_ref().is_some_and(nightly_version)
@@ -331,11 +282,6 @@ pub fn is_nightly_track(track: &crate::protocol::VersionTrack) -> bool {
     }
 }
 
-/// Ordinary settings for separately channelled apps cannot redirect their stable updater.
-pub fn ordinary_track_allowed(app: &crate::LanternApp, track: &crate::protocol::VersionTrack) -> bool {
-    !app.has_separate_nightly_channel() || !is_nightly_track(track)
-}
-
 /// The most release pages an ordinary lookup reads past one that holds no ordinary release, so a
 /// page full of Nightlies cannot hide the versions behind it. Shared by every client that makes the
 /// same promise: the desktop's API and version-list lookups, and the browser's pre-release lookup.
@@ -345,25 +291,6 @@ pub const ORDINARY_PAGES: usize = 5;
 /// beta or release candidate. Nightlies have their own channel, or the explicit Nightly track.
 pub fn ordinary_release_allowed(release: &Release) -> bool {
     !separate_channel_nightly(release)
-}
-
-/// Ordinary source callers keep main's Nightly selection for apps without their own channel.
-pub fn choose_version_for(releases: &[Release], track: &crate::protocol::VersionTrack, separate_nightly: bool) -> Option<Release> {
-    let policy = if separate_nightly { NightlySelection::Canonical } else { NightlySelection::Published };
-    choose_version_with_policy(releases, track, policy)
-}
-
-fn choose_version_with_policy(releases: &[Release], track: &crate::protocol::VersionTrack, policy: NightlySelection) -> Option<Release> {
-    use crate::protocol::VersionTrack;
-    match track {
-        VersionTrack::Stable => releases
-            .iter()
-            .filter(|r| !r.prerelease && r.version.as_ref().is_some_and(version::is_stable))
-            .max_by(|a, b| a.version.cmp(&b.version))
-            .cloned(),
-        VersionTrack::Nightly => ranked_nightly_candidates(releases.iter().filter(|release| has_published_checksum(release)), policy).next().cloned(),
-        VersionTrack::Pinned(tag) => releases.iter().find(|r| r.tag == *tag).cloned(),
-    }
 }
 
 /// Reads `GET /repos/<repo>/releases` and returns the newest stable (or any, with
@@ -511,19 +438,7 @@ pub(crate) fn truncate(s: &str, max: usize) -> String {
 mod tests {
     use super::*;
 
-    const REPO: &str = "storytold/photocraft";
-
-    #[test]
-    fn generic_prerelease_updates_cannot_select_a_separate_nightly() {
-        let json = r#"[
-            {"tag_name":"v9.0.0-nightly.20261120","prerelease":true},
-            {"tag_name":"v1.0.0-beta.1","prerelease":true},
-            {"tag_name":"v0.9.0","prerelease":false}
-        ]"#;
-        let release = parse_github_release_list(json, "storytold/photocraft", true).unwrap().unwrap();
-        assert!(!is_nightly(&release));
-        assert_eq!(release.version, crate::version::parse("v1.0.0-beta.1"));
-    }
+    const REPO: &str = "storytold/photoshelf";
 
     #[test]
     fn truncate_keeps_whole_characters() {
@@ -535,7 +450,7 @@ mod tests {
 
     #[test]
     fn only_plain_https_links_pass() {
-        assert!(safe_web_link("https://github.com/storytold/photocraft/releases/tag/v1"));
+        assert!(safe_web_link("https://github.com/storytold/photoshelf/releases/tag/v1"));
         for bad in [
             "http://example.com/",
             "javascript:alert(1)",
@@ -564,21 +479,21 @@ mod tests {
 
     fn api_json(url: &str) -> String {
         format!(
-            r#"{{"tag_name":"v0.5.0","name":"PhotoCraft v0.5.0","html_url":"https://github.com/storytold/photocraft/releases/tag/v0.5.0",
+            r#"{{"tag_name":"v0.5.0","name":"PhotoShelf v0.5.0","html_url":"https://github.com/storytold/photoshelf/releases/tag/v0.5.0",
             "published_at":"2026-10-08T14:52:50Z","prerelease":false,"body":"Notes",
-            "assets":[{{"name":"photocraft-0.5.0-macos-universal.dmg","size":123,"browser_download_url":"{url}","digest":"sha256:{HASH}"}}]}}"#
+            "assets":[{{"name":"photoshelf-0.5.0-macos-universal.dmg","size":123,"browser_download_url":"{url}","digest":"sha256:{HASH}"}}]}}"#
         )
     }
 
     #[test]
     fn reads_the_latest_release() {
         let r = parse_github_release(
-            &api_json("https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg"),
+            &api_json("https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg"),
             REPO,
         )
         .unwrap();
         assert_eq!(r.version, Some(Version::new(0, 5, 0)));
-        assert_eq!(r.name, "PhotoCraft v0.5.0");
+        assert_eq!(r.name, "PhotoShelf v0.5.0");
         assert_eq!(r.published_at, Some(1_791_471_170));
         assert_eq!(r.assets.len(), 1);
         assert_eq!(r.assets[0].sha256.as_deref(), Some(HASH));
@@ -587,7 +502,7 @@ mod tests {
 
     #[test]
     fn drops_downloads_that_point_elsewhere() {
-        for url in ["https://evil.example/photocraft.dmg", "https://github.com/storytold/other/releases/download/v1/x.dmg", "javascript:alert(1)"] {
+        for url in ["https://evil.example/photoshelf.dmg", "https://github.com/storytold/other/releases/download/v1/x.dmg", "javascript:alert(1)"] {
             let r = parse_github_release(&api_json(url), REPO).unwrap();
             assert!(r.assets.is_empty(), "{url}");
         }
@@ -597,24 +512,24 @@ mod tests {
 
     #[test]
     fn release_html_url_rejects_traversal_and_metacharacters() {
-        let repo = "storytold/photocraft";
+        let repo = "storytold/photoshelf";
         assert_eq!(
-            safe_release_html_url(repo, "https://github.com/storytold/photocraft/releases/tag/v1.0.0"),
-            Some("https://github.com/storytold/photocraft/releases/tag/v1.0.0".to_string())
+            safe_release_html_url(repo, "https://github.com/storytold/photoshelf/releases/tag/v1.0.0"),
+            Some("https://github.com/storytold/photoshelf/releases/tag/v1.0.0".to_string())
         );
         assert_eq!(
-            safe_release_html_url(repo, "https://github.com/storytold/photocraft/releases"),
-            Some("https://github.com/storytold/photocraft/releases".to_string())
+            safe_release_html_url(repo, "https://github.com/storytold/photoshelf/releases"),
+            Some("https://github.com/storytold/photoshelf/releases".to_string())
         );
         for bad in [
-            "https://github.com/storytold/photocraft/releases/../../attacker/repo/releases/tag/v1",
-            "https://github.com/storytold/photocraft/releases/tag/v1/../../../attacker/repo",
-            "https://github.com/storytold/photocraft/releases/tag/v1|calc.exe",
-            "https://github.com/storytold/photocraft/releases/tag/v1%2f..%2f..",
-            "https://github.com/storytold/photocraft/releases/tag/v1?x=1",
-            "https://github.com/storytold/photocraft/releases/tag/v1#hash",
+            "https://github.com/storytold/photoshelf/releases/../../attacker/repo/releases/tag/v1",
+            "https://github.com/storytold/photoshelf/releases/tag/v1/../../../attacker/repo",
+            "https://github.com/storytold/photoshelf/releases/tag/v1|calc.exe",
+            "https://github.com/storytold/photoshelf/releases/tag/v1%2f..%2f..",
+            "https://github.com/storytold/photoshelf/releases/tag/v1?x=1",
+            "https://github.com/storytold/photoshelf/releases/tag/v1#hash",
             "https://github.com/storytold/other/releases/tag/v1.0.0",
-            "http://github.com/storytold/photocraft/releases/tag/v1",
+            "http://github.com/storytold/photoshelf/releases/tag/v1",
         ] {
             assert!(safe_release_html_url(repo, bad).is_none(), "should reject: {bad}");
         }
@@ -622,7 +537,7 @@ mod tests {
 
     #[test]
     fn selected_release_cannot_download_an_asset_from_a_different_tag() {
-        let wrong_tag = "https://github.com/storytold/photocraft/releases/download/v9.0.0/photocraft-0.5.0-macos-universal.dmg";
+        let wrong_tag = "https://github.com/storytold/photoshelf/releases/download/v9.0.0/photoshelf-0.5.0-macos-universal.dmg";
         let r = parse_github_release(&api_json(wrong_tag), REPO).unwrap();
         assert!(r.assets.is_empty());
     }
@@ -631,12 +546,12 @@ mod tests {
     fn traversal_cannot_escape_the_repository() {
         // Raw-prefix matches but the interpreted path climbs into another repository (CWE-180).
         for url in [
-            "https://github.com/storytold/photocraft/releases/download/../../../../attacker/repo/releases/download/v99/photocraft-99.0.0-linux-x86_64.AppImage",
-            "https://github.com/storytold/photocraft/releases/download/v1/../../../attacker/repo/x.dmg",
-            "https://github.com/storytold/photocraft/releases/download/./v1/x.dmg",
-            "https://github.com/storytold/photocraft/releases/download/v1/sub/x.dmg",
-            "https://github.com/storytold/photocraft/releases/download/v1%2f..%2f..%2fx.dmg",
-            "https://github.com/storytold/photocraft/releases/download/v1/x%2fy.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/../../../../attacker/repo/releases/download/v99/photoshelf-99.0.0-linux-x86_64.AppImage",
+            "https://github.com/storytold/photoshelf/releases/download/v1/../../../attacker/repo/x.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/./v1/x.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/v1/sub/x.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/v1%2f..%2f..%2fx.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/v1/x%2fy.dmg",
         ] {
             let prefix = download_prefix(REPO);
             assert!(!download_url_under(url, &prefix), "{url}");
@@ -645,7 +560,7 @@ mod tests {
         }
         // A plain, confined download still passes.
         let prefix = download_prefix(REPO);
-        assert!(download_url_under("https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg", &prefix));
+        assert!(download_url_under("https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg", &prefix));
     }
 
     #[test]
@@ -661,106 +576,6 @@ mod tests {
         assert!(is_nightly(&choices[0]));
         assert!(!is_nightly(&choices[1]));
         assert!(!is_nightly(&choices[2]));
-    }
-
-    fn nightly_release(tag: &str, published_at: Option<i64>) -> Release {
-        Release {
-            tag: tag.into(),
-            version: version::parse(tag),
-            prerelease: true,
-            published_at,
-            assets: vec![Asset { name: "app.zip".into(), sha256: Some(HASH.into()), ..Default::default() }],
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn nightly_selection_requires_canonical_matching_tags_but_not_descriptor_shape() {
-        use crate::protocol::VersionTrack;
-        for tag in ["1.2.3-nightly", "v1.2.3-nightly.20261120.runA", "v1.2.3-nightly+build.02"] {
-            let release = nightly_release(tag, None);
-            assert_eq!(canonical_nightly_version(&release), release.version, "{tag}");
-            assert_eq!(choose_version(&[release], &VersionTrack::Nightly).unwrap().tag, tag);
-        }
-        for tag in [
-            " 1.2.3-nightly",
-            "1.2.3-nightly ",
-            "V1.2.3-nightly",
-            "artcraft-v1.2.3-nightly",
-            "v1.2-nightly",
-            "v01.2.3-nightly",
-            "v1.2.3-Nightly",
-            "v1.2.3-beta.nightly",
-            "v1.2.3-nightlyish",
-            "v1.2.3",
-        ] {
-            let release = nightly_release(tag, None);
-            assert!(canonical_nightly_version(&release).is_none(), "{tag}");
-            assert!(choose_version(&[release], &VersionTrack::Nightly).is_none(), "{tag}");
-        }
-        let canonical = nightly_release("v1.2.3-nightly+build.a", None);
-        let mut unmarked = canonical.clone();
-        unmarked.prerelease = false;
-        let mut missing_version = canonical.clone();
-        missing_version.version = None;
-        let mut mismatched_version = canonical.clone();
-        mismatched_version.version = version::parse("v1.2.4-nightly+build.a");
-        let mut mismatched_build = canonical;
-        mismatched_build.version = version::parse("v1.2.3-nightly+build.b");
-        for release in [unmarked, missing_version, mismatched_version, mismatched_build] {
-            assert!(canonical_nightly_version(&release).is_none());
-            assert!(choose_version(&[release], &VersionTrack::Nightly).is_none());
-        }
-    }
-
-    #[test]
-    fn later_publication_of_an_older_nightly_cannot_replace_a_newer_version() {
-        use crate::protocol::VersionTrack;
-        let older = nightly_release("v1.2.3-nightly.20261120.runA", Some(200));
-        let newer = nightly_release("v1.3.0-nightly.20261119.runB", Some(100));
-        let old_policy = [older.clone(), newer.clone()];
-        assert_eq!(
-            old_policy.iter().max_by_key(|release| release.published_at).unwrap().tag,
-            older.tag,
-            "the old publication-time policy selects the counterexample's older SemVer"
-        );
-        for list in [[older.clone(), newer.clone()], [newer.clone(), older]] {
-            assert_eq!(choose_version(&list, &VersionTrack::Nightly).unwrap().tag, newer.tag);
-        }
-    }
-
-    #[test]
-    fn rerun_dates_and_opaque_ids_are_compared_only_as_semver_components() {
-        use crate::protocol::VersionTrack;
-        for (older, newer) in [
-            // A rerun retains its original tag date even when it is published later.
-            ("v1.2.3-nightly.20261119.run999", "v1.2.3-nightly.20261120.run1"),
-            // Opaque alphanumeric IDs follow SemVer lexical order, not extracted integers.
-            ("v1.2.3-nightly.20261120.run10", "v1.2.3-nightly.20261120.run9"),
-            // Numeric components still follow SemVer numeric order, not raw tag order.
-            ("v1.2.3-nightly.20261120.9", "v1.2.3-nightly.20261120.10"),
-        ] {
-            let older = nightly_release(older, Some(200));
-            let newer = nightly_release(newer, None);
-            for list in [[older.clone(), newer.clone()], [newer.clone(), older]] {
-                assert_eq!(choose_version(&list, &VersionTrack::Nightly).unwrap().tag, newer.tag);
-            }
-        }
-    }
-
-    #[test]
-    fn equal_nightly_precedence_prefers_smallest_tag_without_metadata_or_publication_ordering() {
-        use crate::protocol::VersionTrack;
-        for tags in [["v1.2.3-nightly+z", "v1.2.3-nightly+a"], ["v1.2.3-nightly+a", "v1.2.3-nightly"], ["v1.2.3-nightly", "1.2.3-nightly+z"]] {
-            let larger_tag = nightly_release(tags[0], Some(200));
-            let smaller_tag = nightly_release(tags[1], Some(100));
-            for list in [[larger_tag.clone(), smaller_tag.clone()], [smaller_tag.clone(), larger_tag]] {
-                assert_eq!(choose_version(&list, &VersionTrack::Nightly).unwrap().tag, smaller_tag.tag);
-            }
-        }
-        let older = nightly_release("v1.2.3-nightly.9+z", Some(200));
-        let newer = nightly_release("v1.2.3-nightly.10+a", Some(100));
-        assert_eq!(choose_version(&[older, newer.clone()], &VersionTrack::Nightly).unwrap().tag, newer.tag);
     }
 
     #[test]
@@ -797,26 +612,6 @@ mod tests {
     }
 
     #[test]
-    fn selection_follows_nightly_or_pins_an_older_release_without_beta_fallback() {
-        use crate::protocol::VersionTrack;
-        let json = r#"[
-            {"tag_name":"v0.8.0-nightly.20261028","prerelease":true,"published_at":"2026-10-28T10:00:00Z"},
-            {"tag_name":"v0.8.0-beta.1","prerelease":true,"published_at":"2026-10-28T12:00:00Z"},
-            {"tag_name":"v0.8.0-nightly.20261027","prerelease":true,"published_at":"2026-10-27T10:00:00Z"},
-            {"tag_name":"v0.7.0","prerelease":false},
-            {"tag_name":"v0.6.0","prerelease":false}]"#;
-        let mut list = parse_github_versions(json, REPO).unwrap();
-        for r in list.iter_mut().filter(|r| is_nightly(r)) {
-            r.assets.push(Asset { name: "app.zip".into(), size: 3, url: "https://example.invalid/app.zip".into(), sha256: Some(HASH.into()) });
-        }
-        assert_eq!(choose_version(&list, &VersionTrack::Stable).unwrap().tag, "v0.7.0");
-        assert_eq!(choose_version(&list, &VersionTrack::Nightly).unwrap().tag, "v0.8.0-nightly.20261028");
-        assert_eq!(choose_version(&list, &VersionTrack::Pinned("v0.6.0".into())).unwrap().tag, "v0.6.0");
-        assert!(choose_version(&list, &VersionTrack::Pinned("v9.0.0".into())).is_none());
-        assert!(choose_version(&list[3..], &VersionTrack::Nightly).is_none());
-    }
-
-    #[test]
     fn list_picks_the_newest_stable_release() {
         let json = r#"[
             {"tag_name":"v0.6.0-rc.1","prerelease":false,"draft":false,"assets":[]},
@@ -831,13 +626,13 @@ mod tests {
 
     #[test]
     fn reads_checksums_and_redirects() {
-        let sums = parse_sha256sums(&format!("{HASH}  photocraft-0.5.0-macos-universal.dmg\n{HASH} *b.zip\nnot a line\n{HASH}  ../escape\n"));
-        assert_eq!(sums, [(HASH.to_string(), "photocraft-0.5.0-macos-universal.dmg".to_string()), (HASH.to_string(), "b.zip".to_string())]);
-        assert_eq!(tag_from_redirect("https://github.com/storytold/photocraft/releases/tag/v0.5.0", REPO).as_deref(), Some("v0.5.0"));
-        assert_eq!(tag_from_redirect("https://github.com/storytold/photocraft/releases", REPO), None);
-        assert_eq!(tag_from_redirect("https://evil/storytold/photocraft/releases/tag/v1", REPO), None);
+        let sums = parse_sha256sums(&format!("{HASH}  photoshelf-0.5.0-macos-universal.dmg\n{HASH} *b.zip\nnot a line\n{HASH}  ../escape\n"));
+        assert_eq!(sums, [(HASH.to_string(), "photoshelf-0.5.0-macos-universal.dmg".to_string()), (HASH.to_string(), "b.zip".to_string())]);
+        assert_eq!(tag_from_redirect("https://github.com/storytold/photoshelf/releases/tag/v0.5.0", REPO).as_deref(), Some("v0.5.0"));
+        assert_eq!(tag_from_redirect("https://github.com/storytold/photoshelf/releases", REPO), None);
+        assert_eq!(tag_from_redirect("https://evil/storytold/photoshelf/releases/tag/v1", REPO), None);
         let r = release_from_sums(REPO, "v0.5.0", &sums);
-        assert_eq!(r.assets[0].url, "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg");
+        assert_eq!(r.assets[0].url, "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg");
         assert_eq!(r.version, Some(Version::new(0, 5, 0)));
     }
 
@@ -867,8 +662,8 @@ mod tests {
             assert!(!valid_file_name(bad), "{bad:?}");
         }
         for good in [
-            "photocraft-0.5.0-linux-x86_64.AppImage",
-            "lightcraft_0.9.0_amd64.deb",
+            "photoshelf-0.5.0-linux-x86_64.AppImage",
+            "lightshelf_0.9.0_amd64.deb",
             "x-1.0+git.tar.gz",
             "console.zip",
             "COM10.txt",
@@ -899,27 +694,27 @@ mod tests {
     /// its own Nightly channel (a community app) as much as one with it.
     #[test]
     fn ordinary_prerelease_lookup_never_offers_a_nightly_for_any_app() {
-        // Authored representative metadata; not a claim about live SolidCraft releases.
+        // Authored representative metadata; not a claim about live SolidShelf releases.
         let json = r#"[{"tag_name":"v2.0.0-dev.nightly.1","prerelease":true},{"tag_name":"v1.0.0-beta.1","prerelease":true},{"tag_name":"v0.9.0","prerelease":false}]"#;
-        for id in ["solidcraft", "filmcraft", "photocraft"] {
+        for id in ["solidshelf", "filmshelf", "photoshelf"] {
             let repo = crate::test_catalog::app(id).unwrap().repo;
             assert_eq!(parse_github_release_list(json, repo, true).unwrap().unwrap().tag, "v1.0.0-beta.1", "{id}");
             assert_eq!(parse_github_release_list(json, repo, false).unwrap().unwrap().tag, "v0.9.0", "{id}");
         }
     }
     #[test]
-    fn a_feed_repo_rename_or_a_missing_prerelease_flag_cannot_bring_photocraft_nightlies_back() {
-        let app = crate::LanternApp::by_id("photocraft").unwrap();
+    fn a_feed_repo_rename_or_a_missing_prerelease_flag_cannot_bring_photoshelf_nightlies_back() {
+        let app = crate::LanternApp::by_id("photoshelf").unwrap();
         let feed =
-            crate::feed::Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#).unwrap();
+            crate::feed::Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photoshelf","new_name":"storytold/photoshelf-studio"}]}"#).unwrap();
         let query = ReleaseQuery::for_app(app, feed.repo_for(app));
-        assert_eq!(query.repo, "storytold/photocraft-studio");
+        assert_eq!(query.repo, "storytold/photoshelf-studio");
         let flagged =
             r#"[{"tag_name":"v2.0.0-nightly.20261123.1.1.gabcdefabcdef","prerelease":true},{"tag_name":"v1.0.0-beta.1","prerelease":true}]"#;
         assert_eq!(parse_github_release_list(flagged, &query.repo, true).unwrap().unwrap().tag, "v1.0.0-beta.1");
         let unflagged = r#"[{"tag_name":"v2.0.0-nightly.20261123.1.1.gabcdefabcdef","prerelease":false},{"tag_name":"v1.0.0","prerelease":false}]"#;
         assert_eq!(parse_github_release_list(unflagged, app.repo, true).unwrap().unwrap().tag, "v1.0.0");
         // Any other repo leaves nightlies out of ordinary lookups too.
-        assert_eq!(parse_github_release_list(flagged, "storytold/photocraft-studio", true).unwrap().unwrap().tag, "v1.0.0-beta.1");
+        assert_eq!(parse_github_release_list(flagged, "storytold/photoshelf-studio", true).unwrap().unwrap().tag, "v1.0.0-beta.1");
     }
 }

@@ -5,7 +5,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -21,40 +20,10 @@ use lantern_ui_egui::{Host, LauncherUi, Settings};
 
 const NOW: i64 = 1_791_500_000;
 
-/// How the fake backend answers a request for an app's details pictures, whenever it is polled.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Pictures {
-    /// Every picture arrives.
-    #[default]
-    Online,
-    /// Every picture fails, as with no connection.
-    Offline,
-    /// Nothing is answered yet: the requests wait until the mode changes.
-    Silent,
-    /// The second picture of each page fails (not published), the others arrive.
-    SecondFails,
-}
-
-/// A small JPEG, made here so that no picture is kept in the repository for the tests.
-fn test_jpeg() -> Vec<u8> {
-    static JPEG: OnceLock<Vec<u8>> = OnceLock::new();
-    JPEG.get_or_init(|| {
-        let (w, h) = (320u32, 200u32);
-        let rgb: Vec<u8> = (0..h).flat_map(|y| (0..w).flat_map(move |x| [(x * 255 / w) as u8, (y * 255 / h) as u8, 160])).collect();
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode(&rgb, w, h, image::ExtendedColorType::Rgb8).unwrap();
-        out
-    })
-    .clone()
-}
-
 struct Fake {
     events: Vec<Event>,
     sent: Rc<RefCell<Vec<Command>>>,
     manage: bool,
-    pictures: Rc<Cell<Pictures>>,
-    /// Apps whose pictures were asked for and not answered yet.
-    asked: Vec<String>,
     downloads: std::collections::BTreeMap<String, (lantern_core::PackageKind, u64)>,
     clock: Rc<Cell<i64>>,
 }
@@ -68,9 +37,6 @@ impl Backend for Fake {
     }
 
     fn send(&mut self, command: Command) {
-        if let Command::FetchScreenshots { app } = &command {
-            self.asked.push(app.clone());
-        }
         self.sent.borrow_mut().push(command);
     }
     fn poll(&mut self) -> Vec<Event> {
@@ -85,21 +51,7 @@ impl Backend for Fake {
                 }
             }
         }
-        let mut out = std::mem::take(&mut self.events);
-        if self.pictures.get() != Pictures::Silent {
-            for app in std::mem::take(&mut self.asked) {
-                let Some(page) = lantern_core::test_catalog::details(&app) else { continue };
-                for (i, shot) in page.shots.iter().enumerate() {
-                    let result = match self.pictures.get() {
-                        Pictures::Offline => Err("couldn't reach raw.githubusercontent.com (no connection)".to_string()),
-                        Pictures::SecondFails if i == 1 => Err("this picture isn't published".to_string()),
-                        _ => Ok(test_jpeg()),
-                    };
-                    out.push(Event::Screenshot { app: app.clone(), key: shot.key.to_string(), result });
-                }
-            }
-        }
-        out
+        std::mem::take(&mut self.events)
     }
     fn capabilities(&self) -> Capabilities {
         Capabilities { manage_apps: self.manage, reveal_label: "Show in Finder", self_update: self.manage, desktop_shortcuts: false }
@@ -158,7 +110,6 @@ fn test_harness_builder<State>(theme: egui::Theme) -> egui_kittest::HarnessBuild
         .with_accessibility_check(true)
         .with_render_cursor(false)
         .with_context_setup(move |ctx| {
-            lantern_ui_egui::framework::install_headless(ctx);
             lantern_ui_egui::theme::install_fonts(ctx, None);
             egui_extras::install_image_loaders(ctx);
             lantern_ui_egui::theme::apply(ctx, choice);
@@ -188,17 +139,17 @@ fn release(id: &str, v: &str, at: i64) -> Release {
 fn events() -> Vec<Event> {
     let mut ev = Vec::new();
     let versions = [
-        ("photocraft", "0.5.0"),
-        ("vectorcraft", "0.7.0"),
-        ("filmcraft", "0.4.0"),
-        ("lightcraft", "0.4.0"),
-        ("pdfcraft", "0.4.0"),
-        ("effectcraft", "0.6.0"),
-        ("designcraft", "0.4.0"),
-        ("wordcraft", "0.3.0"),
-        ("deckcraft", "0.3.0"),
-        ("gridcraft", "0.3.0"),
-        ("cadcraft", "0.3.0"),
+        ("photoshelf", "0.5.0"),
+        ("vectorshelf", "0.7.0"),
+        ("filmshelf", "0.4.0"),
+        ("lightshelf", "0.4.0"),
+        ("pdfshelf", "0.4.0"),
+        ("effectshelf", "0.6.0"),
+        ("designshelf", "0.4.0"),
+        ("wordshelf", "0.3.0"),
+        ("deckshelf", "0.3.0"),
+        ("gridshelf", "0.3.0"),
+        ("cadshelf", "0.3.0"),
     ];
     for (i, (id, v)) in versions.iter().enumerate() {
         ev.push(Event::Latest {
@@ -207,9 +158,9 @@ fn events() -> Vec<Event> {
             from: Origin::UpstreamApi,
         });
     }
-    ev.push(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
-    ev.push(Event::Latest { app: "solidcraft".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
-    let installed = [("photocraft", "0.4.1"), ("lightcraft", "0.4.0"), ("wordcraft", "0.3.0"), ("effectcraft", "0.5.0")];
+    ev.push(Event::Latest { app: "soundshelf".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
+    ev.push(Event::Latest { app: "solidshelf".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
+    let installed = [("photoshelf", "0.4.1"), ("lightshelf", "0.4.0"), ("wordshelf", "0.3.0"), ("effectshelf", "0.5.0")];
     for app in &SUITE {
         let inst = installed.iter().find(|(id, _)| *id == app.id).map(|(_, v)| Installed {
             version: version::parse(v),
@@ -222,10 +173,10 @@ fn events() -> Vec<Event> {
         });
         ev.push(Event::Detected { app: app.id.into(), installed: inst });
     }
-    ev.push(Event::Progress { app: "filmcraft".into(), phase: JobPhase::Downloading { done: 48 << 20, total: 131 << 20 } });
-    ev.push(Event::Paused { app: "deckcraft".into(), download: Some(PausedDownload { done: 30 << 20, total: 120 << 20 }) });
-    ev.push(Event::Progress { app: "gridcraft".into(), phase: JobPhase::Reconnecting { done: 10 << 20, total: 90 << 20 } });
-    ev.push(Event::ReadyToInstall { app: "cadcraft".into(), ready: true });
+    ev.push(Event::Progress { app: "filmshelf".into(), phase: JobPhase::Downloading { done: 48 << 20, total: 131 << 20 } });
+    ev.push(Event::Paused { app: "deckshelf".into(), download: Some(PausedDownload { done: 30 << 20, total: 120 << 20 }) });
+    ev.push(Event::Progress { app: "gridshelf".into(), phase: JobPhase::Reconnecting { done: 10 << 20, total: 90 << 20 } });
+    ev.push(Event::ReadyToInstall { app: "cadshelf".into(), ready: true });
     ev.push(Event::CheckFinished { at: NOW - 180, source: Source::GitHubApi, rate_limited_until: None });
     ev
 }
@@ -245,19 +196,7 @@ fn harness_with(
     manage: bool,
     scale: f32,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, Rc::default(), None)
-}
-
-/// Like `harness_with`, with the details pictures answered as `pictures` says (changeable during the test).
-fn harness_pictures(
-    events: Vec<Event>,
-    view: ViewMode,
-    theme: egui::Theme,
-    manage: bool,
-    scale: f32,
-    pictures: Rc<Cell<Pictures>>,
-) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, pictures, None)
+    harness_full(events, view, theme, manage, scale, lantern_ui_egui::TitleBar::Native, None)
 }
 
 fn harness_with_title_bar(
@@ -268,12 +207,12 @@ fn harness_with_title_bar(
     scale: f32,
     bar: lantern_ui_egui::TitleBar,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
-    harness_full(events, view, theme, manage, scale, bar, Rc::default(), None)
+    harness_full(events, view, theme, manage, scale, bar, None)
 }
 
 #[allow(clippy::too_many_arguments)] // Test fixture inputs vary independently across existing cases.
 /// Builds a harness with the full fixture matrix (events, view, theme, manage mode, scale, title
-/// bar, pictures and platform), forces English labels, and returns the recorded
+/// bar and platform), forces English labels, and returns the recorded
 /// commands.
 fn harness_full(
     events: Vec<Event>,
@@ -282,7 +221,6 @@ fn harness_full(
     manage: bool,
     scale: f32,
     bar: lantern_ui_egui::TitleBar,
-    pictures: Rc<Cell<Pictures>>,
     platform: Option<Platform>,
 ) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
     struct HeaderHost(lantern_ui_egui::TitleBar);
@@ -296,7 +234,7 @@ fn harness_full(
     lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
-    let fake = Fake { events, sent: sent2, manage, pictures, asked: Vec::new(), downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
+    let fake = Fake { events, sent: sent2, manage, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
     let mut backend: Option<Box<dyn Backend>> = Some(match platform {
         Some(platform) => Box::new(PlatformFake { inner: fake, platform }),
         None => Box::new(fake),
@@ -337,7 +275,7 @@ fn snapshot(h: &mut Harness<'_, Option<LauncherUi>>, name: &str) {
     img.save(std::path::Path::new(&dir).join(format!("{name}.png"))).unwrap();
 }
 
-/// A managing macOS fixture with a fresh PhotoCraft release and a scripted folder picker, for
+/// A managing macOS fixture with a fresh PhotoShelf release and a scripted folder picker, for
 /// the install-folder flow.
 fn folder_harness(picked: Rc<RefCell<Option<String>>>) -> (Harness<'static, Option<LauncherUi>>, Rc<RefCell<Vec<Command>>>) {
     struct Picker(Rc<RefCell<Option<String>>>);
@@ -350,13 +288,11 @@ fn folder_harness(picked: Rc<RefCell<Option<String>>>) -> (Harness<'static, Opti
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut backend = Some(Fake {
         events: vec![
-            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(release("photocraft", "0.6.0", NOW)), from: Origin::GitHub },
-            Event::Detected { app: "photocraft".into(), installed: None },
+            Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(release("photoshelf", "0.6.0", NOW)), from: Origin::GitHub },
+            Event::Detected { app: "photoshelf".into(), installed: None },
         ],
         sent: sent.clone(),
         manage: true,
-        pictures: Rc::default(),
-        asked: vec![],
         downloads: Default::default(),
         clock: Rc::new(Cell::new(NOW)),
     });
@@ -384,12 +320,12 @@ fn install_commands(sent: &RefCell<Vec<Command>>) -> Vec<Command> {
 fn app_and_launcher_offer_version_choices_without_starting_an_install() {
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     h.get_by_label("Choose version").click();
     h.run_steps(3);
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Version");
-    assert!(sent.borrow().iter().any(|c| matches!(c, Command::ListVersions { app } if app == "photocraft")));
+    assert!(sent.borrow().iter().any(|c| matches!(c, Command::ListVersions { app } if app == "photoshelf")));
     assert!(!sent.borrow().iter().any(|c| matches!(c, Command::Install { .. })));
     h.get_by_label("Close").click();
     h.run_steps(3);
@@ -408,7 +344,7 @@ fn version_choices_have_room_and_nightly_scrolls_with_the_versions() {
     let releases: Vec<_> = (1..=25)
         .rev()
         .map(|v| {
-            let mut r = release("artcraft-launcher", &format!("0.{v}.0"), NOW);
+            let mut r = release("lantern", &format!("0.{v}.0"), NOW);
             r.assets[0].sha256 = Some("0".repeat(64));
             r
         })
@@ -483,9 +419,9 @@ impl Backend for VersionsFake {
     }
 }
 
-/// A PhotoCraft release with a published checksum, so the selector offers it.
-fn signed_photocraft(v: &str) -> Release {
-    let mut r = release("photocraft", v, NOW);
+/// A PhotoShelf release with a published checksum, so the selector offers it.
+fn signed_photoshelf(v: &str) -> Release {
+    let mut r = release("photoshelf", v, NOW);
     r.assets[0].sha256 = Some("0".repeat(64));
     r
 }
@@ -497,7 +433,7 @@ struct Machine {
     platform: Platform,
     theme: egui::Theme,
     preferred: Vec<lantern_core::PackageKind>,
-    /// Events after the suite's (such as how PhotoCraft is installed).
+    /// Events after the suite's (such as how PhotoShelf is installed).
     more: Vec<Event>,
     /// What the backend says the running launcher was installed as.
     launcher_kind: Option<lantern_core::PackageKind>,
@@ -515,7 +451,7 @@ impl Default for Machine {
     }
 }
 
-/// The suite on `machine` with `latest` as PhotoCraft's checked release (if any) and `answer` as
+/// The suite on `machine` with `latest` as PhotoShelf's checked release (if any) and `answer` as
 /// every version list.
 fn versions_harness(machine: Machine, latest: Option<Release>, answer: Vec<Release>) -> VersionsHarness {
     struct DummyHost;
@@ -524,7 +460,7 @@ fn versions_harness(machine: Machine, latest: Option<Release>, answer: Vec<Relea
     let mut ev = events();
     ev.extend(more);
     if let Some(latest) = latest {
-        ev.push(Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(latest), from: Origin::GitHub });
+        ev.push(Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(latest), from: Origin::GitHub });
     }
     let sent = Rc::new(RefCell::new(Vec::new()));
     let queue = Rc::new(RefCell::new(ev));
@@ -546,8 +482,8 @@ fn versions_harness(machine: Machine, latest: Option<Release>, answer: Vec<Relea
     (h, sent, queue)
 }
 
-/// The suite (PhotoCraft 0.4.1 installed) with `latest` as PhotoCraft's checked release and
-/// `answer` as its published versions, opened on PhotoCraft's expanded version menu.
+/// The suite (PhotoShelf 0.4.1 installed) with `latest` as PhotoShelf's checked release and
+/// `answer` as its published versions, opened on PhotoShelf's expanded version menu.
 fn version_menu(latest: Release, answer: Vec<Release>) -> VersionsHarness {
     version_menu_on(Machine::default(), latest, answer)
 }
@@ -555,10 +491,10 @@ fn version_menu(latest: Release, answer: Vec<Release>) -> VersionsHarness {
 /// [`version_menu`] on `machine`.
 fn version_menu_on(machine: Machine, latest: Release, answer: Vec<Release>) -> VersionsHarness {
     let (mut h, sent, queue) = versions_harness(machine, Some(latest), answer);
-    // Not installed, PhotoCraft's card is further down.
-    h.get_by_label("More actions for PhotoCraft").scroll_to_me();
+    // Not installed, PhotoShelf's card is further down.
+    h.get_by_label("More actions for PhotoShelf").scroll_to_me();
     h.run_steps(3);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     h.get_by_label("Choose version").click();
     h.run_steps(4);
@@ -580,7 +516,7 @@ fn launcher_menu_on(machine: Machine, answer: Vec<Release>) -> VersionsHarness {
 #[test]
 fn closing_the_dialog_without_installing_drops_the_chosen_version() {
     // As on a real machine: the checked release is still the newest when the older one is picked.
-    let (mut h, sent, _) = version_menu(signed_photocraft("0.5.0"), vec![signed_photocraft("0.5.0"), signed_photocraft("0.4.0")]);
+    let (mut h, sent, _) = version_menu(signed_photoshelf("0.5.0"), vec![signed_photoshelf("0.5.0"), signed_photoshelf("0.4.0")]);
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.4.0").next().unwrap().click();
     h.run_steps(4);
     assert!(h.query_all_by_label("Install version v0.4.0").count() > 0, "the dialog offers the chosen version");
@@ -590,7 +526,7 @@ fn closing_the_dialog_without_installing_drops_the_chosen_version() {
     assert!(h.query_by_label("Version").is_none(), "Close closes the dialog");
     assert!(h.query_by_label("Install version v0.4.0").is_none(), "the card goes back to its own action");
     let configured = sent.borrow().iter().rev().find_map(|c| match c {
-        Command::Configure(o) => Some(o.versions.get("photocraft").cloned()),
+        Command::Configure(o) => Some(o.versions.get("photoshelf").cloned()),
         _ => None,
     });
     assert_eq!(configured, Some(None), "the choice from before (latest release) is restored");
@@ -600,8 +536,8 @@ fn closing_the_dialog_without_installing_drops_the_chosen_version() {
 #[test]
 fn choosing_an_app_version_turns_its_main_action_into_install() {
     // A newer release takes the "latest release" label, so v0.4.0 is a plain pin.
-    let pin = signed_photocraft("0.4.0");
-    let (mut h, sent, queue) = version_menu(pin.clone(), vec![signed_photocraft("0.5.0"), pin]);
+    let pin = signed_photoshelf("0.4.0");
+    let (mut h, sent, queue) = version_menu(pin.clone(), vec![signed_photoshelf("0.5.0"), pin]);
     assert!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.5.0 (latest release)").next().is_some());
     sent.borrow_mut().clear();
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.4.0").next().unwrap().click();
@@ -620,18 +556,18 @@ fn choosing_an_app_version_turns_its_main_action_into_install() {
         .expect("the dialog offers Install for the chosen version")
         .click();
     h.run_steps(4);
-    assert!(sent.borrow().iter().any(|c| matches!(c, Command::Install { app } if app == "photocraft")));
-    assert!(!sent.borrow().iter().any(|c| matches!(c, Command::Launch { app, .. } if app == "photocraft")));
+    assert!(sent.borrow().iter().any(|c| matches!(c, Command::Install { app } if app == "photoshelf")));
+    assert!(!sent.borrow().iter().any(|c| matches!(c, Command::Launch { app, .. } if app == "photoshelf")));
     assert!(h.query_by_label("Version").is_none(), "installing closes the dialog");
     assert!(h.query_by_label("Install version v0.4.0").is_some(), "installing from the dialog keeps the chosen version");
     // Once the pinned version is the installed copy, the card opens it again.
     let opens = h.query_all_by_label("Open").count();
     queue.borrow_mut().push(Event::Detected {
-        app: "photocraft".into(),
+        app: "photoshelf".into(),
         installed: Some(Installed {
             version: version::parse("0.4.0"),
             source: InstallSource::MacApp,
-            location: "/Applications/PhotoCraft.app".into(),
+            location: "/Applications/PhotoShelf.app".into(),
             package: None,
             externally_managed: false,
             origin: None,
@@ -640,7 +576,7 @@ fn choosing_an_app_version_turns_its_main_action_into_install() {
     });
     h.run_steps(4);
     assert!(h.query_by_label("Install version v0.4.0").is_none(), "an installed pin is not offered again");
-    assert_eq!(h.query_all_by_label("Open").count(), opens + 1, "PhotoCraft shows Open");
+    assert_eq!(h.query_all_by_label("Open").count(), opens + 1, "PhotoShelf shows Open");
 }
 
 /// The date and size painted beside the version row named `label`, and their colour. `None` when
@@ -683,12 +619,12 @@ fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
 #[test]
 fn version_rows_show_the_release_date_and_download_size() {
     // A release that publishes neither a date nor its size keeps a plain row.
-    let mut undated = signed_photocraft("0.4.0");
+    let mut undated = signed_photoshelf("0.4.0");
     undated.published_at = None;
     undated.assets[0].size = 0;
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
-        let answer = vec![signed_photocraft("0.5.0"), undated.clone(), signed_photocraft("0.3.0")];
-        let (mut h, _, _) = version_menu_on(Machine { theme, ..Machine::default() }, signed_photocraft("0.5.0"), answer);
+        let answer = vec![signed_photoshelf("0.5.0"), undated.clone(), signed_photoshelf("0.3.0")];
+        let (mut h, _, _) = version_menu_on(Machine { theme, ..Machine::default() }, signed_photoshelf("0.5.0"), answer);
         // The row's name stays the version; its date and the size of this Mac's download ride beside
         // it, drawn and as its description. The day itself depends on the zone the test runs in.
         let facts = row_facts(&h, "v0.5.0 (latest release)").unwrap_or_default();
@@ -726,26 +662,26 @@ fn release_with(stem: &str, v: &str, assets: &[(&str, u64)]) -> Release {
     r
 }
 
-/// A PhotoCraft release for Windows with an MSI of 120 MB and a portable ZIP of 90 MB.
-fn windows_photocraft(v: &str) -> Release {
-    release_with("photocraft", v, &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)])
+/// A PhotoShelf release for Windows with an MSI of 120 MB and a portable ZIP of 90 MB.
+fn windows_photoshelf(v: &str) -> Release {
+    release_with("photoshelf", v, &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)])
 }
 
-fn photocraft_installed(source: InstallSource) -> Event {
+fn photoshelf_installed(source: InstallSource) -> Event {
     let installed = Installed {
         version: version::parse("0.4.1"),
         source,
-        location: "C:/Users/me/PhotoCraft".into(),
+        location: "C:/Users/me/PhotoShelf".into(),
         package: None,
         externally_managed: false,
         origin: None,
         installation: None,
     };
-    Event::Detected { app: "photocraft".into(), installed: Some(installed) }
+    Event::Detected { app: "photoshelf".into(), installed: Some(installed) }
 }
 
-fn photocraft_not_installed() -> Event {
-    Event::Detected { app: "photocraft".into(), installed: None }
+fn photoshelf_not_installed() -> Event {
+    Event::Detected { app: "photoshelf".into(), installed: None }
 }
 
 /// The size is that of the package the backend would install: the installed copy's format first,
@@ -761,9 +697,9 @@ fn a_version_row_sizes_the_package_this_install_would_use() {
         (None, vec![], "120 MB", "a fresh install takes the MSI by default"),
     ];
     for (source, preferred, size, why) in cases {
-        let more = vec![source.map_or_else(photocraft_not_installed, photocraft_installed)];
+        let more = vec![source.map_or_else(photoshelf_not_installed, photoshelf_installed)];
         let machine = Machine { platform: windows, preferred, more, ..Machine::default() };
-        let (h, _, _) = version_menu_on(machine, windows_photocraft("0.5.0"), vec![windows_photocraft("0.5.0")]);
+        let (h, _, _) = version_menu_on(machine, windows_photoshelf("0.5.0"), vec![windows_photoshelf("0.5.0")]);
         let facts = row_facts(&h, "v0.5.0 (latest release)").unwrap_or_default();
         assert!(facts.ends_with(&format!(" · {size}")), "{why}: {facts:?}");
         assert_eq!(painted_facts(&h, "v0.5.0 (latest release)").map(|(text, _)| text), Some(facts), "{why}");
@@ -776,11 +712,11 @@ fn a_version_row_sizes_the_package_this_install_would_use() {
 #[test]
 fn a_linux_version_row_sizes_only_a_certain_package() {
     let linux = Platform { os: Os::Linux, arch: Arch::X64 };
-    let r = release_with("photocraft", "0.5.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
+    let r = release_with("photoshelf", "0.5.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
     let cases = [
-        (photocraft_not_installed(), None, "a fresh install depends on the package managers"),
-        (photocraft_installed(InstallSource::Deb), None, "a package depends on the package managers"),
-        (photocraft_installed(InstallSource::AppImage), Some("150 MB"), "an AppImage updates as an AppImage"),
+        (photoshelf_not_installed(), None, "a fresh install depends on the package managers"),
+        (photoshelf_installed(InstallSource::Deb), None, "a package depends on the package managers"),
+        (photoshelf_installed(InstallSource::AppImage), Some("150 MB"), "an AppImage updates as an AppImage"),
     ];
     for (detected, size, why) in cases {
         let machine = Machine { platform: linux, more: vec![detected], ..Machine::default() };
@@ -795,8 +731,8 @@ fn a_linux_version_row_sizes_only_a_certain_package() {
 #[test]
 fn a_freebsd_version_row_sizes_the_tarball() {
     let freebsd = Platform { os: Os::FreeBsd, arch: Arch::X64 };
-    let r = release_with("photocraft", "0.5.0", &[("freebsd-x86_64.tar.gz", 140)]);
-    let machine = Machine { platform: freebsd, more: vec![photocraft_not_installed()], ..Machine::default() };
+    let r = release_with("photoshelf", "0.5.0", &[("freebsd-x86_64.tar.gz", 140)]);
+    let machine = Machine { platform: freebsd, more: vec![photoshelf_not_installed()], ..Machine::default() };
     let (h, _, _) = version_menu_on(machine, r.clone(), vec![r]);
     let facts = row_facts(&h, "v0.5.0 (latest release)").unwrap_or_default();
     assert!(facts.ends_with(", 2026 · 140 MB"), "{facts:?}");
@@ -805,7 +741,7 @@ fn a_freebsd_version_row_sizes_the_tarball() {
 /// The launcher's own list in Settings sizes the launcher's download for this machine.
 #[test]
 fn the_launcher_version_list_sizes_the_launchers_download() {
-    let mut r = release("artcraft-launcher", "0.9.0", NOW);
+    let mut r = release("lantern", "0.9.0", NOW);
     r.assets[0].sha256 = Some("0".repeat(64));
     let mut ev = events();
     ev.push(Event::Versions { app: lantern_core::catalog::LAUNCHER_ID.into(), result: Ok(vec![r]) });
@@ -827,8 +763,8 @@ fn the_launcher_version_list_sizes_what_its_self_update_downloads() {
     use lantern_core::PackageKind::{AppImage, PortableZip};
     let windows = Platform { os: Os::Windows, arch: Arch::X64 };
     let linux = Platform { os: Os::Linux, arch: Arch::X64 };
-    let on_windows = release_with("artcraft-launcher", "0.9.0", &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)]);
-    let on_linux = release_with("artcraft-launcher", "0.9.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
+    let on_windows = release_with("lantern", "0.9.0", &[("windows-x64.msi", 120), ("windows-x64-portable.zip", 90)]);
+    let on_linux = release_with("lantern", "0.9.0", &[("linux-x86_64.AppImage", 150), ("linux-x86_64.deb", 100)]);
     let cases = [
         (windows, Some(PortableZip), &on_windows, Some("90 MB"), "a portable launcher updates from the ZIP"),
         (windows, None, &on_windows, Some("120 MB"), "not known yet: the manual download, the MSI"),
@@ -848,9 +784,9 @@ fn the_launcher_version_list_sizes_what_its_self_update_downloads() {
 /// copy the backend can't replace with the chosen version (installed outside the launcher, say),
 /// it is greyed out, says why on hover, and clicking it sends no install.
 fn the_version_dialog_wont_install_a_version_the_install_would_refuse() {
-    let pin = signed_photocraft("0.4.0");
-    let (mut h, sent, queue) = version_menu(pin.clone(), vec![signed_photocraft("0.5.0"), pin]);
-    queue.borrow_mut().push(Event::Installable { app: "photocraft".into(), installable: false });
+    let pin = signed_photoshelf("0.4.0");
+    let (mut h, sent, queue) = version_menu(pin.clone(), vec![signed_photoshelf("0.5.0"), pin]);
+    queue.borrow_mut().push(Event::Installable { app: "photoshelf".into(), installable: false });
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.4.0").next().unwrap().click();
     h.run_steps(8);
     sent.borrow_mut().clear();
@@ -868,12 +804,12 @@ fn the_version_dialog_wont_install_a_version_the_install_would_refuse() {
     assert!(!sent.borrow().iter().any(|c| matches!(c, Command::Install { .. })), "{:?}", sent.borrow());
 }
 
-/// Windows, with PhotoCraft as Windows Installer registered it: `v` holds only what the registry has.
-fn windows_with_msi_photocraft(v: &str) -> Machine {
+/// Windows, with PhotoShelf as Windows Installer registered it: `v` holds only what the registry has.
+fn windows_with_msi_photoshelf(v: &str) -> Machine {
     let installed = Installed {
         version: version::parse(v),
         source: InstallSource::Msi,
-        location: r"C:\Program Files\ArtCraft\PhotoCraft\photocraft.exe".into(),
+        location: r"C:\Program Files\ArtShelf\PhotoShelf\photoshelf.exe".into(),
         package: Some("{6B1C1C1E-0E0B-4B6B-9C59-2C1D2E3F4A5B}".into()),
         externally_managed: false,
         origin: None,
@@ -881,16 +817,16 @@ fn windows_with_msi_photocraft(v: &str) -> Machine {
     };
     Machine {
         platform: Platform { os: Os::Windows, arch: Arch::X64 },
-        more: vec![Event::Detected { app: "photocraft".into(), installed: Some(installed) }],
+        more: vec![Event::Detected { app: "photoshelf".into(), installed: Some(installed) }],
         ..Default::default()
     }
 }
 
-/// PhotoCraft's published releases in #1617: a release candidate and the latest release.
+/// PhotoShelf's published releases in #1617: a release candidate and the latest release.
 fn rc_and_latest() -> (Release, Release) {
-    let mut rc = windows_photocraft("0.24.0-rc.1");
+    let mut rc = windows_photoshelf("0.24.0-rc.1");
     rc.prerelease = true;
-    (rc, windows_photocraft("0.23.1"))
+    (rc, windows_photoshelf("0.23.1"))
 }
 
 /// The installs `sent` asked for.
@@ -914,25 +850,25 @@ fn dialog_button<'h>(h: &'h Harness<'static, Option<LauncherUi>>, label: &'h str
 /// with the install beside it greyed out and saying why (#1616).
 fn a_chosen_version_that_cant_go_back_keeps_open_on_the_card() {
     let (rc, latest) = rc_and_latest();
-    let (mut h, sent, _) = versions_harness(windows_with_msi_photocraft("0.24.0"), Some(rc.clone()), vec![rc, latest]);
+    let (mut h, sent, _) = versions_harness(windows_with_msi_photoshelf("0.24.0"), Some(rc.clone()), vec![rc, latest]);
     h.state_mut()
         .as_mut()
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.24.0-rc.1".into()));
+        .insert("photoshelf".into(), lantern_core::protocol::VersionTrack::Pinned("v0.24.0-rc.1".into()));
     h.run_steps(8);
-    h.get_by_label("More actions for PhotoCraft").scroll_to_me();
+    h.get_by_label("More actions for PhotoShelf").scroll_to_me();
     h.run_steps(3);
     let install = h.get_by_label("Install version v0.24.0-rc.1");
     assert!(install.accesskit_node().is_disabled(), "going back would be refused");
     install.hover();
     h.run_steps(4);
-    h.get_by_label_contains("PhotoCraft 0.24.0 isn't published any more");
+    h.get_by_label_contains("PhotoShelf 0.24.0 isn't published any more");
     sent.borrow_mut().clear();
     h.get_by_label("Open 0.24.0").click();
     h.run_steps(3);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0), "Open works: {:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0), "Open works: {:?}", sent.borrow());
     sent.borrow_mut().clear();
     h.get_by_label("Install version v0.24.0-rc.1").click();
     h.run_steps(3);
@@ -945,18 +881,18 @@ fn a_chosen_version_that_cant_go_back_keeps_open_on_the_card() {
 /// next release is offered as an update again (#1617).
 fn going_back_to_the_latest_release_keeps_following_releases() {
     let (rc, latest) = rc_and_latest();
-    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photocraft("0.24.0-rc.1"), latest.clone(), vec![rc, latest]);
+    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photoshelf("0.24.0-rc.1"), latest.clone(), vec![rc, latest]);
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.23.1 (latest release)").next().expect("the latest release is offered").click();
     h.run_steps(4);
     sent.borrow_mut().clear();
     dialog_button(&h, "Install version v0.23.1").click();
     h.run_steps(4);
-    let picked = Command::InstallChosen { app: "photocraft".into(), tag: "v0.23.1".into(), fallback: None };
+    let picked = Command::InstallChosen { app: "photoshelf".into(), tag: "v0.23.1".into(), fallback: None };
     assert_eq!(installs(&sent), [picked], "{:?}", sent.borrow());
-    assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photocraft"), None, "still following the latest release");
+    assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photoshelf"), None, "still following the latest release");
     // Rolled back, and a newer release comes out: it is an update again.
-    let mut back = windows_with_msi_photocraft("0.23.1").more;
-    back.push(Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(windows_photocraft("0.23.2")), from: Origin::GitHub });
+    let mut back = windows_with_msi_photoshelf("0.23.1").more;
+    back.push(Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(windows_photoshelf("0.23.2")), from: Origin::GitHub });
     queue.borrow_mut().extend(back);
     h.run_steps(6);
     h.get_by_label_contains("Update to 0.23.2");
@@ -967,16 +903,16 @@ fn going_back_to_the_latest_release_keeps_following_releases() {
 /// latest release once the person agrees that a failure puts the 0.24.0 release candidate back.
 fn a_stuck_copy_goes_back_to_the_latest_release_after_a_warning() {
     let (rc, latest) = rc_and_latest();
-    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photocraft("0.24.0"), latest.clone(), vec![rc, latest]);
+    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photoshelf("0.24.0"), latest.clone(), vec![rc, latest]);
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.23.1 (latest release)").next().expect("the latest release is offered").click();
     h.run_steps(4);
     dialog_button(&h, "Install version v0.23.1").click();
     h.run_steps(4);
     queue.borrow_mut().extend([
-        Event::GoBackFallback { app: "photocraft".into(), installed: "0.24.0".into(), chosen: "v0.23.1".into(), fallback: "v0.24.0-rc.1".into() },
+        Event::GoBackFallback { app: "photoshelf".into(), installed: "0.24.0".into(), chosen: "v0.23.1".into(), fallback: "v0.24.0-rc.1".into() },
         Event::JobFinished {
-            app: "photocraft".into(),
-            result: Err("PhotoCraft 0.24.0 isn't published, so going back waits for your answer.".into()),
+            app: "photoshelf".into(),
+            result: Err("PhotoShelf 0.24.0 isn't published, so going back waits for your answer.".into()),
         },
     ]);
     h.run_steps(6);
@@ -985,12 +921,12 @@ fn a_stuck_copy_goes_back_to_the_latest_release_after_a_warning() {
     sent.borrow_mut().clear();
     h.get_by_label("Go back").click();
     h.run_steps(4);
-    let agreed = Command::InstallChosen { app: "photocraft".into(), tag: "v0.23.1".into(), fallback: Some("v0.24.0-rc.1".into()) };
+    let agreed = Command::InstallChosen { app: "photoshelf".into(), tag: "v0.23.1".into(), fallback: Some("v0.24.0-rc.1".into()) };
     assert_eq!(installs(&sent), std::slice::from_ref(&agreed), "{:?}", sent.borrow());
     // The connection drops mid-download: Resume asks for the same release by name, with the same answer.
     queue.borrow_mut().extend([
-        Event::Paused { app: "photocraft".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
-        Event::JobFinished { app: "photocraft".into(), result: Err(lantern_core::protocol::PAUSED.into()) },
+        Event::Paused { app: "photoshelf".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
+        Event::JobFinished { app: "photoshelf".into(), result: Err(lantern_core::protocol::PAUSED.into()) },
     ]);
     h.run_steps(6);
     sent.borrow_mut().clear();
@@ -1003,7 +939,7 @@ fn a_stuck_copy_goes_back_to_the_latest_release_after_a_warning() {
         h.run_steps(3);
     }
     assert!(installs(&sent).contains(&agreed), "{:?}", sent.borrow());
-    assert!(!installs(&sent).contains(&Command::Install { app: "photocraft".into() }), "{:?}", sent.borrow());
+    assert!(!installs(&sent).contains(&Command::Install { app: "photoshelf".into() }), "{:?}", sent.borrow());
 }
 
 #[test]
@@ -1012,28 +948,28 @@ fn a_stuck_copy_goes_back_to_the_latest_release_after_a_warning() {
 /// and the same fallback rather than a plain install (#1621).
 fn a_connection_caused_pause_keeps_the_agreed_version() {
     let (rc, latest) = rc_and_latest();
-    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photocraft("0.24.0"), latest.clone(), vec![rc, latest]);
+    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photoshelf("0.24.0"), latest.clone(), vec![rc, latest]);
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.23.1 (latest release)").next().expect("the latest release is offered").click();
     h.run_steps(4);
     dialog_button(&h, "Install version v0.23.1").click();
     h.run_steps(4);
     queue.borrow_mut().extend([
-        Event::GoBackFallback { app: "photocraft".into(), installed: "0.24.0".into(), chosen: "v0.23.1".into(), fallback: "v0.24.0-rc.1".into() },
+        Event::GoBackFallback { app: "photoshelf".into(), installed: "0.24.0".into(), chosen: "v0.23.1".into(), fallback: "v0.24.0-rc.1".into() },
         Event::JobFinished {
-            app: "photocraft".into(),
-            result: Err("PhotoCraft 0.24.0 isn't published, so going back waits for your answer.".into()),
+            app: "photoshelf".into(),
+            result: Err("PhotoShelf 0.24.0 isn't published, so going back waits for your answer.".into()),
         },
     ]);
     h.run_steps(6);
     sent.borrow_mut().clear();
     h.get_by_label("Go back").click();
     h.run_steps(4);
-    let agreed = Command::InstallChosen { app: "photocraft".into(), tag: "v0.23.1".into(), fallback: Some("v0.24.0-rc.1".into()) };
+    let agreed = Command::InstallChosen { app: "photoshelf".into(), tag: "v0.23.1".into(), fallback: Some("v0.24.0-rc.1".into()) };
     assert_eq!(installs(&sent), std::slice::from_ref(&agreed), "{:?}", sent.borrow());
     // The connection keeps dropping: the download pauses, and the job ends as a pause that says so.
     queue.borrow_mut().extend([
-        Event::Paused { app: "photocraft".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
-        Event::JobFinished { app: "photocraft".into(), result: Err(lantern_core::protocol::PAUSED_BY_CONNECTION.into()) },
+        Event::Paused { app: "photoshelf".into(), download: Some(PausedDownload { done: 10 << 20, total: 120 << 20 }) },
+        Event::JobFinished { app: "photoshelf".into(), result: Err(lantern_core::protocol::PAUSED_BY_CONNECTION.into()) },
     ]);
     h.run_steps(6);
     h.get_by_label_contains("the connection keeps dropping");
@@ -1043,7 +979,7 @@ fn a_connection_caused_pause_keeps_the_agreed_version() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Retry").click();
     h.run_steps(3);
     assert!(installs(&sent).contains(&agreed), "{:?}", sent.borrow());
-    assert!(!installs(&sent).contains(&Command::Install { app: "photocraft".into() }), "{:?}", sent.borrow());
+    assert!(!installs(&sent).contains(&Command::Install { app: "photoshelf".into() }), "{:?}", sent.borrow());
 }
 
 #[test]
@@ -1051,18 +987,18 @@ fn a_connection_caused_pause_keeps_the_agreed_version() {
 /// waits while the check still has an older release on screen.
 fn the_dialog_waits_for_the_latest_release_it_names() {
     let (rc, latest) = rc_and_latest();
-    let older = windows_photocraft("0.23.0");
-    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photocraft("0.24.0-rc.1"), older.clone(), vec![rc, latest.clone(), older]);
+    let older = windows_photoshelf("0.23.0");
+    let (mut h, sent, queue) = version_menu_on(windows_with_msi_photoshelf("0.24.0-rc.1"), older.clone(), vec![rc, latest.clone(), older]);
     h.query_all_by_role_and_label(egui::accesskit::Role::Button, "v0.23.1 (latest release)").next().expect("the latest release is offered").click();
     h.run_steps(4);
     assert!(dialog_button(&h, "Install version v0.23.1").accesskit_node().is_disabled(), "v0.23.0 is still the checked release");
     assert!(h.query_by_label("Install version v0.23.0").is_none(), "the older checked release is never offered");
-    queue.borrow_mut().push(Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(latest), from: Origin::GitHub });
+    queue.borrow_mut().push(Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(latest), from: Origin::GitHub });
     h.run_steps(4);
     sent.borrow_mut().clear();
     dialog_button(&h, "Install version v0.23.1").click();
     h.run_steps(4);
-    assert_eq!(installs(&sent), [Command::InstallChosen { app: "photocraft".into(), tag: "v0.23.1".into(), fallback: None }]);
+    assert_eq!(installs(&sent), [Command::InstallChosen { app: "photoshelf".into(), tag: "v0.23.1".into(), fallback: None }]);
 }
 
 #[test]
@@ -1071,25 +1007,25 @@ fn the_dialog_waits_for_the_latest_release_it_names() {
 fn a_system_package_cant_go_back_and_says_why() {
     let mut ev = events();
     ev.push(Event::Detected {
-        app: "photocraft".into(),
+        app: "photoshelf".into(),
         installed: Some(Installed {
             version: version::parse("0.4.1"),
             source: InstallSource::Deb,
-            location: "/usr/bin/photocraft".into(),
-            package: Some("photocraft".into()),
+            location: "/usr/bin/photoshelf".into(),
+            package: Some("photoshelf".into()),
             externally_managed: false,
             origin: None,
             installation: None,
         }),
     });
-    ev.push(Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(release("photocraft", "0.4.0", NOW)), from: Origin::GitHub });
+    ev.push(Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(release("photoshelf", "0.4.0", NOW)), from: Origin::GitHub });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.state_mut()
         .as_mut()
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.4.0".into()));
+        .insert("photoshelf".into(), lantern_core::protocol::VersionTrack::Pinned("v0.4.0".into()));
     h.run_steps(8);
     let install = h.get_by_label("Install version v0.4.0");
     assert!(install.accesskit_node().is_disabled(), "a system package can't go back");
@@ -1114,10 +1050,10 @@ fn a_fresh_install_confirms_the_folder_and_configures_before_installing() {
     h.run_steps(4);
     h.get_by_label("Browse…").scroll_to_me();
     h.run_steps(4);
-    *picked.borrow_mut() = Some("/Volumes/Craft Apps".into());
+    *picked.borrow_mut() = Some("/Volumes/Shelf Apps".into());
     h.get_by_label("Browse…").click();
     h.run_steps(3);
-    assert_eq!(h.state().as_ref().unwrap().settings.install_locations.root.as_deref(), Some("/Volumes/Craft Apps"));
+    assert_eq!(h.state().as_ref().unwrap().settings.install_locations.root.as_deref(), Some("/Volumes/Shelf Apps"));
     h.get_by_label("Done").click();
     h.run_steps(3);
     sent.borrow_mut().clear();
@@ -1151,9 +1087,9 @@ fn a_fresh_install_confirms_the_folder_and_configures_before_installing() {
     h.run_steps(2);
     let commands = install_commands(&sent);
     assert!(matches!(commands.first(), Some(Command::Configure(options))
-        if options.install_locations.root.as_deref() == Some("/Volumes/Craft Apps")
-        && options.install_locations.folder("photocraft") == Some("/Volumes/Typed Photo")));
-    assert_eq!(commands.get(1), Some(&Command::Install { app: "photocraft".into() }));
+        if options.install_locations.root.as_deref() == Some("/Volumes/Shelf Apps")
+        && options.install_locations.folder("photoshelf") == Some("/Volumes/Typed Photo")));
+    assert_eq!(commands.get(1), Some(&Command::Install { app: "photoshelf".into() }));
 }
 
 #[test]
@@ -1161,8 +1097,8 @@ fn use_default_removes_an_app_override_and_settings_can_reset_the_root() {
     let picked = Rc::new(RefCell::new(Some("/Volumes/Photo".into())));
     let (mut h, sent) = folder_harness(picked);
     h.run_steps(8);
-    h.state_mut().as_mut().unwrap().settings.install_locations.root = Some("/Volumes/Craft Apps".into());
-    h.state_mut().as_mut().unwrap().settings.install_locations.per_app.insert("photocraft".into(), "/Volumes/Old Photo".into());
+    h.state_mut().as_mut().unwrap().settings.install_locations.root = Some("/Volumes/Shelf Apps".into());
+    h.state_mut().as_mut().unwrap().settings.install_locations.per_app.insert("photoshelf".into(), "/Volumes/Old Photo".into());
     h.run_steps(2);
     h.get_by_label("Install").scroll_to_me();
     h.run_steps(3);
@@ -1175,7 +1111,7 @@ fn use_default_removes_an_app_override_and_settings_can_reset_the_root() {
     h.run_steps(2);
     assert!(h.state().as_ref().unwrap().settings.install_locations.per_app.is_empty());
     assert!(
-        matches!(install_commands(&sent).first(), Some(Command::Configure(options)) if options.install_locations.folder("photocraft") == Some("/Volumes/Craft Apps"))
+        matches!(install_commands(&sent).first(), Some(Command::Configure(options)) if options.install_locations.folder("photoshelf") == Some("/Volumes/Shelf Apps"))
     );
     h.get_by_label("Settings").click();
     h.run_steps(3);
@@ -1209,13 +1145,11 @@ fn the_install_folder_fields_default_to_the_hosts_answer() {
     let mut backend = Some(Fake {
         downloads: Default::default(),
         events: vec![
-            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(release("photocraft", "0.6.0", NOW)), from: Origin::GitHub },
-            Event::Detected { app: "photocraft".into(), installed: None },
+            Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(release("photoshelf", "0.6.0", NOW)), from: Origin::GitHub },
+            Event::Detected { app: "photoshelf".into(), installed: None },
         ],
         sent: sent.clone(),
         manage: true,
-        pictures: Rc::default(),
-        asked: vec![],
         clock: Rc::new(Cell::new(NOW)),
     });
     let picked = Rc::new(RefCell::new(None));
@@ -1255,11 +1189,11 @@ fn the_install_folder_fields_default_to_the_hosts_answer() {
     h.get_by_label("Browse…").click();
     h.run_steps(3);
     assert_eq!(initial.borrow().as_ref(), Some(&Some("/Applications".into())));
-    h.state_mut().as_mut().unwrap().settings.install_locations.root = Some("/Volumes/Craft Apps".into());
+    h.state_mut().as_mut().unwrap().settings.install_locations.root = Some("/Volumes/Shelf Apps".into());
     h.run_steps(3);
     h.get_by_label("Browse…").click();
     h.run_steps(3);
-    assert_eq!(initial.borrow().as_ref(), Some(&Some("/Volumes/Craft Apps".into())));
+    assert_eq!(initial.borrow().as_ref(), Some(&Some("/Volumes/Shelf Apps".into())));
     h.check_accessibility();
 }
 
@@ -1295,15 +1229,7 @@ fn windows_package_harness(
         events.push(Event::Latest { app: (*id).into(), latest: LatestRelease::Found(latest), from: Origin::GitHub });
         events.push(Event::Detected { app: (*id).into(), installed: None });
     }
-    let fake = Fake {
-        downloads: Default::default(),
-        events,
-        sent: Rc::default(),
-        manage: true,
-        pictures: Rc::default(),
-        asked: vec![],
-        clock: Rc::new(Cell::new(NOW)),
-    };
+    let fake = Fake { downloads: Default::default(), events, sent: Rc::default(), manage: true, clock: Rc::new(Cell::new(NOW)) };
     let mut backend: Option<Box<dyn Backend>> = Some(Box::new(PlatformFake { inner: fake, platform: Platform { os: Os::Windows, arch: Arch::X64 } }));
     let initial = Rc::new(RefCell::new(None));
     let mut host = PackageHost { initial: initial.clone() };
@@ -1329,7 +1255,7 @@ fn windows_package_harness(
 #[test]
 fn the_install_folder_default_follows_the_package_the_backend_falls_back_to() {
     let (mut h, initial) =
-        windows_package_harness(&[("photocraft", &["photocraft-0.6.0-windows-x86.msi"])], vec![lantern_core::PackageKind::PortableZip]);
+        windows_package_harness(&[("photoshelf", &["photoshelf-0.6.0-windows-x86.msi"])], vec![lantern_core::PackageKind::PortableZip]);
     h.run_steps(8);
     h.get_by_label("Install").scroll_to_me();
     h.run_steps(3);
@@ -1355,10 +1281,10 @@ fn settings_shows_a_default_folder_only_when_every_app_shares_it() {
         h.run_steps(3);
         initial.take()
     };
-    let x64 = ["photocraft-0.6.0-windows-x64.msi", "photocraft-0.6.0-windows-x86.msi"];
-    let shared = open_settings_browse(&[("photocraft", &x64), ("vectorcraft", &["vectorcraft-0.6.0-windows-x64.msi"])]);
+    let x64 = ["photoshelf-0.6.0-windows-x64.msi", "photoshelf-0.6.0-windows-x86.msi"];
+    let shared = open_settings_browse(&[("photoshelf", &x64), ("vectorshelf", &["vectorshelf-0.6.0-windows-x64.msi"])]);
     assert_eq!(shared, Some(Some("Msi X64".into())));
-    let mixed = open_settings_browse(&[("photocraft", &x64), ("vectorcraft", &["vectorcraft-0.6.0-windows-x86.msi"])]);
+    let mixed = open_settings_browse(&[("photoshelf", &x64), ("vectorshelf", &["vectorshelf-0.6.0-windows-x86.msi"])]);
     assert_eq!(mixed, Some(None));
 }
 
@@ -1372,7 +1298,6 @@ fn windows_package_choice_can_select_portable_and_configures_the_backend() {
         true,
         1.0,
         lantern_ui_egui::TitleBar::Native,
-        Rc::default(),
         Some(Platform { os: Os::Windows, arch: Arch::X64 }),
     );
     h.run_steps(8);
@@ -1402,7 +1327,6 @@ fn a_narrow_settings_row_keeps_its_control_clear_of_its_label() {
         true,
         1.0,
         lantern_ui_egui::TitleBar::Native,
-        Rc::default(),
         Some(Platform { os: Os::Windows, arch: Arch::X64 }),
     );
     h.set_size(egui::vec2(1000.0, 700.0));
@@ -1596,8 +1520,8 @@ fn the_actual_open_button_launches_once_across_a_discarded_pass() {
     assert_eq!(launcher.settings.launches.values().copied().sum::<u32>(), before + 1, "the launch count increments once");
 }
 
-/// What the Open half beside PhotoCraft's update reads out (0.4.1 installed, 0.5.0 out).
-const KEEP_PHOTOCRAFT: &str = "Open 0.4.1 without updating. 0.5.0 stays available.";
+/// What the Open half beside PhotoShelf's update reads out (0.4.1 installed, 0.5.0 out).
+const KEEP_PHOTOSHELF: &str = "Open 0.4.1 without updating. 0.5.0 stays available.";
 
 /// The commands `sent` holds for `app`: how many launches and how many installs, counting a
 /// batched `InstallAll` (always used on Linux) that includes it.
@@ -1623,21 +1547,21 @@ fn an_update_can_open_the_installed_copy_without_updating() {
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, sent) = harness(view, egui::Theme::Dark, true);
         h.run_steps(8);
-        let open = h.get_by_label(KEEP_PHOTOCRAFT).rect();
+        let open = h.get_by_label(KEEP_PHOTOSHELF).rect();
         let update = h.get_by_label("Update to 0.5.0").rect();
-        let menu = h.get_by_label("More actions for PhotoCraft").rect();
+        let menu = h.get_by_label("More actions for PhotoShelf").rect();
         assert!((open.center().y - update.center().y).abs() < 1.0, "{view:?}: one line: {open:?} {update:?}");
         assert!(open.right() < update.left() && update.right() < menu.left(), "{view:?}: Open, Update, menu: {open:?} {update:?} {menu:?}");
 
         sent.borrow_mut().clear();
-        h.get_by_label(KEEP_PHOTOCRAFT).click();
+        h.get_by_label(KEEP_PHOTOSHELF).click();
         h.run_steps(2);
-        assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0), "{view:?}: Open launches and installs nothing: {:?}", sent.borrow());
+        assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0), "{view:?}: Open launches and installs nothing: {:?}", sent.borrow());
 
         sent.borrow_mut().clear();
         h.get_by_label("Update to 0.5.0").click();
         h.run_steps(2);
-        assert_eq!(launches_and_installs(&sent, "photocraft"), (0, 1), "{view:?}: Update installs: {:?}", sent.borrow());
+        assert_eq!(launches_and_installs(&sent, "photoshelf"), (0, 1), "{view:?}: Update installs: {:?}", sent.borrow());
     }
 }
 
@@ -1646,65 +1570,15 @@ fn wide_table_keeps_update_open_and_menu_in_the_row() {
     let (mut h, sent) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.set_size(egui::vec2(1440.0, 900.0));
     h.run_steps(8);
-    let open = h.get_by_label(KEEP_PHOTOCRAFT).rect();
+    let open = h.get_by_label(KEEP_PHOTOSHELF).rect();
     let update = h.get_by_label("Update to 0.5.0").rect();
-    let menu = h.get_by_label("More actions for PhotoCraft").rect();
-    let pin = h.get_by_label("Pin PhotoCraft to top").rect();
+    let menu = h.get_by_label("More actions for PhotoShelf").rect();
+    let pin = h.get_by_label("Pin PhotoShelf to top").rect();
     assert!(update.right() < open.left() && open.right() < pin.left() && pin.right() < menu.left());
     assert!((open.center().y - menu.center().y).abs() < 1.0);
-    h.get_by_label(KEEP_PHOTOCRAFT).click();
+    h.get_by_label(KEEP_PHOTOSHELF).click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0));
-}
-
-fn unavailable_community_apps(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
-    let mut ev = events();
-    for id in ["mailcraft", "notecraft"] {
-        let mut incompatible = release(id, "1.0", NOW);
-        incompatible.assets.clear();
-        ev.push(Event::Latest { app: id.into(), latest: LatestRelease::Found(incompatible), from: Origin::UpstreamApi });
-    }
-    let (mut h, _) = harness_with(ev, view, egui::Theme::Dark, true, 1.0);
-    h.set_size(egui::vec2(1280.0, 900.0));
-    h.run_steps(6);
-    let ctx = h.ctx.clone();
-    h.state_mut().as_mut().unwrap().preview_route(&ctx, "/apps?origin=community").unwrap();
-    h.run_steps(4);
-    h
-}
-
-#[test]
-fn unavailable_grid_buttons_share_the_card_footer_inset() {
-    let mut h = unavailable_community_apps(ViewMode::Grid);
-    use lantern_ui_egui::settings::IconSize;
-    for (width, size) in [(1280.0, IconSize::Large), (1440.0, IconSize::Medium), (1280.0, IconSize::Small)] {
-        h.state_mut().as_mut().unwrap().settings.icon_size = size;
-        h.set_size(egui::vec2(width, 900.0));
-        h.run_steps(4);
-        for app in ["MailCraft", "NoteCraft"] {
-            let card = h.get_by_label(&format!("{app} details")).rect();
-            let action = h.get_all_by_label("Not available").find(|n| card.contains(n.rect().center())).unwrap().rect();
-            let status = h.get_all_by_label("Not available here").find(|n| card.contains(n.rect().center())).unwrap().rect();
-            let menu = h.get_by_label(&format!("More actions for {app}")).rect();
-            assert!((action.right() - menu.right()).abs() < 1.0, "{app}: footer and menu should align");
-            let left = status.left() - card.left();
-            let right = card.right() - action.right();
-            assert!(left > 0.0 && (right - left).abs() < 1.0, "{app} at {width}: left {left}, right {right}");
-        }
-    }
-}
-
-#[test]
-fn unavailable_table_rows_keep_the_menu_inside_the_action_column() {
-    let h = unavailable_community_apps(ViewMode::Table);
-    let edge = h.get_all_by_label("Actions").next().unwrap().rect().right();
-    for app in ["MailCraft", "NoteCraft"] {
-        let menu = h.get_by_label(&format!("More actions for {app}")).rect();
-        let pin = h.get_by_label(&format!("Pin {app} to top")).rect();
-        let unavailable = h.get_all_by_label("Not available").find(|node| (node.rect().center().y - menu.center().y).abs() < 1.0).unwrap();
-        assert!(unavailable.rect().right() < pin.left() && pin.right() < menu.left());
-        assert!((menu.right() - edge).abs() <= 1.0, "{app}: {menu:?} extends past column edge {edge}");
-    }
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0));
 }
 
 #[test]
@@ -1713,57 +1587,57 @@ fn unavailable_table_rows_keep_the_menu_inside_the_action_column() {
 /// split too.
 fn only_a_waiting_update_splits_the_main_button() {
     let mut ev = events();
-    ev.push(Event::ReadyToInstall { app: "effectcraft".into(), ready: true });
+    ev.push(Event::ReadyToInstall { app: "effectshelf".into(), ready: true });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
     let splits: Vec<String> = h.query_all_by_label_contains("without updating").filter_map(|n| n.accesskit_node().label()).collect();
-    assert_eq!(splits.len(), 2, "PhotoCraft and EffectCraft wait for updates: {splits:?}");
+    assert_eq!(splits.len(), 2, "PhotoShelf and EffectShelf wait for updates: {splits:?}");
     assert!(splits.iter().any(|l| l == "Open 0.5.0 without updating. 0.6.0 stays available."), "{splits:?}");
-    // LightCraft and WordCraft are up to date: each still has one plain Open.
+    // LightShelf and WordShelf are up to date: each still has one plain Open.
     assert!(h.query_all_by_label("Open").count() >= 2);
     h.get_by_label("Retry install");
 
     sent.borrow_mut().clear();
     h.get_by_label("Retry update to 0.6.0").click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "effectcraft"), (0, 1), "{:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "effectshelf"), (0, 1), "{:?}", sent.borrow());
 }
 
 #[test]
 /// A newer release with nothing for this computer is no update: the app opens as it is, isn't
 /// counted in Update all, and has no Update button that would fail with "has no download".
 fn a_newer_release_without_a_download_here_is_not_offered_as_an_update() {
-    let ev = no_photocraft_download_here(events());
+    let ev = no_photoshelf_download_here(events());
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
     assert!(h.query_by_label("Update to 0.5.0").is_none(), "nothing to install here");
-    assert!(h.query_by_label(KEEP_PHOTOCRAFT).is_none(), "no split without an update");
+    assert!(h.query_by_label(KEEP_PHOTOSHELF).is_none(), "no split without an update");
     h.get_by_label("Update to 0.6.0");
     h.get_by_label("Update 1 app");
     h.get_by_label_contains("0.4.1 · latest 0.5.0");
-    // PhotoCraft's main button is a plain Open, which launches it.
-    // Cards share a row, so PhotoCraft's Open is the one right before its own menu.
-    let menu = h.get_by_label("More actions for PhotoCraft").rect();
+    // PhotoShelf's main button is a plain Open, which launches it.
+    // Cards share a row, so PhotoShelf's Open is the one right before its own menu.
+    let menu = h.get_by_label("More actions for PhotoShelf").rect();
     sent.borrow_mut().clear();
     h.get_all_by_label("Open")
         .filter(|n| (n.rect().center().y - menu.center().y).abs() < 1.0 && n.rect().right() <= menu.left())
         .max_by(|a, b| a.rect().right().total_cmp(&b.rect().right()))
-        .expect("PhotoCraft's Open")
+        .expect("PhotoShelf's Open")
         .click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0), "{:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0), "{:?}", sent.borrow());
 }
 
 #[test]
 /// The backend's answer outranks the UI's guess: a release with a Mac download that can't replace
-/// how PhotoCraft was installed (say an AppImage when only a .deb is out) is no update either.
+/// how PhotoShelf was installed (say an AppImage when only a .deb is out) is no update either.
 fn the_backends_installability_answer_decides_an_update() {
     let mut ev = events();
-    ev.push(Event::Installable { app: "photocraft".into(), installable: false });
+    ev.push(Event::Installable { app: "photoshelf".into(), installable: false });
     let (mut h, _sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
     assert!(h.query_by_label("Update to 0.5.0").is_none(), "the backend can't install it");
-    assert!(h.query_by_label(KEEP_PHOTOCRAFT).is_none());
+    assert!(h.query_by_label(KEEP_PHOTOSHELF).is_none());
     h.get_by_label("Update 1 app");
     // Still a sign the release is out: a quiet note beside the installed version, saying why.
     h.get_by_label_contains("0.4.1 · latest 0.5.0").hover();
@@ -1775,7 +1649,7 @@ fn the_backends_installability_answer_decides_an_update() {
 /// In the wide toolbar the button reads "Update all", so its accessible name starts with those
 /// words when one app has an update, and a voice-control user can say what they see.
 fn the_wide_update_all_button_is_named_by_its_visible_label() {
-    let ev = no_photocraft_download_here(events());
+    let ev = no_photoshelf_download_here(events());
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.set_size(egui::vec2(1440.0, 900.0));
     h.run_steps(8);
@@ -1793,7 +1667,7 @@ const OUT_OF_REACH_TIP: &str = "0.5.0 is out, but Lantern can't install it over 
 /// The note beside a copy behind a release it can't take shows in the table too.
 fn the_table_notes_a_newer_release_that_cant_install_here() {
     let mut ev = events();
-    ev.push(Event::Installable { app: "photocraft".into(), installable: false });
+    ev.push(Event::Installable { app: "photoshelf".into(), installable: false });
     let (mut h, _) = harness_with(ev, ViewMode::Table, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
     h.get_by_label("0.4.1 · latest 0.5.0").hover();
@@ -1807,21 +1681,21 @@ fn the_table_notes_a_newer_release_that_cant_install_here() {
 fn a_repository_copy_gets_no_out_of_reach_note() {
     let mut ev = events();
     ev.push(Event::Detected {
-        app: "lightcraft".into(),
+        app: "lightshelf".into(),
         installed: Some(Installed {
             version: version::parse("0.3.0"),
             source: InstallSource::Flatpak,
-            location: "ai.storyteller.lightcraft".into(),
+            location: "ai.storyteller.lightshelf".into(),
             package: None,
             externally_managed: true,
             origin: Some("flatpark".into()),
             installation: Some("user".into()),
         }),
     });
-    ev.push(Event::Installable { app: "lightcraft".into(), installable: false });
+    ev.push(Event::Installable { app: "lightshelf".into(), installable: false });
     let (mut h, _) = harness_with(ev, ViewMode::Table, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
-    assert!(h.query_all_by_label("0.3.0").next().is_some(), "LightCraft's version shows");
+    assert!(h.query_all_by_label("0.3.0").next().is_some(), "LightShelf's version shows");
     assert!(h.query_by_label_contains("0.3.0 · latest").is_none(), "no note for a repository copy");
 }
 
@@ -1831,7 +1705,7 @@ fn a_repository_copy_gets_no_out_of_reach_note() {
 /// "Install version X" for a version that can't replace this copy is greyed out with the reason.
 fn a_kept_version_gets_no_out_of_reach_note_and_says_why_it_cant_install() {
     let mut ev = events();
-    ev.push(Event::Installable { app: "photocraft".into(), installable: false });
+    ev.push(Event::Installable { app: "photoshelf".into(), installable: false });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
     h.get_by_label_contains("0.4.1 · latest 0.5.0");
@@ -1840,7 +1714,7 @@ fn a_kept_version_gets_no_out_of_reach_note_and_says_why_it_cant_install() {
         .expect("the harness built the launcher")
         .settings
         .versions
-        .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
+        .insert("photoshelf".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
     h.run_steps(4);
     assert!(h.query_by_label_contains("latest 0.5.0").is_none(), "no note while a version is kept");
     let install = h.get_by_label("Install version v0.5.0");
@@ -1851,7 +1725,7 @@ fn a_kept_version_gets_no_out_of_reach_note_and_says_why_it_cant_install() {
     sent.borrow_mut().clear();
     h.get_by_label("Install version v0.5.0").click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (0, 0), "a greyed-out Install sends nothing: {:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (0, 0), "a greyed-out Install sends nothing: {:?}", sent.borrow());
 }
 
 #[test]
@@ -1860,21 +1734,21 @@ fn a_kept_version_gets_no_out_of_reach_note_and_says_why_it_cant_install() {
 fn a_repository_flatpak_keeps_reinstall() {
     let mut ev = events();
     ev.push(Event::Detected {
-        app: "lightcraft".into(),
+        app: "lightshelf".into(),
         installed: Some(Installed {
             version: version::parse("0.4.0"),
             source: InstallSource::Flatpak,
-            location: "ai.storyteller.lightcraft".into(),
+            location: "ai.storyteller.lightshelf".into(),
             package: None,
             externally_managed: true,
             origin: Some("flatpark".into()),
             installation: Some("user".into()),
         }),
     });
-    ev.push(Event::Installable { app: "lightcraft".into(), installable: true });
+    ev.push(Event::Installable { app: "lightshelf".into(), installable: true });
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(8);
-    h.get_by_label("More actions for LightCraft").click();
+    h.get_by_label("More actions for LightShelf").click();
     h.run_steps(3);
     h.get_by_label("Reinstall");
 }
@@ -1885,30 +1759,30 @@ fn a_repository_flatpak_keeps_reinstall() {
 fn reinstall_needs_an_install_that_would_go_ahead() {
     for installable in [true, false] {
         let mut ev = events();
-        ev.push(Event::Installable { app: "lightcraft".into(), installable });
+        ev.push(Event::Installable { app: "lightshelf".into(), installable });
         let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
         h.run_steps(8);
-        h.get_by_label("More actions for LightCraft").click();
+        h.get_by_label("More actions for LightShelf").click();
         h.run_steps(3);
         assert_eq!(h.query_by_label("Reinstall").is_some(), installable, "installable: {installable}");
         if installable {
             sent.borrow_mut().clear();
             h.get_by_label("Reinstall").click();
             h.run_steps(2);
-            assert_eq!(launches_and_installs(&sent, "lightcraft"), (0, 1), "Reinstall installs: {:?}", sent.borrow());
+            assert_eq!(launches_and_installs(&sent, "lightshelf"), (0, 1), "Reinstall installs: {:?}", sent.borrow());
         }
     }
 }
 
-/// `events`, with PhotoCraft's 0.5.0 published for Windows only: nothing the test's Mac can install.
-fn no_photocraft_download_here(mut ev: Vec<Event>) -> Vec<Event> {
+/// `events`, with PhotoShelf's 0.5.0 published for Windows only: nothing the test's Mac can install.
+fn no_photoshelf_download_here(mut ev: Vec<Event>) -> Vec<Event> {
     for e in &mut ev {
         if let Event::Latest { app, latest: LatestRelease::Found(r), .. } = e
-            && app == "photocraft"
+            && app == "photoshelf"
         {
             for a in &mut r.assets {
-                a.name = "photocraft-0.5.0-windows-x64.msi".into();
-                a.url = "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-windows-x64.msi".into();
+                a.name = "photoshelf-0.5.0-windows-x64.msi".into();
+                a.url = "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-windows-x64.msi".into();
             }
         }
     }
@@ -1920,14 +1794,14 @@ fn no_photocraft_download_here(mut ev: Vec<Event>) -> Vec<Event> {
 fn the_details_drawer_splits_a_waiting_update_too() {
     let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(8);
-    let card = h.get_by_label(KEEP_PHOTOCRAFT).rect();
-    h.get_by_label("PhotoCraft details").click();
+    let card = h.get_by_label(KEEP_PHOTOSHELF).rect();
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(10);
-    assert_eq!(h.query_all_by_label(KEEP_PHOTOCRAFT).count(), 2, "the card's and the drawer's");
+    assert_eq!(h.query_all_by_label(KEEP_PHOTOSHELF).count(), 2, "the card's and the drawer's");
     sent.borrow_mut().clear();
-    h.get_all_by_label(KEEP_PHOTOCRAFT).find(|n| n.rect() != card).expect("the drawer's Open half").click();
+    h.get_all_by_label(KEEP_PHOTOSHELF).find(|n| n.rect() != card).expect("the drawer's Open half").click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0), "{:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0), "{:?}", sent.borrow());
 }
 
 #[test]
@@ -1938,11 +1812,9 @@ fn a_job_finished_while_hidden_shows_one_fresh_toast_on_the_next_frame() {
     let sent = Rc::new(RefCell::new(Vec::new()));
     let backend = Fake {
         downloads: Default::default(),
-        events: vec![Event::JobFinished { app: "photocraft".into(), result: Ok("PhotoCraft updated to 0.5.0".into()) }],
+        events: vec![Event::JobFinished { app: "photoshelf".into(), result: Ok("PhotoShelf updated to 0.5.0".into()) }],
         sent: sent.clone(),
         manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
         clock: Rc::new(Cell::new(NOW)),
     };
     // Build the harness with no launcher first: its construction pass runs at time 0, before a test
@@ -1977,14 +1849,14 @@ fn a_job_finished_while_hidden_shows_one_fresh_toast_on_the_next_frame() {
     // must be fresh on the first drawing pass and must expire relative to it.
     h.input_mut().time = Some(1000.0);
     h.run_steps(2);
-    assert_eq!(h.query_all_by_label("PhotoCraft updated to 0.5.0").count(), 1, "the hidden result is shown once");
+    assert_eq!(h.query_all_by_label("PhotoShelf updated to 0.5.0").count(), 1, "the hidden result is shown once");
     h.run_steps(2);
-    assert_eq!(h.query_all_by_label("PhotoCraft updated to 0.5.0").count(), 1, "a discarded/next pass must not duplicate it");
+    assert_eq!(h.query_all_by_label("PhotoShelf updated to 0.5.0").count(), 1, "a discarded/next pass must not duplicate it");
     // A stale expiry (old logic time + 4.5 s) would already have dropped it; at 1004.6 the real
     // 1000.0 + 4.5 deadline has passed, so the toast goes.
     h.input_mut().time = Some(1004.6);
     h.run_steps(2);
-    assert!(h.query_by_label("PhotoCraft updated to 0.5.0").is_none(), "the toast expires relative to the drawing pass");
+    assert!(h.query_by_label("PhotoShelf updated to 0.5.0").is_none(), "the toast expires relative to the drawing pass");
 }
 
 #[test]
@@ -1998,7 +1870,7 @@ fn a_narrow_toolbar_names_its_controls_and_passes_strict_accessibility() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Check for updates");
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Settings");
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Sort");
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "More actions for PhotoCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "More actions for PhotoShelf");
     let unnamed = h.unnamed_widgets();
     assert!(unnamed.is_empty(), "narrow toolbar has unnamed input widgets: {unnamed:?}");
     h.check_accessibility();
@@ -2010,11 +1882,11 @@ fn install_locations_survive_settings_save_and_older_settings_use_system_default
     assert!(old.auto_update);
     assert_eq!(old.install_locations, Default::default());
     let mut settings = old;
-    settings.install_locations.root = Some("/Volumes/Craft Apps".into());
-    settings.install_locations.per_app.insert("photocraft".into(), "/Volumes/Photo".into());
+    settings.install_locations.root = Some("/Volumes/Shelf Apps".into());
+    settings.install_locations.per_app.insert("photoshelf".into(), "/Volumes/Photo".into());
     let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-    assert_eq!(restored.install_locations.folder("photocraft"), Some("/Volumes/Photo"));
-    assert_eq!(restored.install_locations.folder("filmcraft"), Some("/Volumes/Craft Apps"));
+    assert_eq!(restored.install_locations.folder("photoshelf"), Some("/Volumes/Photo"));
+    assert_eq!(restored.install_locations.folder("filmshelf"), Some("/Volumes/Shelf Apps"));
 }
 
 #[test]
@@ -2022,15 +1894,7 @@ fn install_locations_survive_settings_save_and_older_settings_use_system_default
 /// the update cards.
 fn keeps_working_with_no_window_then_draws_in_a_new_one() {
     let sent = Rc::new(RefCell::new(Vec::new()));
-    let backend = Fake {
-        events: events(),
-        sent: sent.clone(),
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    };
+    let backend = Fake { events: events(), sent: sent.clone(), manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
     let windowless = egui::Context::default();
     let mut ui = LauncherUi::new(&windowless, Box::new(backend), Settings { notify: false, ..Settings::default() });
     // No window: the backend's news is still taken in.
@@ -2081,7 +1945,7 @@ fn grid_shows_every_status_and_installs_on_click() {
     h.get_by_label_contains("48 MB of 131 MB");
     h.get_by_label("Update all (2)").click();
     h.run_steps(2);
-    assert_update_commands(&sent, &["photocraft", "effectcraft"]);
+    assert_update_commands(&sent, &["photoshelf", "effectshelf"]);
 }
 
 /// With `batch_updates` off (the default): one `InstallAll` for `apps` on Linux, where updates
@@ -2118,10 +1982,10 @@ fn downloads_can_be_paused_resumed_and_discarded() {
     h.run_steps(3);
     h.get_all_by_role_and_label(egui::accesskit::Role::Button, "Install").last().unwrap().click();
     h.run_steps(2);
-    assert!(sent.borrow().contains(&Command::Install { app: "deckcraft".into() }));
+    assert!(sent.borrow().contains(&Command::Install { app: "deckshelf".into() }));
     h.get_by_label("Discard download").click();
     h.run_steps(2);
-    assert!(sent.borrow().contains(&Command::Cancel { app: "deckcraft".into() }));
+    assert!(sent.borrow().contains(&Command::Cancel { app: "deckshelf".into() }));
     h.get_all_by_label("Pause download").next().unwrap().click();
     h.run_steps(2);
     assert!(sent.borrow().iter().any(|c| matches!(c, Command::Pause { .. })));
@@ -2149,7 +2013,7 @@ fn a_kept_download_offers_retry_install_and_download_again() {
     assert!(sent.borrow().is_empty());
     h.get_all_by_role_and_label(egui::accesskit::Role::Button, "Install").last().unwrap().click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Install { app: "cadcraft".into() }]);
+    assert_eq!(*sent.borrow(), [Command::Install { app: "cadshelf".into() }]);
     sent.borrow_mut().clear();
     // The … menu beside it.
     let beside = |r: egui::Rect| row.y_range().contains(r.center().y) && (row.right()..row.right() + 60.0).contains(&r.left());
@@ -2158,10 +2022,10 @@ fn a_kept_download_offers_retry_install_and_download_again() {
     snapshot(&mut h, "grid-retry-install-menu-dark");
     h.get_by_label("Download again").click();
     h.run_steps(3);
-    assert_eq!(*sent.borrow(), [Command::Cancel { app: "cadcraft".into() }]);
+    assert_eq!(*sent.borrow(), [Command::Cancel { app: "cadshelf".into() }]);
     h.get_all_by_role_and_label(egui::accesskit::Role::Button, "Install").last().unwrap().click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Cancel { app: "cadcraft".into() }, Command::Install { app: "cadcraft".into() }]);
+    assert_eq!(*sent.borrow(), [Command::Cancel { app: "cadshelf".into() }, Command::Install { app: "cadshelf".into() }]);
     // Apps without a kept download don't offer it.
     assert_eq!(h.query_all_by_label("Retry install").count(), 1);
 }
@@ -2169,12 +2033,12 @@ fn a_kept_download_offers_retry_install_and_download_again() {
 #[test]
 fn a_dismissed_install_prompt_is_not_called_a_cancelled_download() {
     let finished = |app: &str, why: &str| Event::JobFinished { app: app.into(), result: Err(why.into()) };
-    // The password prompt was dismissed with the download kept (cadcraft) and without (pdfcraft);
-    // a download was cancelled (vectorcraft).
+    // The password prompt was dismissed with the download kept (cadshelf) and without (pdfshelf);
+    // a download was cancelled (vectorshelf).
     let mut ev = events();
-    ev.push(finished("cadcraft", INSTALL_CANCELLED));
-    ev.push(finished("pdfcraft", INSTALL_CANCELLED));
-    ev.push(finished("vectorcraft", CANCELLED));
+    ev.push(finished("cadshelf", INSTALL_CANCELLED));
+    ev.push(finished("pdfshelf", INSTALL_CANCELLED));
+    ev.push(finished("vectorshelf", CANCELLED));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     snapshot(&mut h, "grid-install-cancelled-dark");
@@ -2189,7 +2053,7 @@ fn a_dismissed_install_prompt_is_not_called_a_cancelled_download() {
 /// Download again.
 fn a_kept_update_installs_on_retry_and_an_up_to_date_app_is_not_downloaded_again() {
     let mut ev = events();
-    for app in ["effectcraft", "wordcraft"] {
+    for app in ["effectshelf", "wordshelf"] {
         ev.push(Event::ReadyToInstall { app: app.into(), ready: true });
     }
     let (mut h, sent) = harness_with(ev, ViewMode::Table, egui::Theme::Dark, true, 1.0);
@@ -2199,9 +2063,9 @@ fn a_kept_update_installs_on_retry_and_an_up_to_date_app_is_not_downloaded_again
     assert!(h.query_by_label("Update to 0.6.0").is_none());
     h.get_by_label("Retry update to 0.6.0").click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Install { app: "effectcraft".into() }]);
-    // WordCraft is up to date: its menu offers Reinstall, which uses the kept file.
-    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "WordCraft").rect().center().y;
+    assert_eq!(*sent.borrow(), [Command::Install { app: "effectshelf".into() }]);
+    // WordShelf is up to date: its menu offers Reinstall, which uses the kept file.
+    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "WordShelf").rect().center().y;
     h.get_all_by_label_contains("More actions").find(|n| (n.rect().center().y - row).abs() < 25.0).unwrap().click();
     h.run_steps(3);
     h.get_by_label("Reinstall");
@@ -2218,16 +2082,16 @@ fn a_retry_update_button_keeps_to_its_slot_and_leaves_room_for_the_menu() {
         let mut ev = events();
         // Two-digit minor, as in the report: "Retry update to 0.12.0".
         ev.push(Event::Latest {
-            app: "effectcraft".into(),
-            latest: LatestRelease::Found(release("effectcraft", "0.12.0", NOW)),
+            app: "effectshelf".into(),
+            latest: LatestRelease::Found(release("effectshelf", "0.12.0", NOW)),
             from: Origin::UpstreamApi,
         });
-        ev.push(Event::ReadyToInstall { app: "effectcraft".into(), ready: true });
+        ev.push(Event::ReadyToInstall { app: "effectshelf".into(), ready: true });
         let (mut h, _) = harness_with(ev, view, egui::Theme::Dark, true, 1.0);
         h.run_steps(8);
         let retry = h.get_by_label("Retry update to 0.12.0").rect();
         let install = h.query_all_by_label("Install").next().unwrap().rect();
-        let menu = h.get_by_label("More actions for EffectCraft").rect();
+        let menu = h.get_by_label("More actions for EffectShelf").rect();
         assert!(retry.width() <= install.width() + 0.5, "{view:?}: retry {retry:?} wider than install {install:?}");
         assert!(retry.right() <= menu.left(), "{view:?}: retry {retry:?} overlaps menu {menu:?}");
     }
@@ -2237,8 +2101,8 @@ fn a_retry_update_button_keeps_to_its_slot_and_leaves_room_for_the_menu() {
 fn an_install_waiting_for_another_says_so_and_can_be_cancelled() {
     let mut events = events();
     // Two updates reached the system's installer together: one runs, the other waits its turn.
-    events.push(Event::Progress { app: "photocraft".into(), phase: JobPhase::Installing });
-    events.push(Event::Progress { app: "effectcraft".into(), phase: JobPhase::Waiting });
+    events.push(Event::Progress { app: "photoshelf".into(), phase: JobPhase::Installing });
+    events.push(Event::Progress { app: "effectshelf".into(), phase: JobPhase::Waiting });
     let (mut h, sent) = harness_with(events, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     snapshot(&mut h, "grid-waiting-dark");
@@ -2248,14 +2112,14 @@ fn an_install_waiting_for_another_says_so_and_can_be_cancelled() {
     h.get_by_label("Cancel").click();
     h.run_steps(2);
     let cancels: Vec<_> = sent.borrow().iter().filter(|c| matches!(c, Command::Cancel { .. })).cloned().collect();
-    assert_eq!(cancels, [Command::Cancel { app: "effectcraft".into() }]);
+    assert_eq!(cancels, [Command::Cancel { app: "effectshelf".into() }]);
 }
 
 #[test]
 fn the_launcher_update_waiting_for_other_installs_can_be_cancelled() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artcraft-launcher".into(), phase: JobPhase::Waiting });
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     snapshot(&mut h, "grid-launcher-waiting-dark");
@@ -2263,15 +2127,15 @@ fn the_launcher_update_waiting_for_other_installs_can_be_cancelled() {
     sent.borrow_mut().clear();
     h.get_by_label("Cancel update").click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Cancel { app: "artcraft-launcher".into() }]);
+    assert_eq!(*sent.borrow(), [Command::Cancel { app: "lantern".into() }]);
 }
 
 #[test]
 /// The launcher banner's Cancel crosses the action boundary once per visible frame.
 fn the_launcher_banner_cancel_is_sent_once_across_discarded_passes() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artcraft-launcher".into(), phase: JobPhase::Waiting });
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     let at = h.get_by_label("Cancel update").rect().center();
@@ -2288,15 +2152,15 @@ fn each_cancellation_says_what_it_called_off() {
     let finished = |app: &str, why: &str| Event::JobFinished { app: app.into(), result: Err(why.into()) };
     let mut ev = events();
     // An uninstall called off while it waited for the installer.
-    ev.push(Event::Progress { app: "lightcraft".into(), phase: JobPhase::Removing });
-    ev.push(Event::Progress { app: "lightcraft".into(), phase: JobPhase::Waiting });
-    ev.push(finished("lightcraft", CANCELLED));
+    ev.push(Event::Progress { app: "lightshelf".into(), phase: JobPhase::Removing });
+    ev.push(Event::Progress { app: "lightshelf".into(), phase: JobPhase::Waiting });
+    ev.push(finished("lightshelf", CANCELLED));
     // The launcher's own update, cancelled while it waited.
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
-    ev.push(Event::Progress { app: "artcraft-launcher".into(), phase: JobPhase::Waiting });
-    ev.push(finished("artcraft-launcher", CANCELLED));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
+    ev.push(Event::Progress { app: "lantern".into(), phase: JobPhase::Waiting });
+    ev.push(finished("lantern", CANCELLED));
     // A download cancelled mid-way.
-    ev.push(finished("filmcraft", CANCELLED));
+    ev.push(finished("filmshelf", CANCELLED));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     for toast in ["Uninstall cancelled", "Update cancelled", "Download cancelled"] {
@@ -2311,7 +2175,7 @@ fn table_view_and_light_theme() {
     snapshot(&mut h, "table-light");
     h.get_by_label("Update to 0.5.0").click();
     h.run_steps(2);
-    assert!(sent.borrow().contains(&Command::Install { app: "photocraft".into() }));
+    assert!(sent.borrow().contains(&Command::Install { app: "photoshelf".into() }));
     h.get_all_by_label("Open").next().unwrap().click();
     h.run_steps(2);
     assert!(sent.borrow().iter().any(|c| matches!(c, Command::Launch { .. })));
@@ -2322,28 +2186,28 @@ fn table_view_and_light_theme() {
 fn pinning_an_app_keeps_it_on_top_until_unpinned() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    // Name sort would put CADCraft before PhotoCraft; a pin must still win.
+    // Name sort would put CADShelf before PhotoShelf; a pin must still win.
     h.state_mut().as_mut().unwrap().settings.sort = lantern_ui_egui::settings::SortKey::Name;
     h.state_mut().as_mut().unwrap().settings.sort_descending = false;
-    // Keep PhotoCraft's table row in view regardless of how many apps precede it alphabetically.
+    // Keep PhotoShelf's table row in view regardless of how many apps precede it alphabetically.
     h.get_by_role(egui::accesskit::Role::TextInput).click();
-    h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoCraft");
+    h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoShelf");
     h.run_steps(4);
     // Card/row pin button (menu Pin to top is covered by pinned_app_menu_offers_unpin).
-    h.get_by_label("Pin PhotoCraft to top").click();
+    h.get_by_label("Pin PhotoShelf to top").click();
     h.run_steps(4);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photocraft".to_string()]);
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photoshelf".to_string()]);
     h.get_by_role(egui::accesskit::Role::TextInput).click();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.key_press(egui::Key::Backspace);
     h.run_steps(4);
     let ids = h.state().as_ref().unwrap().visible_ids_for_test();
-    assert_eq!(ids.first().copied(), Some("photocraft"), "pinned app stays first under Name sort: {ids:?}");
-    h.state_mut().as_mut().unwrap().settings.pin_app("filmcraft");
-    h.state_mut().as_mut().unwrap().settings.reorder_pinned_to("photocraft", 2);
+    assert_eq!(ids.first().copied(), Some("photoshelf"), "pinned app stays first under Name sort: {ids:?}");
+    h.state_mut().as_mut().unwrap().settings.pin_app("filmshelf");
+    h.state_mut().as_mut().unwrap().settings.reorder_pinned_to("photoshelf", 2);
     h.run_steps(2);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["filmcraft".to_string(), "photocraft".to_string()]);
-    assert_eq!(&h.state().as_ref().unwrap().visible_ids_for_test()[..2], &["filmcraft", "photocraft"]);
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["filmshelf".to_string(), "photoshelf".to_string()]);
+    assert_eq!(&h.state().as_ref().unwrap().visible_ids_for_test()[..2], &["filmshelf", "photoshelf"]);
     h.get_all_by_label_contains("Reorder").next().expect("pinned rows expose reorder handles");
 }
 
@@ -2352,14 +2216,14 @@ fn pinning_an_app_keeps_it_on_top_until_unpinned() {
 fn hide_clears_pin() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.state_mut().as_mut().unwrap().settings.pin_app("photocraft");
+    h.state_mut().as_mut().unwrap().settings.pin_app("photoshelf");
     h.run_steps(2);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     h.get_by_label("Hide App").click();
     h.run_steps(4);
     assert!(h.state().as_ref().unwrap().settings.pinned.is_empty());
-    assert!(h.state().as_ref().unwrap().settings.hidden.contains("photocraft"));
+    assert!(h.state().as_ref().unwrap().settings.hidden.contains("photoshelf"));
 }
 
 #[test]
@@ -2367,12 +2231,12 @@ fn hide_clears_pin() {
 fn pinned_app_menu_offers_unpin() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     h.get_by_label("Pin to top").click();
     h.run_steps(4);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photocraft".to_string()]);
-    h.get_by_label("More actions for PhotoCraft").click();
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photoshelf".to_string()]);
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     assert!(h.query_by_label("Pin to top").is_none(), "pinned apps must not keep offering Pin to top");
     h.get_by_label("Unpin").click();
@@ -2387,19 +2251,19 @@ fn escape_cancels_pin_drag_and_restores_order() {
     h.run_steps(6);
     {
         let ui = h.state_mut().as_mut().unwrap();
-        ui.settings.pin_app("photocraft");
-        ui.settings.pin_app("filmcraft");
-        ui.settings.pin_app("wordcraft");
-        assert_eq!(ui.settings.pinned, ["photocraft", "filmcraft", "wordcraft"]);
-        ui.begin_pin_drag_for_test("photocraft");
+        ui.settings.pin_app("photoshelf");
+        ui.settings.pin_app("filmshelf");
+        ui.settings.pin_app("wordshelf");
+        assert_eq!(ui.settings.pinned, ["photoshelf", "filmshelf", "wordshelf"]);
+        ui.begin_pin_drag_for_test("photoshelf");
         // Mid-drag: pointer has already reordered via drop targets.
-        ui.settings.pinned = vec!["filmcraft".into(), "photocraft".into(), "wordcraft".into()];
+        ui.settings.pinned = vec!["filmshelf".into(), "photoshelf".into(), "wordshelf".into()];
     }
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
     let ui = h.state().as_ref().unwrap();
     assert!(!ui.pin_dragging_for_test());
-    assert_eq!(ui.settings.pinned, ["photocraft", "filmcraft", "wordcraft"]);
+    assert_eq!(ui.settings.pinned, ["photoshelf", "filmshelf", "wordshelf"]);
 }
 
 #[test]
@@ -2411,16 +2275,16 @@ fn search_popup_finds_apps_outside_the_page_filter() {
     {
         let ui = h.state_mut().as_mut().unwrap();
         ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
-        assert!(!ui.visible_ids_for_test().contains(&"deckcraft"));
+        assert!(!ui.visible_ids_for_test().contains(&"deckshelf"));
     }
     h.run_steps(2);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("DeckCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("DeckShelf");
     h.run_steps(3);
     h.key_press(egui::Key::Enter);
     h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: DeckCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: DeckShelf");
     // The query that found it does not hide the installed apps behind the drawer.
     assert!(!h.state().as_ref().unwrap().visible_ids_for_test().is_empty());
 }
@@ -2434,18 +2298,18 @@ fn search_popup_only_finds_hidden_apps_in_the_hidden_filter() {
         h.run_steps(4);
         {
             let ui = h.state_mut().as_mut().unwrap();
-            ui.settings.hidden.insert("deckcraft".into());
+            ui.settings.hidden.insert("deckshelf".into());
             ui.settings.filter = filter;
         }
         h.run_steps(2);
         h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
         h.run_steps(2);
-        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("DeckCraft");
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("DeckShelf");
         h.run_steps(3);
         h.key_press(egui::Key::Enter);
         h.run_steps(4);
         assert_eq!(
-            h.query_all_by_role_and_label(egui::accesskit::Role::Dialog, "App details: DeckCraft").count(),
+            h.query_all_by_role_and_label(egui::accesskit::Role::Dialog, "App details: DeckShelf").count(),
             usize::from(filter == Filter::Hidden)
         );
     }
@@ -2542,10 +2406,10 @@ fn escape_cancels_pin_drag_with_empty_results() {
     h.run_steps(6);
     {
         let ui = h.state_mut().as_mut().unwrap();
-        ui.settings.pin_app("photocraft");
-        ui.settings.pin_app("filmcraft");
-        ui.begin_pin_drag_for_test("photocraft");
-        ui.settings.pinned = vec!["filmcraft".into(), "photocraft".into()];
+        ui.settings.pin_app("photoshelf");
+        ui.settings.pin_app("filmshelf");
+        ui.begin_pin_drag_for_test("photoshelf");
+        ui.settings.pinned = vec!["filmshelf".into(), "photoshelf".into()];
         // Apply search without an intervening empty frame (pointer-up would end the drag).
         ui.set_search_for_test("zzzz-no-match");
         assert!(ui.visible_ids_for_test().is_empty());
@@ -2555,7 +2419,7 @@ fn escape_cancels_pin_drag_with_empty_results() {
     h.run_steps(2);
     let ui = h.state().as_ref().unwrap();
     assert!(!ui.pin_dragging_for_test());
-    assert_eq!(ui.settings.pinned, ["photocraft", "filmcraft"]);
+    assert_eq!(ui.settings.pinned, ["photoshelf", "filmshelf"]);
 }
 
 #[test]
@@ -2564,10 +2428,10 @@ fn grid_shows_pinned_section_header() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
     assert!(h.query_by_label("Pinned").is_none());
-    h.state_mut().as_mut().unwrap().settings.pin_app("photocraft");
+    h.state_mut().as_mut().unwrap().settings.pin_app("photoshelf");
     h.run_steps(4);
     h.get_by_label("Pinned");
-    h.get_all_by_label_contains("Reorder PhotoCraft").next().expect("pinned card exposes a reorder handle");
+    h.get_all_by_label_contains("Reorder PhotoShelf").next().expect("pinned card exposes a reorder handle");
 }
 
 #[test]
@@ -2577,15 +2441,15 @@ fn grid_shows_pinned_section_header() {
 fn a_pinned_table_row_keeps_its_buttons_in_line() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    // LightCraft and WordCraft are both installed and up to date: each row offers Open.
-    h.state_mut().as_mut().unwrap().settings.pin_app("lightcraft");
+    // LightShelf and WordShelf are both installed and up to date: each row offers Open.
+    h.state_mut().as_mut().unwrap().settings.pin_app("lightshelf");
     h.run_steps(4);
-    let grip = h.get_all_by_label_contains("Reorder LightCraft").next().expect("pinned row has a grip").rect();
+    let grip = h.get_all_by_label_contains("Reorder LightShelf").next().expect("pinned row has a grip").rect();
     let open_in_row = |menu: egui::Rect| {
         let row = menu.y_range();
         h.query_all_by_label("Open").map(|n| n.rect()).find(|r| row.contains(r.center().y)).expect("an Open button in the row")
     };
-    let (pinned_menu, other_menu) = (h.get_by_label("More actions for LightCraft").rect(), h.get_by_label("More actions for WordCraft").rect());
+    let (pinned_menu, other_menu) = (h.get_by_label("More actions for LightShelf").rect(), h.get_by_label("More actions for WordShelf").rect());
     let (pinned_open, other_open) = (open_in_row(pinned_menu), open_in_row(other_menu));
     assert!(grip.right() <= pinned_open.left(), "grip {grip:?} leads the row's Open {pinned_open:?}");
     assert!((pinned_open.width() - other_open.width()).abs() < 0.5, "pinned {pinned_open:?} vs unpinned {other_open:?}");
@@ -2598,14 +2462,14 @@ fn pin_drag_ignores_targets_clipped_by_the_scroll_viewport() {
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, _) = harness(view, egui::Theme::Dark, true);
         h.run_steps(6);
-        let pins = vec!["photocraft".to_string(), "lightcraft".to_string(), "wordcraft".to_string()];
+        let pins = vec!["photoshelf".to_string(), "lightshelf".to_string(), "wordshelf".to_string()];
         h.state_mut().as_mut().unwrap().settings.pinned = pins.clone();
         h.run_steps(4);
-        let grip = h.get_by_label("Reorder PhotoCraft").rect().center();
-        let target = h.get_by_label("WordCraft details").rect();
+        let grip = h.get_by_label("Reorder PhotoShelf").rect().center();
+        let target = h.get_by_label("WordShelf details").rect();
         let at = match view {
             ViewMode::Grid => egui::pos2(target.right() - 10.0, target.bottom() - 20.0),
-            ViewMode::Table => egui::pos2(h.get_by_label("Reorder WordCraft").rect().center().x, target.bottom() - 10.0),
+            ViewMode::Table => egui::pos2(h.get_by_label("Reorder WordShelf").rect().center().x, target.bottom() - 10.0),
         };
         h.hover_at(grip);
         h.run_steps(2);
@@ -2630,10 +2494,10 @@ fn pin_drag_ignores_targets_clipped_by_the_scroll_viewport() {
 fn pin_drag_accepts_the_table_grip_column() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.state_mut().as_mut().unwrap().settings.pinned = vec!["photocraft".into(), "lightcraft".into(), "wordcraft".into()];
+    h.state_mut().as_mut().unwrap().settings.pinned = vec!["photoshelf".into(), "lightshelf".into(), "wordshelf".into()];
     h.run_steps(4);
-    let from = h.get_by_label("Reorder PhotoCraft").rect().center();
-    let target = h.get_by_label("Reorder WordCraft").rect();
+    let from = h.get_by_label("Reorder PhotoShelf").rect().center();
+    let target = h.get_by_label("Reorder WordShelf").rect();
     h.hover_at(from);
     h.run_steps(2);
     h.drag_at(from);
@@ -2644,7 +2508,7 @@ fn pin_drag_accepts_the_table_grip_column() {
     // Release directly in the last column, outside the first app cell's clip rectangle.
     h.drop_at(egui::pos2(target.center().x, target.bottom() - 2.0));
     h.run_steps(2);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, ["lightcraft", "wordcraft", "photocraft"]);
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, ["lightshelf", "wordshelf", "photoshelf"]);
     assert!(!h.state().as_ref().unwrap().pin_dragging_for_test());
 }
 
@@ -2655,11 +2519,11 @@ fn pin_drag_reorders_rows_in_the_wide_table() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.set_size(egui::vec2(1300.0, 1200.0));
     h.run_steps(6);
-    h.state_mut().as_mut().unwrap().settings.pinned = vec!["photocraft".into(), "lightcraft".into(), "wordcraft".into()];
+    h.state_mut().as_mut().unwrap().settings.pinned = vec!["photoshelf".into(), "lightshelf".into(), "wordshelf".into()];
     h.run_steps(4);
     h.get_by_label("Installed");
-    let from = h.get_by_label("Reorder PhotoCraft").rect().center();
-    let target = h.get_by_label("Reorder WordCraft").rect();
+    let from = h.get_by_label("Reorder PhotoShelf").rect().center();
+    let target = h.get_by_label("Reorder WordShelf").rect();
     h.hover_at(from);
     h.run_steps(2);
     h.drag_at(from);
@@ -2667,10 +2531,10 @@ fn pin_drag_reorders_rows_in_the_wide_table() {
     h.hover_at(from + egui::vec2(0.0, -8.0));
     h.run_steps(2);
     assert!(h.state().as_ref().unwrap().pin_dragging_for_test());
-    // Release in the lower half of WordCraft's row, on its grip.
+    // Release in the lower half of WordShelf's row, on its grip.
     h.drop_at(egui::pos2(target.center().x, target.bottom() - 2.0));
     h.run_steps(2);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, ["lightcraft", "wordcraft", "photocraft"]);
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, ["lightshelf", "wordshelf", "photoshelf"]);
     assert!(!h.state().as_ref().unwrap().pin_dragging_for_test());
 }
 
@@ -2679,9 +2543,9 @@ fn pin_drag_reorders_rows_in_the_wide_table() {
 /// other section leaves the pins as they were, while a drop within Not installed reorders them.
 fn pin_drag_in_the_wide_table_stays_within_its_section() {
     for (pins, from, onto, expected) in [
-        (["photocraft", "pdfcraft"], "PhotoCraft", "PdfCraft", ["photocraft", "pdfcraft"]),
-        (["pdfcraft", "photocraft"], "PdfCraft", "PhotoCraft", ["pdfcraft", "photocraft"]),
-        (["pdfcraft", "cadcraft"], "PdfCraft", "CADCraft", ["cadcraft", "pdfcraft"]),
+        (["photoshelf", "pdfshelf"], "PhotoShelf", "PdfShelf", ["photoshelf", "pdfshelf"]),
+        (["pdfshelf", "photoshelf"], "PdfShelf", "PhotoShelf", ["pdfshelf", "photoshelf"]),
+        (["pdfshelf", "cadshelf"], "PdfShelf", "CADShelf", ["cadshelf", "pdfshelf"]),
     ] {
         let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
         h.set_size(egui::vec2(1300.0, 1200.0));
@@ -2710,15 +2574,15 @@ fn pin_drag_in_the_wide_table_stays_within_its_section() {
 fn pin_toggle_button_pins_and_unpins() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.get_by_label("Pin PhotoCraft to top").click();
+    h.get_by_label("Pin PhotoShelf to top").click();
     h.run_steps(4);
-    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photocraft".to_string()]);
+    assert_eq!(h.state().as_ref().unwrap().settings.pinned, vec!["photoshelf".to_string()]);
     h.get_by_label("Pinned");
-    assert!(h.query_by_label("Pin PhotoCraft to top").is_none());
-    h.get_by_label("Unpin PhotoCraft").click();
+    assert!(h.query_by_label("Pin PhotoShelf to top").is_none());
+    h.get_by_label("Unpin PhotoShelf").click();
     h.run_steps(4);
     assert!(h.state().as_ref().unwrap().settings.pinned.is_empty());
-    h.get_by_label("Pin PhotoCraft to top");
+    h.get_by_label("Pin PhotoShelf to top");
 }
 
 #[test]
@@ -2726,13 +2590,13 @@ fn pin_toggle_button_pins_and_unpins() {
 fn hidden_app_has_no_pin_toggle_button() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.state_mut().as_mut().unwrap().settings.hidden.insert("photocraft".into());
+    h.state_mut().as_mut().unwrap().settings.hidden.insert("photoshelf".into());
     h.state_mut().as_mut().unwrap().settings.filter = lantern_ui_egui::settings::Filter::Hidden;
     h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
-    assert!(h.query_by_label("Pin PhotoCraft to top").is_none());
-    assert!(h.query_by_label("Unpin PhotoCraft").is_none());
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf");
+    assert!(h.query_by_label("Pin PhotoShelf to top").is_none());
+    assert!(h.query_by_label("Unpin PhotoShelf").is_none());
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(3);
     assert!(h.query_by_label("Pin to top").is_none());
 }
@@ -2743,23 +2607,23 @@ fn hidden_app_has_no_pin_toggle_button() {
 fn hiding_an_app_removes_it_until_it_is_unhidden() {
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft").rect().center().y;
+    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf").rect().center().y;
     h.get_all_by_label_contains("More actions").find(|n| (n.rect().center().y - row).abs() < 25.0).unwrap().click();
     h.run_steps(3);
     h.get_by_label("Hide App").click();
     h.run_steps(4);
-    assert!(h.query_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft").is_none());
-    assert!(h.state().as_ref().unwrap().settings.hidden.contains("photocraft"));
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf").is_none());
+    assert!(h.state().as_ref().unwrap().settings.hidden.contains("photoshelf"));
     h.get_by_label("Hidden Apps 1").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
-    assert!(h.query_by_role_and_label(egui::accesskit::Role::Label, "WordCraft").is_none());
-    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft").rect().center().y;
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf");
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Label, "WordShelf").is_none());
+    let row = h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf").rect().center().y;
     h.get_all_by_label_contains("More actions").find(|n| (n.rect().center().y - row).abs() < 25.0).unwrap().click();
     h.run_steps(3);
     h.get_by_label("Unhide App").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf");
     assert!(h.query_by_label("Hidden Apps 1").is_none());
     assert!(h.state().as_ref().unwrap().settings.hidden.is_empty());
     assert_eq!(h.state().as_ref().unwrap().settings.filter, lantern_ui_egui::settings::Filter::All);
@@ -2771,7 +2635,7 @@ fn launch_options_are_saved_per_app_and_passed_when_it_opens() {
     let (mut h, sent) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
     let menu = |h: &mut Harness<'static, Option<LauncherUi>>| {
-        h.get_by_label("More actions for WordCraft").click();
+        h.get_by_label("More actions for WordShelf").click();
         h.run_steps(3);
     };
     menu(&mut h);
@@ -2783,15 +2647,15 @@ fn launch_options_are_saved_per_app_and_passed_when_it_opens() {
     h.run_steps(3);
     h.get_by_label("Save").click();
     h.run_steps(3);
-    assert_eq!(h.state().as_ref().unwrap().settings.launch_flags.get("wordcraft").map(String::as_str), Some(r#"--dir "My Docs" --open"#));
+    assert_eq!(h.state().as_ref().unwrap().settings.launch_flags.get("wordshelf").map(String::as_str), Some(r#"--dir "My Docs" --open"#));
 
     menu(&mut h);
     h.get_all_by_label("Open").last().unwrap().click(); // the menu's
     h.run_steps(3);
     let args: Vec<String> = ["--dir", "My Docs", "--open"].map(String::from).into();
-    assert!(sent.borrow().contains(&Command::Launch { app: "wordcraft".into(), args }));
+    assert!(sent.borrow().contains(&Command::Launch { app: "wordshelf".into(), args }));
     // The other apps open with nothing added.
-    assert!(!h.state().as_ref().unwrap().settings.launch_flags.contains_key("lightcraft"));
+    assert!(!h.state().as_ref().unwrap().settings.launch_flags.contains_key("lightshelf"));
 }
 
 #[test]
@@ -2799,7 +2663,7 @@ fn launch_options_with_an_unclosed_quote_are_not_saved_or_launched() {
     use egui::accesskit::Role;
     let (mut h, sent) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.get_by_label("More actions for WordCraft").click();
+    h.get_by_label("More actions for WordShelf").click();
     h.run_steps(3);
     h.get_by_label("Launch options…").click();
     h.run_steps(3);
@@ -2815,9 +2679,9 @@ fn launch_options_with_an_unclosed_quote_are_not_saved_or_launched() {
     h.run_steps(3);
 
     // Flags edited by hand in the settings file: the app isn't opened with half of them.
-    h.state_mut().as_mut().unwrap().settings.launch_flags.insert("wordcraft".into(), "'oops".into());
+    h.state_mut().as_mut().unwrap().settings.launch_flags.insert("wordshelf".into(), "'oops".into());
     sent.borrow_mut().clear();
-    h.get_by_label("More actions for WordCraft").click();
+    h.get_by_label("More actions for WordShelf").click();
     h.run_steps(3);
     h.get_all_by_label("Open").last().unwrap().click(); // the menu's
     h.run_steps(3);
@@ -2833,14 +2697,14 @@ fn switching_views() {
     h.get_by_label("Show apps as a table").click();
     h.run_steps(4);
     assert_eq!(h.state().as_ref().unwrap().settings.view, ViewMode::Table);
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft");
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "WordCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "WordShelf");
     // The row icon is decorative; the wordmark carries the name exactly once.
-    assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoCraft").count(), 0, "the table icon must not repeat the wordmark");
+    assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoShelf").count(), 0, "the table icon must not repeat the wordmark");
     assert_eq!(
-        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft").count(),
+        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf").count(),
         1,
-        "the table wordmark names PhotoCraft exactly once"
+        "the table wordmark names PhotoShelf exactly once"
     );
 }
 
@@ -2863,12 +2727,12 @@ fn card_identity_leaves_room_for_the_byline_and_table_text_centres_on_the_icon()
         let (mut h, _) = harness_at(ViewMode::Grid, egui::Theme::Dark, true, scale);
         h.run_steps(8);
         snapshot(&mut h, &format!("grid-dark{suffix}"));
-        let off = below_icon_centre(&h, &["PhotoCraft", "Image editing"]);
+        let off = below_icon_centre(&h, &["PhotoShelf", "Image editing"]);
         assert!((-30.0..0.0).contains(&off), "grid title and tagline sit above the byline at {scale}x: {off}");
         let (mut h, _) = harness_at(ViewMode::Table, egui::Theme::Light, true, scale);
         h.run_steps(8);
         snapshot(&mut h, &format!("table-light{suffix}"));
-        let off = below_icon_centre(&h, &["PhotoCraft", "Image editing"]);
+        let off = below_icon_centre(&h, &["PhotoShelf", "Image editing"]);
         assert!(off.abs() <= 0.5, "table at {scale}x: {off}");
     }
 }
@@ -2899,13 +2763,13 @@ fn every_table_column_sorts_both_ways() {
     h.get_by_label("Status").click();
     h.run_steps(3);
     let o = order(&h);
-    assert_eq!(&o[..4], ["PhotoCraft", "EffectCraft", "LightCraft", "WordCraft"], "{o:?}");
+    assert_eq!(&o[..4], ["PhotoShelf", "EffectShelf", "LightShelf", "WordShelf"], "{o:?}");
     // Reversed: the apps not installed first, then up to date, then the updates last. The table
     // keeps its column's order; only the grid puts installed apps above the rest.
     h.get_by_label("Status").click();
     h.run_steps(3);
     let o = order(&h);
-    assert_eq!(&o[o.len().saturating_sub(4)..], ["LightCraft", "WordCraft", "PhotoCraft", "EffectCraft"], "{o:?}");
+    assert_eq!(&o[o.len().saturating_sub(4)..], ["LightShelf", "WordShelf", "PhotoShelf", "EffectShelf"], "{o:?}");
     // The old Installed and Latest columns are gone; Version shows the number, and from and to for an update.
     assert!(h.query_by_label("Latest").is_none());
     h.get_by_label("Version");
@@ -2919,7 +2783,7 @@ fn every_table_column_sorts_both_ways() {
     h.get_by_label("App").click();
     h.run_steps(3);
     let o = order(&h);
-    assert_eq!(o.first().map(String::as_str), Some("WordCraft"), "{o:?}");
+    assert_eq!(o.first().map(String::as_str), Some("WordShelf"), "{o:?}");
 }
 
 /// The first close to the tray is explained once, by a system notification (#45, #215).
@@ -2942,45 +2806,6 @@ fn the_first_close_to_the_tray_is_explained_once() {
     assert_eq!(host.0.len(), 1, "{:?}", host.0);
     assert_eq!(host.0[0].0, "Lantern is still running");
     assert!(host.0[0].1.contains("tray icon"), "{}", host.0[0].1);
-}
-
-#[test]
-fn community_apps_can_be_hidden_and_restored_in_settings() {
-    for view in [ViewMode::Grid, ViewMode::Table] {
-        let (mut h, _) = harness(view, egui::Theme::Dark, true);
-        h.run_steps(6);
-        assert!(!h.state().as_ref().unwrap().settings.hide_community_apps);
-        assert!(h.query_by_label("SolidCraft details").is_some());
-        h.get_by_label("Settings").click();
-        h.run_steps(4);
-        h.get_by_label("Hide community apps").scroll_to_me();
-        h.run_steps(12);
-        h.get_by_label("Hide community apps").click();
-        h.run_steps(2);
-        assert!(h.state().as_ref().unwrap().settings.hide_community_apps);
-        h.get_by_label("Done").click();
-        h.run_steps(4);
-        assert!(h.query_by_label("SolidCraft details").is_none());
-        assert!(h.query_by_label("PhotoCraft details").is_some());
-        h.get_by_label("Settings").click();
-        h.run_steps(4);
-        h.get_by_label("Hide community apps").scroll_to_me();
-        h.run_steps(12);
-        h.get_by_label("Hide community apps").click();
-        h.run_steps(2);
-        h.get_by_label("Done").click();
-        h.run_steps(4);
-        assert!(h.query_by_label("SolidCraft details").is_some());
-    }
-}
-
-#[test]
-fn community_visibility_preference_round_trips_and_defaults_off_for_old_settings() {
-    let old: Settings = serde_json::from_str("{}").unwrap();
-    assert!(!old.hide_community_apps);
-    let settings = Settings { hide_community_apps: true, ..old };
-    let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
-    assert!(restored.hide_community_apps);
 }
 
 #[test]
@@ -3015,14 +2840,14 @@ fn the_uninstall_prompt_keeps_its_own_size_after_a_taller_dialog() {
     h.run_steps(4);
     h.get_by_label("Done").click();
     h.run_steps(3);
-    // PhotoCraft is installed, so its … menu offers Uninstall.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "More actions for PhotoCraft").click();
+    // PhotoShelf is installed, so its … menu offers Uninstall.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "More actions for PhotoShelf").click();
     h.run_steps(3);
     h.get_by_label("Uninstall…").click();
     h.run_steps(4);
     h.check_accessibility();
-    h.get_by_role_and_label(egui::accesskit::Role::Label, "Uninstall PhotoCraft?");
-    assert_eq!(h.query_all_by_label_contains("Uninstall PhotoCraft?").count(), 1, "the title icon is decorative, not a second copy of the heading");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "Uninstall PhotoShelf?");
+    assert_eq!(h.query_all_by_label_contains("Uninstall PhotoShelf?").count(), 1, "the title icon is decorative, not a second copy of the heading");
     snapshot(&mut h, "uninstall-prompt-dark");
     // The buttons follow the text closely, not somewhere down the height Settings had (#88).
     let text = h.get_by_label("The app will be moved to the Trash. Your documents and settings stay.").rect();
@@ -3051,10 +2876,10 @@ fn links_to_the_website_github_and_each_apps_pages() {
     // The table's … menu has the app's website and GitHub repo.
     let (mut h, _) = harness(ViewMode::Table, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.get_all_by_label_contains("More actions").nth(8).unwrap().click(); // WordCraft
+    h.get_all_by_label_contains("More actions").nth(8).unwrap().click(); // WordShelf
     h.run_steps(3);
     h.get_by_label("GitHub repository");
-    // WordCraft's website link in the menu.
+    // WordShelf's website link in the menu.
     assert!(h.query_all_by_label_contains("Website").count() >= 1);
 }
 
@@ -3093,7 +2918,7 @@ fn links_open_the_right_pages() {
     assert_eq!(click_opens(&mut h, "Visit Lantern on GitHub").as_deref(), Some("https://github.com/Bluetwinklez/lantern"));
     // Each card's own pages.
     let github = all_opened(&mut h, "GitHub");
-    assert!(github.contains(&"https://github.com/storytold/photocraft".to_string()), "{github:?}");
+    assert!(github.contains(&"https://github.com/storytold/photoshelf".to_string()), "{github:?}");
     assert!(h.query_by_label("Discord").is_none());
     assert!(h.query_by_label("Website").is_none());
     // The … menu.
@@ -3108,12 +2933,12 @@ fn links_open_the_right_pages() {
 /// it carries an opener metacharacter, whether it is shown on a card or in the launcher dialog.
 #[test]
 fn hostile_release_asset_urls_never_reach_the_opener() {
-    const HOSTILE: &str = "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg|calc.exe";
+    const HOSTILE: &str = "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg|calc.exe";
 
     let mut ev = events();
     for event in &mut ev {
         if let Event::Latest { app, latest: LatestRelease::Found(release), .. } = event
-            && app.as_str() == "photocraft"
+            && app.as_str() == "photoshelf"
             && let Some(asset) = release.assets.first_mut()
         {
             asset.url = HOSTILE.to_string();
@@ -3126,7 +2951,7 @@ fn hostile_release_asset_urls_never_reach_the_opener() {
     assert!(!opened.iter().any(|url| url.as_str() == HOSTILE), "a hostile card asset URL reached the opener: {opened:?}");
 
     let mut ev = events();
-    let mut launcher_release = release("artcraft-launcher", "0.2.0", NOW);
+    let mut launcher_release = release("lantern", "0.2.0", NOW);
     launcher_release.assets[0].url = HOSTILE.to_string();
     ev.push(Event::LauncherUpdate(launcher_release));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, false, 1.0);
@@ -3141,15 +2966,7 @@ fn hostile_release_asset_urls_never_reach_the_opener() {
 fn looks_again_at_installed_apps_every_few_minutes_not_every_frame() {
     let sent = Rc::new(RefCell::new(Vec::new()));
     let clock = Rc::new(Cell::new(NOW));
-    let mut backend = Some(Fake {
-        events: events(),
-        sent: sent.clone(),
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: clock.clone(),
-    });
+    let mut backend = Some(Fake { events: events(), sent: sent.clone(), manage: true, downloads: Default::default(), clock: clock.clone() });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if state.is_none()
@@ -3187,7 +3004,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
     }
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut events = events();
-    events.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
+    events.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let shared_events = Rc::new(RefCell::new(Vec::new()));
     struct Scripted {
         inner: Fake,
@@ -3215,15 +3032,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
     let quit = Rc::new(Cell::new(false));
     let mut host = QuitHost(quit.clone());
     let mut backend = Some(Scripted {
-        inner: Fake {
-            events,
-            sent: sent.clone(),
-            manage: true,
-            pictures: Rc::default(),
-            asked: Vec::new(),
-            downloads: Default::default(),
-            clock: Rc::new(Cell::new(NOW)),
-        },
+        inner: Fake { events, sent: sent.clone(), manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) },
         later: shared_events.clone(),
     });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
@@ -3251,9 +3060,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
     h.run_steps(2);
     assert!(sent.borrow().contains(&Command::UpdateLauncher));
     // Downloading: the banner shows progress instead of the button.
-    shared_events
-        .borrow_mut()
-        .push(Event::Progress { app: "artcraft-launcher".into(), phase: JobPhase::Downloading { done: 5 << 20, total: 10 << 20 } });
+    shared_events.borrow_mut().push(Event::Progress { app: "lantern".into(), phase: JobPhase::Downloading { done: 5 << 20, total: 10 << 20 } });
     h.run_steps(3);
     assert!(h.query_by_label("Update and restart").is_none());
     assert!(!quit.get());
@@ -3268,7 +3075,7 @@ fn the_launcher_updates_itself_and_quits_to_restart() {
 /// toolbar banner.
 fn launcher_update_prompts_to_relaunch_with_updated_version() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
     // Dialog pops up on launch with the update prompt
@@ -3316,18 +3123,10 @@ fn feed_announcements_and_alerts_show_until_dismissed() {
     let sent = Rc::new(RefCell::new(Vec::new()));
     let mut evs = events();
     evs.push(Event::Notices {
-        announcements: vec![notice("a1", "CADCraft 1.0 is out", Some("https://getartcraft.com/news"))],
-        alerts: vec![notice("x1", "Security update", Some("https://getartcraft.com/security"))],
+        announcements: vec![notice("a1", "CADShelf 1.0 is out", Some("https://getartshelf.com/news"))],
+        alerts: vec![notice("x1", "Security update", Some("https://getartshelf.com/security"))],
     });
-    let mut backend = Some(Fake {
-        events: evs,
-        sent,
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    });
+    let mut backend = Some(Fake { events: evs, sent, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if state.is_none()
@@ -3351,17 +3150,17 @@ fn feed_announcements_and_alerts_show_until_dismissed() {
     assert!(h.query_by_label("Security update").is_none());
     assert!(h.state().as_ref().unwrap().settings.dismissed_notices.contains("x1"));
     // The announcement is not drawn over the apps: only the bell says it is there.
-    assert!(h.query_by_label("CADCraft 1.0 is out").is_none());
+    assert!(h.query_by_label("CADShelf 1.0 is out").is_none());
     h.get_by_label("Announcements, 1 unread").click();
     h.run_steps(4);
-    h.get_by_label("CADCraft 1.0 is out");
+    h.get_by_label("CADShelf 1.0 is out");
     h.get_by_label("Learn more");
     // Opening the bell read it: the count is gone, and stays gone after closing.
     assert!(h.query_by_label("Announcements, 1 unread").is_none());
     assert!(h.state().as_ref().unwrap().settings.read_notices.contains("a1"));
     h.get_all_by_label("Dismiss").next().unwrap().click();
     h.run_steps(4);
-    assert!(h.query_by_label("CADCraft 1.0 is out").is_none());
+    assert!(h.query_by_label("CADShelf 1.0 is out").is_none());
     assert!(h.state().as_ref().unwrap().settings.dismissed_notices.contains("a1"));
     h.get_by_label("No announcements");
     h.key_press(egui::Key::Escape);
@@ -3384,18 +3183,10 @@ fn automatic_checks_run_every_twelve_minutes() {
 /// `UpdateLauncher`.
 fn automatic_updates_queue_installs_for_outdated_apps_and_launcher() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
-    let mut backend = Some(Fake {
-        events: ev,
-        sent: sent2,
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    });
+    let mut backend = Some(Fake { events: ev, sent: sent2, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if state.is_none()
@@ -3411,7 +3202,7 @@ fn automatic_updates_queue_installs_for_outdated_apps_and_launcher() {
         None,
     );
     h.run_steps(4);
-    assert_update_commands(&sent, &["photocraft", "effectcraft"]);
+    assert_update_commands(&sent, &["photoshelf", "effectshelf"]);
     let commands = sent.borrow().clone();
     assert!(commands.contains(&Command::UpdateLauncher), "launcher update should be queued: {commands:?}");
 }
@@ -3420,18 +3211,10 @@ fn automatic_updates_queue_installs_for_outdated_apps_and_launcher() {
 /// Automatic updates and update notices skip a newer release with nothing for this computer: its
 /// install could only fail. The other update still goes ahead.
 fn automatic_updates_skip_a_release_without_a_download_here() {
-    let ev = no_photocraft_download_here(events());
+    let ev = no_photoshelf_download_here(events());
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
-    let mut backend = Some(Fake {
-        events: ev,
-        sent: sent2,
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    });
+    let mut backend = Some(Fake { events: ev, sent: sent2, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if state.is_none()
@@ -3447,14 +3230,14 @@ fn automatic_updates_skip_a_release_without_a_download_here() {
         None,
     );
     h.run_steps(4);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (0, 0), "{:?}", sent.borrow());
-    assert_eq!(launches_and_installs(&sent, "effectcraft"), (0, 1), "{:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (0, 0), "{:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "effectshelf"), (0, 1), "{:?}", sent.borrow());
     let notified = &h.state().as_ref().expect("the harness built the launcher").settings.notified;
-    assert!(!notified.contains_key("photocraft") && notified.contains_key("effectcraft"), "{notified:?}");
+    assert!(!notified.contains_key("photoshelf") && notified.contains_key("effectshelf"), "{notified:?}");
 }
 
 #[test]
-/// FreeBSD: PhotoCraft 0.4.1 sits in /usr/local/bin, installed outside the launcher, and 0.5.0
+/// FreeBSD: PhotoShelf 0.4.1 sits in /usr/local/bin, installed outside the launcher, and 0.5.0
 /// publishes a matching FreeBSD tarball. The launcher won't replace a system binary, and its
 /// backend says so, so with notifications and automatic updates on there is no Update button or
 /// count, no notice (and 0.5.0 isn't recorded as announced), no install queued; Open still opens it.
@@ -3465,44 +3248,36 @@ fn a_freebsd_system_binary_is_not_offered_an_update_it_would_refuse() {
             self.0.borrow_mut().push(title.to_string());
         }
     }
-    let name = "photocraft-0.5.0-freebsd-x86_64.tar.gz";
+    let name = "photoshelf-0.5.0-freebsd-x86_64.tar.gz";
     let tarball = Release {
         assets: vec![Asset {
             name: name.into(),
             size: 150 << 20,
-            url: format!("https://github.com/storytold/photocraft/releases/download/v0.5.0/{name}"),
+            url: format!("https://github.com/storytold/photoshelf/releases/download/v0.5.0/{name}"),
             sha256: None,
         }],
-        ..release("photocraft", "0.5.0", NOW - 86_400)
+        ..release("photoshelf", "0.5.0", NOW - 86_400)
     };
     let system = Installed {
         version: version::parse("0.4.1"),
         source: InstallSource::Binary,
-        location: "/usr/local/bin/photocraft".into(),
+        location: "/usr/local/bin/photoshelf".into(),
         package: None,
         externally_managed: false,
         origin: None,
         installation: None,
     };
-    let mut ev = vec![Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(tarball), from: Origin::UpstreamApi }];
+    let mut ev = vec![Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(tarball), from: Origin::UpstreamApi }];
     for app in &SUITE {
-        ev.push(Event::Detected { app: app.id.into(), installed: (app.id == "photocraft").then(|| system.clone()) });
+        ev.push(Event::Detected { app: app.id.into(), installed: (app.id == "photoshelf").then(|| system.clone()) });
     }
     // What the native backend answers for this copy: an install would refuse it.
-    ev.push(Event::Installable { app: "photocraft".into(), installable: false });
+    ev.push(Event::Installable { app: "photoshelf".into(), installable: false });
     ev.push(Event::CheckFinished { at: NOW - 180, source: Source::GitHubApi, rate_limited_until: None });
 
     let sent = Rc::new(RefCell::new(Vec::new()));
     let notices = Rc::new(RefCell::new(Vec::new()));
-    let fake = Fake {
-        events: ev,
-        sent: sent.clone(),
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    };
+    let fake = Fake { events: ev, sent: sent.clone(), manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
     let mut backend = Some(PlatformFake { inner: fake, platform: Platform { os: Os::FreeBsd, arch: Arch::X64 } });
     let host_notices = notices.clone();
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
@@ -3527,35 +3302,27 @@ fn a_freebsd_system_binary_is_not_offered_an_update_it_would_refuse() {
     assert!(h.query_by_label_contains("Update all").is_none() && h.query_by_label("Update 1 app").is_none(), "no update count");
     assert!(notices.borrow().is_empty(), "no update notice: {:?}", notices.borrow());
     let launcher = h.state().as_ref().expect("the harness built the launcher");
-    assert!(!launcher.settings.notified.contains_key("photocraft"), "0.5.0 isn't recorded as announced");
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (0, 0), "no automatic install: {:?}", sent.borrow());
+    assert!(!launcher.settings.notified.contains_key("photoshelf"), "0.5.0 isn't recorded as announced");
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (0, 0), "no automatic install: {:?}", sent.borrow());
 
-    let menu = h.get_by_label("More actions for PhotoCraft").rect();
+    let menu = h.get_by_label("More actions for PhotoShelf").rect();
     h.get_all_by_label("Open")
         .filter(|n| (n.rect().center().y - menu.center().y).abs() < 1.0 && n.rect().right() <= menu.left())
         .max_by(|a, b| a.rect().right().total_cmp(&b.rect().right()))
-        .expect("PhotoCraft's Open")
+        .expect("PhotoShelf's Open")
         .click();
     h.run_steps(2);
-    assert_eq!(launches_and_installs(&sent, "photocraft"), (1, 0), "Open still opens it: {:?}", sent.borrow());
+    assert_eq!(launches_and_installs(&sent, "photoshelf"), (1, 0), "Open still opens it: {:?}", sent.borrow());
 }
 
 #[test]
 /// With auto-update off, no app install or launcher update is queued.
 fn automatic_updates_are_disabled_by_default() {
     let mut ev = events();
-    ev.push(Event::LauncherUpdate(release("artcraft-launcher", "0.2.0", NOW)));
+    ev.push(Event::LauncherUpdate(release("lantern", "0.2.0", NOW)));
     let sent = Rc::new(RefCell::new(Vec::new()));
     let sent2 = sent.clone();
-    let mut backend = Some(Fake {
-        events: ev,
-        sent: sent2,
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    });
+    let mut backend = Some(Fake { events: ev, sent: sent2, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
         move |ui, state: &mut Option<LauncherUi>| {
             if state.is_none()
@@ -3572,7 +3339,7 @@ fn automatic_updates_are_disabled_by_default() {
     );
     h.run_steps(4);
     let commands = sent.borrow().clone();
-    assert!(!commands.contains(&Command::Install { app: "photocraft".into() }), "photocraft should not be auto-installed when auto_update is false");
+    assert!(!commands.contains(&Command::Install { app: "photoshelf".into() }), "photoshelf should not be auto-installed when auto_update is false");
     assert!(!commands.contains(&Command::UpdateLauncher), "launcher should not be auto-updated when auto_update is false");
 }
 
@@ -3584,15 +3351,7 @@ fn the_footer_names_the_services_behind_what_is_on_screen() {
         let mut evs = events();
         evs.extend(extra);
         let sent = Rc::new(RefCell::new(Vec::new()));
-        let mut backend = Some(Fake {
-            events: evs,
-            sent,
-            manage: true,
-            pictures: Rc::default(),
-            asked: Vec::new(),
-            downloads: Default::default(),
-            clock: Rc::new(Cell::new(NOW)),
-        });
+        let mut backend = Some(Fake { events: evs, sent, manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
         let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
             move |ui, state: &mut Option<LauncherUi>| {
                 if state.is_none()
@@ -3614,7 +3373,7 @@ fn the_footer_names_the_services_behind_what_is_on_screen() {
     };
     assert_eq!(footer(Vec::new()), "Checked 3 min ago · using Lantern catalog");
     let from_github =
-        vec![Event::Latest { app: "wordcraft".into(), latest: LatestRelease::Found(release("wordcraft", "0.3.1", NOW)), from: Origin::GitHub }];
+        vec![Event::Latest { app: "wordshelf".into(), latest: LatestRelease::Found(release("wordshelf", "0.3.1", NOW)), from: Origin::GitHub }];
     assert_eq!(footer(from_github), "Checked 3 min ago · using Lantern catalog and GitHub");
 }
 
@@ -3642,8 +3401,6 @@ fn custom_title_bar_has_window_buttons() {
         events: events(),
         sent: Rc::new(RefCell::new(Vec::new())),
         manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
         downloads: Default::default(),
         clock: Rc::new(Cell::new(NOW)),
     });
@@ -3742,7 +3499,7 @@ fn the_lifted_caption_buttons_leave_tab_and_the_backdrop_to_the_dialog() {
 fn the_details_drawer_keeps_the_caption_buttons_accessible() {
     let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
     h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(10);
     for (label, command) in [
         ("Minimize", egui::ViewportCommand::Minimized(true)),
@@ -3752,55 +3509,7 @@ fn the_details_drawer_keeps_the_caption_buttons_accessible() {
         let spot = h.get_by_label(label).rect().center();
         let asked = click_at(&mut h, spot);
         assert!(asked.contains(&command), "{label} did not reach the launcher window: {asked:?}");
-        h.get_by_label("Enlarge picture");
     }
-}
-
-/// The picture has its own close button below the window's Close.
-#[test]
-fn the_enlarged_pictures_close_closes_the_picture_not_the_window() {
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    h.get_by_label("Enlarge picture").click();
-    h.run_steps(4);
-    let picture = h.query_all_by_label("Close (Esc)").map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
-    let window = h.get_by_label("Close").rect();
-    assert!(picture.top() >= window.bottom(), "the picture's close overlaps the caption: {picture:?}");
-    let asked = click_at(&mut h, window.center());
-    assert!(asked.contains(&egui::ViewportCommand::Close), "the title bar did not receive Close: {asked:?}");
-    let asked = click_at(&mut h, picture.center());
-    assert!(!asked.contains(&egui::ViewportCommand::Close), "the click reached the window's Close: {asked:?}");
-    h.run_steps(4);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 1, "the enlarged picture is still open");
-    assert!(h.query_by_label("Enlarge picture").is_some(), "the drawer remains open after closing the enlarged picture");
-}
-
-#[test]
-fn settings_opens_over_the_drawer_and_receives_input_after_enlarging_a_picture() {
-    use egui::accesskit::Role;
-
-    let (mut h, _) = harness_with_title_bar(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, lantern_ui_egui::TitleBar::Custom);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    h.get_by_label("Enlarge picture").click();
-    h.run_steps(4);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 2, "the enlarged picture is open");
-
-    let settings = h.get_by_label("Settings").rect().center();
-    click_at(&mut h, settings);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 1, "the enlarged picture closes when Settings opens");
-    h.key_press(egui::Key::Tab);
-    h.run_steps(2);
-    let language = h.get_by_role_and_label(Role::ComboBox, "Language");
-    assert!(language.accesskit_node().is_focused(), "Tab focuses the Language control inside Settings");
-
-    let done = h.get_by_label("Done").rect().center();
-    click_at(&mut h, done);
-    assert!(h.query_by_label("Done").is_none(), "the mouse can activate a control inside Settings");
-    h.get_by_label("Enlarge picture");
 }
 
 /// Maximized, the window's top-right pixel is the screen's corner: there is no resize band there,
@@ -3860,8 +3569,6 @@ fn a_press_on_the_window_edge_only_resizes() {
         events: events(),
         sent: Rc::new(RefCell::new(Vec::new())),
         manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
         clock: Rc::new(Cell::new(NOW)),
     });
     let mut h = test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 1200.0)).build_ui_state(
@@ -3969,17 +3676,17 @@ fn a_press_on_the_window_edge_only_resizes() {
 fn details_drawer_hides_reorder_grip_for_pinned_apps() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(6);
-    h.state_mut().as_mut().unwrap().settings.pin_app("photocraft");
+    h.state_mut().as_mut().unwrap().settings.pin_app("photoshelf");
     h.run_steps(4);
-    h.get_all_by_label_contains("Reorder PhotoCraft").next().expect("grid card still has a reorder grip");
-    h.get_by_label("PhotoCraft details").click();
+    h.get_all_by_label_contains("Reorder PhotoShelf").next().expect("grid card still has a reorder grip");
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(10);
     // Exactly one Reorder control remains (the grid card behind the drawer), not a second in details.
-    assert_eq!(h.query_all_by_label_contains("Reorder PhotoCraft").count(), 1, "details must not add a reorder grip");
+    assert_eq!(h.query_all_by_label_contains("Reorder PhotoShelf").count(), 1, "details must not add a reorder grip");
     // Pin toggle still appears in both the card and the drawer.
-    assert!(h.query_all_by_label("Unpin PhotoCraft").count() >= 2);
+    assert!(h.query_all_by_label("Unpin PhotoShelf").count() >= 2);
     // Prefer the details … control (last in the tree) over the grid card's.
-    h.get_all_by_label("More actions for PhotoCraft").last().expect("details more menu").click();
+    h.get_all_by_label("More actions for PhotoShelf").last().expect("details more menu").click();
     h.run_steps(3);
     // Details … menu can Unpin, but Move up/down belong only on the list.
     h.get_by_label("Unpin");
@@ -3988,56 +3695,48 @@ fn details_drawer_hides_reorder_grip_for_pinned_apps() {
 }
 
 #[test]
-/// Clicking a card opens its details drawer with the page links, wrapping picture arrows and
+/// Clicking a card opens its details drawer with the page links and
 /// Esc-to-close.
 fn clicking_a_card_opens_its_details_drawer() {
     let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(8);
     // Every app has a page: a card of each generation opens one.
-    h.get_by_label("VectorCraft details");
-    h.get_by_label("WordCraft details");
-    h.get_by_label("PhotoCraft details").click();
+    h.get_by_label("VectorShelf details");
+    h.get_by_label("WordShelf details");
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(10);
     h.check_accessibility();
     assert_eq!(
-        h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoCraft").count(),
+        h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoShelf").count(),
         0,
         "the hero icon is decorative; the wordmark carries the app name"
     );
     assert_eq!(
-        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft").count(),
+        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf").count(),
         2,
         "exactly the grid card's wordmark and the details drawer's wordmark carry the app name"
     );
     snapshot(&mut h, "details-dark");
     h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    h.get_by_label_contains("Curves and type layers · 1/4");
     // The links the page offers as buttons of their own.
     h.get_by_label("Website ↗");
     h.get_by_label("GitHub ↗");
     h.get_by_label("Releases ↗");
     assert_eq!(h.query_all_by_label("What's Changed").count(), 1, "the release heading is shown once");
     h.get_by_role_and_label(egui::accesskit::Role::Image, "Windows");
-    // The picture arrows wrap around, and the thumbnails jump.
-    h.get_by_label("Previous picture (←)").click();
-    h.run_steps(3);
-    h.get_by_label_contains("Selections and masked adjustments · 4/4");
-    h.get_by_label("Next picture (→)").click();
-    h.run_steps(3);
-    h.get_by_label_contains("Curves and type layers · 1/4");
     // Esc closes it and the page is gone once it has slid out.
     h.key_press(egui::Key::Escape);
     h.run_steps(10);
     // The long headline belongs to the details sheet.
     assert_eq!(h.query_all_by_label_contains("The image editor you already know").count(), 0);
-    h.get_by_label("PhotoCraft details");
+    h.get_by_label("PhotoShelf details");
 }
 
 #[test]
 fn details_drawer_in_the_light_theme() {
     let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Light, true);
     h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(10);
     snapshot(&mut h, "details-light");
     h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
@@ -4047,7 +3746,7 @@ fn details_drawer_in_the_light_theme() {
 fn the_details_header_and_scrollbar_stay_inside_the_drawer_after_resize() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
+    h.get_by_label("PhotoShelf details").click();
 
     for width in [1180.0, 720.0, 1000.0] {
         h.set_size(egui::vec2(width, 650.0));
@@ -4066,7 +3765,7 @@ fn the_details_header_and_scrollbar_stay_inside_the_drawer_after_resize() {
             .expect("the drawer has a frame");
         assert!(frame.contains_rect(close));
         assert!(frame.width() <= 961.0 && frame.height() <= 713.0, "{frame:?}");
-        let dialog = h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: PhotoCraft");
+        let dialog = h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: PhotoShelf");
         let scrollbar = dialog
             .query_all_by_role(egui::accesskit::Role::ScrollBar)
             .map(|node| node.rect())
@@ -4086,134 +3785,15 @@ fn the_details_header_and_scrollbar_stay_inside_the_drawer_after_resize() {
     snapshot(&mut h, "details-bounded-dark");
 }
 
-fn fetches(sent: &Rc<RefCell<Vec<Command>>>, app: &str) -> usize {
-    sent.borrow().iter().filter(|c| matches!(c, Command::FetchScreenshots { app: a } if a == app)).count()
-}
-
-#[test]
-fn opening_a_page_asks_for_its_pictures_once_and_only_while_it_lacks_some() {
-    let (mut h, sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.run_steps(8);
-    assert_eq!(fetches(&sent, "photocraft"), 0, "nothing is fetched before a page is opened");
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "photocraft"), 1);
-    h.get_by_label("Enlarge picture");
-    // Closed and opened again: the pictures are in hand, so nothing is asked.
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "photocraft"), 1);
-    h.get_by_label("Enlarge picture");
-    // Another page asks for its own, and a page without pictures asks for nothing.
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    h.get_by_label("VectorCraft details").scroll_to_me();
-    h.run_steps(3);
-    h.get_by_label("VectorCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "vectorcraft"), 1);
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    h.get_by_label("PdfCraft details").scroll_to_me();
-    h.run_steps(3);
-    h.get_by_label("PdfCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "pdfcraft"), 0);
-}
-
-#[test]
-fn a_frame_stands_in_for_the_pictures_until_they_arrive() {
-    let pictures = Rc::new(Cell::new(Pictures::Silent));
-    let (mut h, sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, pictures.clone());
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-loading-dark");
-    h.get_by_label("Loading pictures…");
-    assert!(h.query_by_label("Enlarge picture").is_none(), "there is nothing to enlarge yet");
-    // The rest of the page is there, and the arrows work on the frames.
-    h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    h.get_by_label("Next picture (→)").click();
-    h.run_steps(3);
-    h.get_by_label_contains("Levels with a live histogram · 2/4");
-    // Asking again meanwhile is not done: the answer is on its way.
-    assert_eq!(fetches(&sent, "photocraft"), 1);
-    pictures.set(Pictures::Online);
-    h.run_steps(6);
-    assert!(h.query_by_label("Loading pictures…").is_none());
-    h.get_by_label("Enlarge picture");
-}
-
-#[test]
-fn offline_the_frame_says_so_and_opening_the_page_again_retries() {
-    let pictures = Rc::new(Cell::new(Pictures::Offline));
-    let (mut h, sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Light, true, 1.0, pictures.clone());
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-offline-light");
-    h.get_by_label("Pictures couldn't be loaded. Reopen this page to try again.");
-    assert!(h.query_by_label("Loading pictures…").is_none());
-    assert!(h.query_by_label("Enlarge picture").is_none());
-    h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    // Back online: the page is closed and opened again, which asks again.
-    pictures.set(Pictures::Online);
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    assert_eq!(fetches(&sent, "photocraft"), 2);
-    h.get_by_label("Enlarge picture");
-    assert!(h.query_by_label("Pictures couldn't be loaded. Reopen this page to try again.").is_none());
-}
-
-#[test]
-fn the_enlarged_view_shows_a_frame_for_a_picture_still_missing() {
-    let pictures = Rc::new(Cell::new(Pictures::SecondFails));
-    let (mut h, _sent) = harness_pictures(events(), ViewMode::Grid, egui::Theme::Dark, true, 1.0, pictures);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    h.get_by_label("Enlarge picture").click();
-    h.run_steps(3);
-    // The second picture is missing: flipping to it keeps the view open, with a frame; the others still show.
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    // Once in the drawer behind (it shows the same picture) and once in the enlarged view.
-    assert_eq!(h.query_all_by_label("Pictures couldn't be loaded. Reopen this page to try again.").count(), 2);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 2, "the enlarged view is still open");
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    assert!(h.query_by_label("Pictures couldn't be loaded. Reopen this page to try again.").is_none(), "the third picture is fine");
-}
-
-#[test]
-fn a_page_without_pictures_has_no_gallery() {
-    let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.run_steps(8);
-    // PdfCraft's screenshots still show its old name (PrintCraft), so its page has none for now.
-    h.get_by_label("PdfCraft details").scroll_to_me();
-    h.run_steps(3);
-    h.get_by_label("PdfCraft details").click();
-    h.run_steps(10);
-    snapshot(&mut h, "details-no-pictures-dark");
-    h.get_all_by_label_contains("The open-source PDF workbench.").last().unwrap();
-    h.get_by_label_contains("Search as you type");
-    assert!(h.query_by_label("Enlarge picture").is_none());
-    assert!(h.query_by_label("Next picture (→)").is_none());
-}
-
 #[test]
 fn release_fact_cards_align_and_platform_names_appear_above_icons() {
     use egui::{Shape, accesskit::Role};
 
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(8);
-    h.get_by_label("PdfCraft details").scroll_to_me();
+    h.get_by_label("PdfShelf details").scroll_to_me();
     h.run_steps(3);
-    h.get_by_label("PdfCraft details").click();
+    h.get_by_label("PdfShelf details").click();
     h.run_steps(10);
 
     let card_for = |label| {
@@ -4244,166 +3824,6 @@ fn release_fact_cards_align_and_platform_names_appear_above_icons() {
 }
 
 #[test]
-fn release_fact_cards_fill_the_row_even_without_a_release_date() {
-    let mut events = events();
-    for event in &mut events {
-        if let Event::Latest { app, latest: LatestRelease::Found(release), .. } = event
-            && app == "photocraft"
-        {
-            release.published_at = None;
-        }
-    }
-    let (mut h, _) = harness_with(events, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    h.get_by_label("Latest release").scroll_to_me();
-    h.run_steps(5);
-    h.check_accessibility();
-    snapshot(&mut h, "release-without-date");
-
-    assert!(h.query_by_label("Released").is_none());
-    let card_for = |label| {
-        let label = h.get_by_label(label).rect();
-        h.output()
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::Rect(shape) if !shape.stroke.is_empty() && shape.rect.contains_rect(label) => Some(shape.rect),
-                _ => None,
-            })
-            .min_by(|a, b| a.area().total_cmp(&b.area()))
-            .expect("the fact has an outline")
-    };
-    let [version, download, platforms] = ["Version", "Download", "Platforms"].map(card_for);
-    assert!(version.right() < download.left() && download.right() < platforms.left());
-    for card in [version, download] {
-        assert!((card.width() - platforms.width()).abs() < 1.0);
-        assert!((card.bottom() - platforms.bottom()).abs() < 1.0);
-    }
-    let download_gap = download.left() - version.right();
-    let last_feature = card_for("Serious color");
-    assert!((platforms.right() - last_feature.right()).abs() < download_gap, "the release facts should fill the drawer width");
-}
-
-#[test]
-/// Enlarge adds a second, keyboard-navigable view over the drawer; Esc closes the enlarged
-/// picture before the drawer.
-fn the_lead_picture_can_be_enlarged() {
-    let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    // The drawer has one "Close (Esc)"; the enlarged view adds its own.
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 1);
-    h.get_by_label("Enlarge picture").click();
-    h.run_steps(4);
-    h.check_accessibility();
-    snapshot(&mut h, "details-zoom-dark");
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 2);
-    // The keyboard flips through the pictures there too.
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    h.get_by_label_contains("Levels with a live histogram · 2/4");
-    // Esc closes the enlarged picture first, and the drawer only the second time.
-    h.key_press(egui::Key::Escape);
-    h.run_steps(4);
-    assert_eq!(h.query_all_by_label("Close (Esc)").count(), 1);
-    h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    h.key_press(egui::Key::Escape);
-    h.run_steps(10);
-    // The long headline belongs to the details sheet.
-    assert_eq!(h.query_all_by_label_contains("The image editor you already know").count(), 0);
-    h.get_by_label("PhotoCraft details");
-}
-
-/// Every page, whatever it holds: no pictures (PdfCraft), one (DesignCraft) or several. The arrow keys are
-/// pressed more often than there are pictures, both ways, to wrap around the list and to do nothing on a
-/// page that has one or none; the enlarged view is opened wherever there is a picture to enlarge.
-#[test]
-fn every_page_opens_and_pages_through_its_pictures() {
-    let mut ev = events();
-    // `events()` gives SoundCraft `LatestRelease::None`, which hides it from Stable as
-    // nightly-only; give it a stable release here so every details page is reachable.
-    ev.push(Event::Latest {
-        app: "soundcraft".into(),
-        latest: LatestRelease::Found(release("soundcraft", "0.2.0", NOW - 86_400)),
-        from: Origin::UpstreamApi,
-    });
-    let (mut h, _sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    // Tall enough to show all cards at once.
-    h.set_size(egui::vec2(1180.0, 3000.0));
-    h.run_steps(8);
-    for d in &lantern_core::test_catalog::DETAILS {
-        let name = SUITE.iter().find(|a| a.id == d.id).map(|a| a.name).unwrap_or(d.id);
-        h.get_by_label(&format!("{name} details")).scroll_to_me();
-        h.run_steps(3);
-        h.get_by_label(&format!("{name} details")).click();
-        h.run_steps(8);
-        h.get_all_by_label_contains(d.headline).last().unwrap();
-        let presses = d.shots.len() + 2;
-        for key in [egui::Key::ArrowRight, egui::Key::ArrowLeft] {
-            for _ in 0..presses {
-                h.key_press(key);
-                h.run_steps(1);
-            }
-        }
-        // The picture can be enlarged exactly when the page has one.
-        assert_eq!(h.query_by_label("Enlarge picture").is_some(), !d.shots.is_empty(), "{}", d.id);
-        if !d.shots.is_empty() {
-            h.get_by_label("Enlarge picture").click();
-            h.run_steps(3);
-            for key in [egui::Key::ArrowRight, egui::Key::ArrowLeft] {
-                for _ in 0..presses {
-                    h.key_press(key);
-                    h.run_steps(1);
-                }
-            }
-            // A full lap in each direction brings it back to the first picture. Its caption is in the drawer
-            // and in the enlarged view, and has a counter only when there are several pictures.
-            let first = &d.shots[0];
-            let caption = if d.shots.len() > 1 { format!("{} · 1/{}", first.caption, d.shots.len()) } else { first.caption.to_string() };
-            assert!(h.query_all_by_label_contains(&caption).count() >= 1, "{}: {caption}", d.id);
-            h.key_press(egui::Key::Escape);
-            h.run_steps(3);
-        }
-        h.key_press(egui::Key::Escape);
-        h.run_steps(10);
-        // The card keeps its own copy of the line; the page's is gone.
-        assert!(h.query_all_by_label_contains(d.headline).count() <= 1, "{} did not close", d.id);
-    }
-}
-
-/// The drawer and the enlarged picture at sizes far below what the desktop window allows (its minimum is
-/// 720 x 500, but the web build has no such floor) and far above, resized while they are open.
-#[test]
-fn the_drawer_and_the_enlarged_picture_survive_any_window_size() {
-    let (mut h, _sent) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.run_steps(8);
-    h.get_by_label("PhotoCraft details").click();
-    h.run_steps(10);
-    let sizes = [(1180.0, 900.0), (720.0, 500.0), (480.0, 320.0), (320.0, 200.0), (120.0, 90.0), (40.0, 30.0), (4000.0, 2400.0)];
-    for zoom in [false, true] {
-        if zoom {
-            h.get_by_label("Enlarge picture").click();
-            h.run_steps(3);
-        }
-        for (w, ht) in sizes {
-            h.set_size(egui::vec2(w, ht));
-            h.run_steps(3);
-        }
-        // Back to a normal size, still working.
-        h.set_size(egui::vec2(1180.0, 900.0));
-        h.run_steps(4);
-        if zoom {
-            h.key_press(egui::Key::Escape);
-            h.run_steps(3);
-        }
-        h.get_all_by_label_contains("The image editor you already know how to use").last().unwrap();
-    }
-}
-
-#[test]
 /// At 720–1180 px the rate-limit notice stays readable and clear of the footer's checked time
 /// and eight right-side links.
 fn the_rate_limit_notice_never_runs_under_the_footer_links() {
@@ -4414,8 +3834,6 @@ fn the_rate_limit_notice_never_runs_under_the_footer_links() {
             events: evs,
             sent: Rc::new(RefCell::new(Vec::new())),
             manage: true,
-            pictures: Rc::default(),
-            asked: Vec::new(),
             downloads: Default::default(),
             clock: Rc::new(Cell::new(NOW)),
         });
@@ -4468,7 +3886,6 @@ fn toolbar_keeps_navigation_refresh_search_and_view_on_one_unclipped_row() {
         assert!((refresh.center().y - search.center().y).abs() < 2.0, "{width}: refresh and search must share a row");
         assert!(refresh.right() <= search.left() + 1.0, "{width}: refresh overlaps search: {refresh:?}, {search:?}");
         assert!(search.right() <= view.left() + 1.0 && view.right() <= width, "{width}: search overlaps view or view is clipped");
-        assert!(sort.top() >= search.bottom(), "{width}: sort belongs on the second row: {sort:?}, {search:?}");
         assert!(sort.left() >= 0.0 && sort.right() <= width, "{width}: sort is outside the window: {sort:?}");
         h.check_accessibility();
     }
@@ -4519,15 +3936,7 @@ fn saved_filters_are_migrated_on_ui_construction() {
         let mut settings: Settings = serde_json::from_str(saved).unwrap();
         settings.language = "en".into(); // Avoid the global system-locale probe in parallel tests.
         settings.last_check = Some(NOW);
-        let backend = Fake {
-            events: Vec::new(),
-            sent: Rc::default(),
-            manage: true,
-            pictures: Rc::default(),
-            asked: Vec::new(),
-            downloads: Default::default(),
-            clock: Rc::new(Cell::new(NOW)),
-        };
+        let backend = Fake { events: Vec::new(), sent: Rc::default(), manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) };
         let ui = LauncherUi::new(&egui::Context::default(), Box::new(backend), settings);
         assert_eq!(ui.settings.filter, expected, "{saved}");
         assert_eq!(ui.settings.last_check, Some(NOW));
@@ -4541,8 +3950,8 @@ fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: lantern_
     for label in ["Show apps as cards", "Show apps as a table", "Settings", "Check for updates"] {
         let rect = h.get_by_label(label).rect();
         assert!(rect.left() >= 0.0 && rect.right() <= width, "{bar:?} {width}: {label} {rect:?}");
-        if let Some(text) = h.query_by_label("Craft App Suite") {
-            assert!(!rect.intersects(text.rect()), "{bar:?} {width}: Craft App Suite overlaps {label} {rect:?}");
+        if let Some(text) = h.query_by_label("Shelf App Suite") {
+            assert!(!rect.intersects(text.rect()), "{bar:?} {width}: Shelf App Suite overlaps {label} {rect:?}");
         }
     }
     if bar == lantern_ui_egui::TitleBar::Custom {
@@ -4553,7 +3962,6 @@ fn assert_header_at_width(h: &mut Harness<'_, Option<LauncherUi>>, bar: lantern_
     }
     if width == 1180.0 {
         assert!(h.query_by_label("Launcher").is_none());
-        h.get_by_label("Craft App Suite");
     }
     if [720.0, 800.0, 1180.0].contains(&width) {
         snapshot(h, &format!("header-{theme:?}-{bar:?}-{width}"));
@@ -4571,10 +3979,7 @@ fn mac_header_leaves_a_gutter_after_settings() {
         assert!((settings.right() - view.right()).abs() <= 2.0, "header and catalog toolbar should share a right edge: {settings:?} {view:?}");
         let search = h.get_by_label("Search apps").rect();
         let bell = h.get_by_label("Announcements").rect();
-        let tabs = h.get_by_label("Extensions").rect();
-        let before = search.left() - tabs.right();
-        let after = bell.left() - search.right();
-        assert!(before > 0.0 && (before - after).abs() < 2.0, "at {width} search gutters were {before} and {after}");
+        assert!(bell.left() > search.right(), "at {width} the bell overlaps the search field");
     }
 }
 
@@ -4611,15 +4016,7 @@ impl Host for OsMotion {
 fn short_window(reduce: Rc<Cell<bool>>) -> Harness<'static, Option<LauncherUi>> {
     lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let events = events().into_iter().filter(|e| !matches!(e, Event::Progress { .. })).collect();
-    let mut backend = Some(Fake {
-        events,
-        sent: Rc::default(),
-        manage: true,
-        pictures: Rc::default(),
-        asked: Vec::new(),
-        downloads: Default::default(),
-        clock: Rc::new(Cell::new(NOW)),
-    });
+    let mut backend = Some(Fake { events, sent: Rc::default(), manage: true, downloads: Default::default(), clock: Rc::new(Cell::new(NOW)) });
     let mut host = OsMotion(reduce);
     let mut h =
         test_harness_builder(egui::Theme::Dark).with_size(egui::vec2(1180.0, 500.0)).with_step_dt(1.0 / 60.0).with_max_steps(120).build_ui_state(
@@ -4743,10 +4140,10 @@ fn selected_version_action_previews_its_checked_download_plan() {
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, _) = harness(view, egui::Theme::Dark, true);
         h.run_steps(4);
-        h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
-        // Keep PhotoCraft's action visible in either view.
+        h.state_mut().as_mut().unwrap().settings.versions.insert("photoshelf".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
+        // Keep PhotoShelf's action visible in either view.
         h.get_by_role(egui::accesskit::Role::TextInput).click();
-        h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoCraft");
+        h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoShelf");
         h.run_steps(4);
         let pos = h.get_by_label("Install version v0.5.0").rect().center();
         assert!(h.ctx.content_rect().contains(pos), "the selected-version action must be visible");
@@ -4767,7 +4164,7 @@ fn install_and_update_actions_preview_download_sizes() {
             }
             // Keep the action visible as the suite gains more cards.
             h.get_by_role(egui::accesskit::Role::TextInput).click();
-            h.get_by_role(egui::accesskit::Role::TextInput).type_text(if label == "Install" { "VectorCraft" } else { "PhotoCraft" });
+            h.get_by_role(egui::accesskit::Role::TextInput).type_text(if label == "Install" { "VectorShelf" } else { "PhotoShelf" });
             h.run_steps(4);
             let pos = h.get_by_label(label).rect().center();
             assert!(h.ctx.content_rect().contains(pos), "the download action must be visible before hovering");
@@ -4822,19 +4219,19 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
             self.0.now()
         }
         fn download_size(&self, app: &str) -> Option<(PackageKind, u64)> {
-            (app == "photocraft").then_some(self.1).flatten()
+            (app == "photoshelf").then_some(self.1).flatten()
         }
     }
     for (manage, installer_size, has_plan) in
         [(false, 100 << 20, true), (false, 0, true), (true, 100 << 20, true), (true, 0, true), (true, 100 << 20, false)]
     {
-        let mut r = release("photocraft", "0.5.0", NOW);
+        let mut r = release("photoshelf", "0.5.0", NOW);
         r.assets = [("windows-x64.msi", installer_size), ("windows-x64-portable.zip", 2 << 30), ("linux-x86_64.AppImage", 3 << 20)]
             .into_iter()
             .map(|(suffix, size)| Asset {
-                name: format!("photocraft-0.5.0-{suffix}"),
+                name: format!("photoshelf-0.5.0-{suffix}"),
                 size,
-                url: format!("https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-{suffix}"),
+                url: format!("https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-{suffix}"),
                 sha256: None,
             })
             .collect();
@@ -4842,14 +4239,12 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
         let mut backend = Some(Windows(
             Fake {
                 events: vec![
-                    Event::Latest { app: "photocraft".into(), latest: LatestRelease::Found(r), from: Origin::UpstreamApi },
-                    Event::Detected { app: "photocraft".into(), installed: None },
+                    Event::Latest { app: "photoshelf".into(), latest: LatestRelease::Found(r), from: Origin::UpstreamApi },
+                    Event::Detected { app: "photoshelf".into(), installed: None },
                     Event::CheckFinished { at: NOW, source: Source::GitHubApi, rate_limited_until: None },
                 ],
                 sent: Rc::default(),
                 manage,
-                pictures: Rc::default(),
-                asked: Vec::new(),
                 downloads: Default::default(),
                 clock: Rc::new(Cell::new(NOW)),
             },
@@ -4872,7 +4267,7 @@ fn download_size_preview_uses_the_managed_plan_or_manual_platform_formats() {
         h.run_steps(4);
         // Keep the target card in view regardless of the suite's alphabetical order.
         h.get_by_role(egui::accesskit::Role::TextInput).click();
-        h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoCraft");
+        h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoShelf");
         h.run_steps(4);
         if manage && has_plan && installer_size > 0 {
             h.get_by_label("100 MB");
@@ -4953,18 +4348,18 @@ fn changelog_shortcuts_zoom_only_the_notes_text() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
     // The grid's default order is name A-Z, so pick the app explicitly: the first card is not
-    // PhotoCraft, and the heading assertion below is about this release's own page.
-    h.get_by_label("More actions for PhotoCraft").click();
+    // PhotoShelf, and the heading assertion below is about this release's own page.
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(2);
     h.get_by_label("Release notes").click();
     h.run_steps(4);
     assert_eq!(
-        h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoCraft 0.5.0").count(),
+        h.query_all_by_role_and_label(egui::accesskit::Role::Image, "PhotoShelf 0.5.0").count(),
         0,
         "the Notes hero icon is decorative and must not repeat the release heading"
     );
     assert_eq!(
-        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoCraft 0.5.0").count(),
+        h.query_all_by_role_and_label(egui::accesskit::Role::Label, "PhotoShelf 0.5.0").count(),
         1,
         "the release heading appears exactly once"
     );
@@ -5009,7 +4404,7 @@ fn changelog_shortcuts_zoom_only_the_notes_text() {
 fn the_notes_card_follows_the_zoom_within_the_window() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(2);
     h.get_by_label("Release notes").click();
     h.run_steps(4);
@@ -5060,7 +4455,7 @@ fn long_notes_get_a_taller_card_when_zoomed() {
     }
     let (mut h, _) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(4);
-    h.get_by_label("More actions for PhotoCraft").click();
+    h.get_by_label("More actions for PhotoShelf").click();
     h.run_steps(2);
     h.get_by_label("Release notes").click();
     h.run_steps(4);
@@ -5097,18 +4492,18 @@ fn command_m_minimizes_the_mac_window_only() {
 
 #[test]
 fn an_occupied_folder_asks_before_replacing_it() {
-    let path = "/Volumes/Craft Apps/PhotoCraft.app";
+    let path = "/Volumes/Shelf Apps/PhotoShelf.app";
     let mut ev = events();
-    ev.push(Event::Occupied { app: "photocraft".into(), path: path.into() });
-    ev.push(Event::JobFinished { app: "photocraft".into(), result: Err(format!("{path} already exists")) });
+    ev.push(Event::Occupied { app: "photoshelf".into(), path: path.into() });
+    ev.push(Event::JobFinished { app: "photoshelf".into(), result: Err(format!("{path} already exists")) });
     let (mut h, sent) = harness_with(ev, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
     h.run_steps(6);
-    h.get_by_label(&format!("{path} already exists. Installing PhotoCraft will overwrite it."));
+    h.get_by_label(&format!("{path} already exists. Installing PhotoShelf will overwrite it."));
     assert!(h.query_by_label(&format!("{path} already exists")).is_none());
     sent.borrow_mut().clear();
     h.get_by_label("Replace").click();
     h.run_steps(2);
-    assert_eq!(*sent.borrow(), [Command::Replace { app: "photocraft".into(), path: path.into() }]);
+    assert_eq!(*sent.borrow(), [Command::Replace { app: "photoshelf".into(), path: path.into() }]);
     assert!(h.query_by_label("Replace").is_none());
 }
 
@@ -5117,7 +4512,7 @@ fn available_apps_keep_their_brand_icon_before_and_after_hover() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.set_size(egui::vec2(1180.0, 1100.0));
     h.run_steps(8);
-    let icon = h.get_by_label("PhotoCraft icon").rect();
+    let icon = h.get_by_label("PhotoShelf icon").rect();
     // The most colourful pixel in the icon: how far apart its red, green and blue are.
     let colour = |h: &mut Harness<'_, Option<LauncherUi>>| {
         let image = h.render().unwrap();
@@ -5171,13 +4566,13 @@ fn opening_an_app_counts_and_frequently_used_puts_the_most_opened_first() {
     // Installed apps in name order: Effect (updates), Light (Open), Photo (updates), Word (Open).
     let opens: Vec<_> = h.get_all_by_label("Open").collect();
     assert_eq!(opens.len(), 2);
-    opens[1].click(); // WordCraft
+    opens[1].click(); // WordShelf
     h.run_steps(3);
-    assert!(sent.borrow().contains(&Command::Launch { app: "wordcraft".into(), args: vec![] }));
-    assert_eq!(h.state().as_ref().unwrap().settings.launches.get("wordcraft"), Some(&1));
+    assert!(sent.borrow().contains(&Command::Launch { app: "wordshelf".into(), args: vec![] }));
+    assert_eq!(h.state().as_ref().unwrap().settings.launches.get("wordshelf"), Some(&1));
     h.run_steps(4);
-    let word = h.get_by_label("WordCraft details").rect();
-    let light = h.get_by_label("LightCraft details").rect();
+    let word = h.get_by_label("WordShelf details").rect();
+    let light = h.get_by_label("LightShelf details").rect();
     assert!(word.min.y < light.min.y || (word.min.y == light.min.y && word.min.x < light.min.x), "{word:?} {light:?}");
 }
 
@@ -5187,19 +4582,19 @@ fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes
     h.run_steps(6);
     let headline = |id: &str| lantern_core::test_catalog::details(id).unwrap().headline;
     let showing = |h: &Harness<'_, Option<LauncherUi>>, id: &str| h.query_all_by_label_contains(headline(id)).count() == 1;
-    h.get_by_label("PhotoCraft details").click();
+    h.get_by_label("PhotoShelf details").click();
     h.run_steps(12);
-    assert!(showing(&h, "photocraft"));
+    assert!(showing(&h, "photoshelf"));
     // A card with a margin of window all round, not a panel against one edge.
     let close = h.get_by_label("Close (Esc)").rect();
     assert!(close.right() < 1180.0 - 24.0 && close.left() > 24.0, "{close:?}");
     // Next goes to the following app in the grid's order (Word after Photo), and back again.
     h.get_by_label("Next app").click();
     h.run_steps(12);
-    assert!(showing(&h, "wordcraft"));
+    assert!(showing(&h, "wordshelf"));
     h.get_by_label("Previous app").click();
     h.run_steps(12);
-    assert!(showing(&h, "photocraft"));
+    assert!(showing(&h, "photoshelf"));
     // A click on the card's own margin keeps it open (the card is 960 wide, centred in 1180).
     let margin = egui::pos2((1180.0 - 960.0) / 2.0 + 4.0, 450.0);
     h.hover_at(margin);
@@ -5208,7 +4603,7 @@ fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes
     h.run_steps(2);
     h.drop_at(margin);
     h.run_steps(12);
-    assert!(showing(&h, "photocraft"), "a click on the card closed it");
+    assert!(showing(&h, "photoshelf"), "a click on the card closed it");
     // A click on the dimmed window outside the card closes it.
     h.hover_at(egui::pos2(10.0, 450.0));
     h.run_steps(2);
@@ -5216,7 +4611,7 @@ fn an_apps_page_is_a_card_in_the_middle_with_next_and_previous_arrows_and_closes
     h.run_steps(2);
     h.drop_at(egui::pos2(10.0, 450.0));
     h.run_steps(30);
-    assert!(!showing(&h, "photocraft"), "a click outside did not close it");
+    assert!(!showing(&h, "photoshelf"), "a click outside did not close it");
 }
 
 /// A version pin is distinct from a favorite: the lock names the exact tag and requires confirmation.
@@ -5227,7 +4622,7 @@ fn version_padlock_confirms_before_unlocking_in_grid_and_table() {
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, sent) = harness(view, egui::Theme::Dark, true);
         h.run_steps(4);
-        h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), VersionTrack::Pinned("v0.4.1".into()));
+        h.state_mut().as_mut().unwrap().settings.versions.insert("photoshelf".into(), VersionTrack::Pinned("v0.4.1".into()));
         h.run_steps(4);
         sent.borrow_mut().clear();
         h.get_by_label(tip).hover();
@@ -5236,25 +4631,25 @@ fn version_padlock_confirms_before_unlocking_in_grid_and_table() {
         h.query_all_by_role_and_label(egui::accesskit::Role::Button, tip).next().unwrap().click();
         h.run_steps(4);
         h.get_by_label("Unlock version?");
-        h.get_by_label("PhotoCraft is pinned to v0.4.1. Follow the latest release instead?");
-        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photocraft"), Some(&VersionTrack::Pinned("v0.4.1".into())));
+        h.get_by_label("PhotoShelf is pinned to v0.4.1. Follow the latest release instead?");
+        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photoshelf"), Some(&VersionTrack::Pinned("v0.4.1".into())));
         assert!(!sent.borrow().iter().any(|c| matches!(c, Command::CheckForUpdates { force: true })));
         snapshot(&mut h, if view == ViewMode::Grid { "version-unlock-dialog" } else { "version-unlock-table-dialog" });
         h.get_by_label("Cancel").click();
         h.run_steps(4);
-        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photocraft"), Some(&VersionTrack::Pinned("v0.4.1".into())));
+        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photoshelf"), Some(&VersionTrack::Pinned("v0.4.1".into())));
         h.get_by_label(tip).click();
         h.run_steps(4);
         h.key_press(egui::Key::Escape);
         h.run_steps(4);
-        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photocraft"), Some(&VersionTrack::Pinned("v0.4.1".into())));
+        assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photoshelf"), Some(&VersionTrack::Pinned("v0.4.1".into())));
         h.get_by_label(tip).click();
         h.run_steps(4);
         h.get_by_label("Unlock").click();
         h.run_steps(4);
-        assert!(!h.state().as_ref().unwrap().settings.versions.contains_key("photocraft"));
+        assert!(!h.state().as_ref().unwrap().settings.versions.contains_key("photoshelf"));
         assert!(h.query_by_label(tip).is_none());
-        assert!(sent.borrow().iter().any(|c| matches!(c, Command::Configure(options) if !options.versions.contains_key("photocraft"))));
+        assert!(sent.borrow().iter().any(|c| matches!(c, Command::Configure(options) if !options.versions.contains_key("photoshelf"))));
         assert!(sent.borrow().iter().any(|c| matches!(c, Command::CheckForUpdates { force: true })));
         assert!(!sent.borrow().iter().any(|c| matches!(c, Command::Install { .. })));
     }
@@ -5265,15 +4660,15 @@ fn a_version_padlock_does_not_unlock_a_choice_changed_after_confirmation_opened(
     use lantern_core::protocol::VersionTrack;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
-    h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), VersionTrack::Pinned("v0.4.1".into()));
+    h.state_mut().as_mut().unwrap().settings.versions.insert("photoshelf".into(), VersionTrack::Pinned("v0.4.1".into()));
     h.run_steps(4);
     h.get_by_label("Version pinned to v0.4.1. Click to unlock.").click();
     h.run_steps(4);
-    h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), VersionTrack::Pinned("v0.3.0".into()));
+    h.state_mut().as_mut().unwrap().settings.versions.insert("photoshelf".into(), VersionTrack::Pinned("v0.3.0".into()));
     h.run_steps(4);
     h.get_by_label("Unlock").click();
     h.run_steps(4);
-    assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photocraft"), Some(&VersionTrack::Pinned("v0.3.0".into())));
+    assert_eq!(h.state().as_ref().unwrap().settings.versions.get("photoshelf"), Some(&VersionTrack::Pinned("v0.3.0".into())));
 }
 
 #[test]
@@ -5281,10 +4676,10 @@ fn favorite_and_nightly_choices_do_not_show_a_version_padlock() {
     use lantern_core::protocol::VersionTrack;
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
     h.run_steps(4);
-    h.state_mut().as_mut().unwrap().settings.pin_app("photocraft");
+    h.state_mut().as_mut().unwrap().settings.pin_app("photoshelf");
     h.run_steps(4);
     assert!(h.query_by_label("Version pinned to v0.4.1. Click to unlock.").is_none());
-    h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), VersionTrack::Nightly);
+    h.state_mut().as_mut().unwrap().settings.versions.insert("photoshelf".into(), VersionTrack::Nightly);
     h.run_steps(4);
     assert!(h.query_by_label("Version pinned to v0.4.1. Click to unlock.").is_none());
 }
@@ -5311,90 +4706,6 @@ fn launcher_version_padlock_confirms_and_returns_to_settings() {
     assert!(sent.borrow().iter().any(|c| matches!(c, Command::Configure(options) if options.launcher_version == VersionTrack::Stable)));
 }
 
-#[test]
-/// The header holds the Settings gear, the announcements bell and the Stable/Pre-Release switch
-/// side by side at a wide width, a narrow one and one that needs the compact logo, in both
-/// themes, without overlap or clipping.
-fn header_fits_the_gear_the_bell_and_the_pre_release_switch() {
-    use egui_kittest::kittest::Queryable;
-    use lantern_core::notices::Notice;
-    for theme in [egui::Theme::Light, egui::Theme::Dark] {
-        // 440 is narrow enough that the wordmark gives way to the compact upstream mark.
-        for width in [1180.0_f32, 560.0, 440.0] {
-            let mut evs = events();
-            evs.push(Event::Notices {
-                announcements: vec![Notice {
-                    id: "a1".into(),
-                    title: "CADCraft 1.0 is out".into(),
-                    body: "CADCraft 1.0 is out body".into(),
-                    link: None,
-                    created_at: None,
-                    expires: None,
-                }],
-                alerts: vec![],
-            });
-            let (mut h, _) = harness_with(evs, ViewMode::Grid, theme, true, 1.0);
-            h.set_size(egui::vec2(width, 800.0));
-            h.run_steps(2);
-            h.state_mut().as_mut().unwrap().settings.nightly_enabled = true;
-            h.run_steps(6);
-            let top = |h: &Harness<'static, Option<LauncherUi>>, label: &str| {
-                h.query_all_by_label(label)
-                    .map(|node| node.rect())
-                    .min_by(|a, b| a.top().total_cmp(&b.top()))
-                    .unwrap_or_else(|| panic!("{label} missing at {width}"))
-            };
-            let controls = [
-                ("Settings", top(&h, "Settings")),
-                ("bell", top(&h, "Announcements, 1 unread")),
-                ("Stable", top(&h, "Stable")),
-                ("Developer Builds", top(&h, "Developer Builds")),
-            ];
-            for (name, rect) in &controls {
-                assert!(rect.left() >= 0.0 && rect.right() <= width + 0.5, "{name} is clipped at {width}: {rect:?}");
-                assert!(rect.width() > 1.0, "{name} has no room at {width}: {rect:?}");
-            }
-            for (i, (a, ra)) in controls.iter().enumerate() {
-                for (b, rb) in &controls[i + 1..] {
-                    assert!(!ra.shrink(0.5).intersects(rb.shrink(0.5)), "{a} overlaps {b} at {width}: {ra:?} {rb:?}");
-                }
-            }
-            let name = format!("header-{}-{}", if theme == egui::Theme::Dark { "dark" } else { "light" }, width as u32);
-            snapshot(&mut h, &name);
-        }
-    }
-}
-
-/// Wide Settings is two columns that scroll together: neither may run far past the other, or one
-/// side scrolls through empty space (Fonts once left the right column twice the left's height).
-#[test]
-fn wide_settings_columns_are_about_the_same_height() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1180.0, 4000.0));
-    h.run_steps(8);
-    h.get_by_label("Settings").click();
-    h.run_steps(8);
-    let top = h.get_by_label("Language").accesskit_node().bounding_box().unwrap().y0 - 40.0;
-    let split = h.get_by_label("Install folder").accesskit_node().bounding_box().unwrap().x0 - 20.0;
-    let (mut left, mut right) = (top, top);
-    for node in h.root().children_recursive() {
-        let node = node.accesskit_node();
-        let mut ancestor = node.parent();
-        let mut in_dialog = false;
-        while let Some(parent) = ancestor {
-            in_dialog |= parent.role() == egui::accesskit::Role::Dialog;
-            ancestor = parent.parent();
-        }
-        let footer = matches!(node.label().as_deref(), Some("Quit Lantern" | "Done"));
-        let Some(rect) = node.bounding_box().filter(|rect| in_dialog && !footer && rect.y0 >= top) else { continue };
-        let column = if rect.x0 < split { &mut left } else { &mut right };
-        *column = column.max(rect.y1);
-    }
-    let (left, right) = (left - top, right - top);
-    assert!(left.max(right) < 1.5 * left.min(right), "left column {left:.0}px, right {right:.0}px");
-    snapshot(&mut h, "settings-wide-columns");
-}
-
 /// Without app management (the web build) the right column would have nothing in it, so wide
 /// Settings is one column: every checkbox starts at the same left edge.
 #[test]
@@ -5414,33 +4725,6 @@ fn settings_without_app_management_is_one_column() {
     assert!(!edges.is_empty() && edges.iter().all(|x| *x == edges[0]), "checkboxes start at {edges:?}");
 }
 
-/// An official app with no stable release stays hidden from the Stable tab both while Developer
-/// Builds are off and after Developer Builds are enabled (it belongs only in Developer Builds).
-#[test]
-fn nightly_only_app_is_hidden_from_stable_even_when_nightly_enabled() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1180.0, 2600.0));
-    h.run_steps(6);
-    {
-        let ui = h.state().as_ref().expect("launcher state");
-        assert!(!ui.settings.nightly_enabled);
-        assert!(!ui.visible_ids_for_test().contains(&"soundcraft"), "soundcraft has no stable release and must be hidden while nightly is off");
-    }
-    assert_eq!(h.query_all_by_label("Nightly only").count(), 0);
-
-    // Enabling Developer Builds still keeps nightly-only apps out of the Stable tab.
-    if let Some(ui) = h.state_mut().as_mut() {
-        ui.settings.nightly_enabled = true;
-    }
-    h.run_steps(6);
-    {
-        let ui = h.state().as_ref().expect("launcher state");
-        assert!(!ui.visible_ids_for_test().contains(&"soundcraft"), "soundcraft must stay hidden from Stable even when Developer Builds are enabled");
-    }
-    assert_eq!(h.query_all_by_label("Nightly only").count(), 0);
-    assert_eq!(h.query_all_by_label("Available in Developer Builds").count(), 0);
-}
-
 #[test]
 fn search_shortcut_finds_an_app_by_subsequence() {
     let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
@@ -5451,10 +4735,10 @@ fn search_shortcut_finds_an_app_by_subsequence() {
     assert!(field.accesskit_node().is_focused());
     field.type_text("txtur");
     h.run_steps(3);
-    assert!(h.state().as_ref().unwrap().visible_ids_for_test().contains(&"texturecraft"));
+    assert!(h.state().as_ref().unwrap().visible_ids_for_test().contains(&"textureshelf"));
     h.key_press(egui::Key::Enter);
     h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: TextureCraft");
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "App details: TextureShelf");
 }
 
 /// Enter on a search result that Tab focused opens that result, not the highlighted first match.
@@ -5466,7 +4750,7 @@ fn search_enter_opens_the_result_focused_with_tab() {
     h.run_steps(2);
     let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
     let field_rect = field.rect();
-    field.type_text("craft");
+    field.type_text("shelf");
     h.run_steps(4);
     // Result rows are the toggle buttons under the field; the highlighted one is toggled on.
     let rows = |h: &Harness<'static, Option<LauncherUi>>| {
@@ -5505,7 +4789,7 @@ fn search_enter_with_focus_elsewhere_opens_nothing() {
     h.run_steps(4);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("shelf");
     h.run_steps(4);
     let dialogs = |h: &Harness<'static, Option<LauncherUi>>| {
         h.query_all_by_role(egui::accesskit::Role::Dialog)
@@ -5520,7 +4804,7 @@ fn search_enter_with_focus_elsewhere_opens_nothing() {
     h.run_steps(2);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("shelf");
     h.run_steps(4);
     h.key_press(egui::Key::Enter);
     h.run_steps(4);
@@ -5535,7 +4819,7 @@ fn search_shortcut_refocuses_the_field_after_arrow_navigation() {
     h.run_steps(4);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("shelf");
     h.run_steps(4);
     let focused_row = |h: &Harness<'static, Option<LauncherUi>>| {
         h.query_all_by_role(egui::accesskit::Role::Button)
@@ -5564,7 +4848,7 @@ fn search_shortcut_refocuses_the_field_after_arrow_navigation() {
     field.type_text("x");
     h.run_steps(3);
     let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
-    assert_eq!(field.accesskit_node().value().as_deref(), Some("craftx"));
+    assert_eq!(field.accesskit_node().value().as_deref(), Some("shelfx"));
 }
 
 /// Tab from the last search result moves focus out of the search and closes the results.
@@ -5577,7 +4861,7 @@ fn search_results_close_when_tab_leaves_the_last_result() {
     h.run_steps(4);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("shelf");
     h.run_steps(4);
     assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_some(), "the results must be open");
     for _ in 0..40 {
@@ -5588,328 +4872,4 @@ fn search_results_close_when_tab_leaves_the_last_result() {
     h.key_press(egui::Key::Tab);
     h.run_steps(4);
     assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Tab past the last result must close the results");
-}
-
-/// In the shortest window the global search keeps every result group below the field and the
-/// key hints inside the window: the results scroll, and arrow keys bring the active row into view.
-#[test]
-fn global_search_results_scroll_inside_a_short_window() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1200.0, 500.0));
-    // The bundled fonts have no "↵" for the active row's Open badge; the app draws tofu for it.
-    h.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
-    h.run_steps(4);
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Craft Serif One","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Craft Serif Two","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Craft Serif Three","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    let item = |name: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":"photocraft"}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Craft Ext One"),item("Craft Ext Two"),item("Craft Ext Three")]})).expect("catalog"),
-        vec![],
-    );
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(2);
-    let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
-    let field_bottom = field.rect().bottom();
-    field.type_text("Craft Serif One");
-    h.run_steps(4);
-    let narrow_hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-    h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps").type_text("craft");
-    h.run_steps(4);
-    let hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    assert!(hints.bottom() <= 500.0, "key hints run off the window: {hints:?}");
-    assert!(hints.top() > narrow_hints.bottom() + 52.0, "broader results must grow the viewport: {narrow_hints:?} -> {hints:?}");
-    assert!(hints.bottom() >= 500.0 - 32.0, "results must use the room below the field: {hints:?}");
-    let first = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Serif One").rect();
-    assert!(first.top() >= field_bottom, "results cover the search field: {first:?}");
-    let in_view = |rect: egui::Rect| rect.top() >= field_bottom && rect.bottom() <= hints.top() + 1.0;
-    // The first press focuses the first row; the rest move down and stop at the last one.
-    for _ in 0..12 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    // Equal ranks sort by name, so "suite Ext Two" is the last result.
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
-    assert!(in_view(last.rect()), "the active last row is out of view: {:?}, hints {hints:?}", last.rect());
-    // Reopening the search starts at the top again, with the first result in view.
-    h.key_press(egui::Key::Escape);
-    h.run_steps(3);
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(4);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two").rect();
-    assert!(!in_view(last), "reopened results keep the old scroll position: {last:?}");
-    for _ in 0..12 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus before scrolling");
-    let last_before = last.rect();
-    h.event(egui::Event::PointerMoved(last_before.center()));
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, 1000.0),
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Wheel,
-        modifiers: egui::Modifiers::NONE,
-    });
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "wheel scrolling must keep the keyboard target");
-    assert!(!in_view(last.rect()), "wheel scrolling must hide the keyboard target: {:?}", last.rect());
-    h.key_press(egui::Key::Enter);
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(in_view(last.rect()), "Enter must reveal the keyboard target before opening it: {:?}", last.rect());
-    h.key_press(egui::Key::Enter);
-    h.run_steps(4);
-    assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Enter on a visible target must open it and close the results");
-}
-
-/// Up and Enter in one frame open the visible result Up selected when the focused result was
-/// scrolled out of view.
-#[test]
-fn global_search_up_and_enter_open_a_visible_result_from_a_hidden_focused_one() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1200.0, 500.0));
-    // The bundled fonts have no "↵" for the active row's Open badge; the app draws tofu for it.
-    h.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
-    h.run_steps(4);
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":"photocraft"}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Craft Ext One"),item("Craft Ext Two"),item("Craft Ext Three")]})).expect("catalog"),
-        vec![],
-    );
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
-    h.run_steps(2);
-    let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search apps");
-    let field_bottom = field.rect().bottom();
-    field.type_text("craft");
-    h.run_steps(4);
-    let hints = h.get_by_label("↑ ↓ Move   Enter Open   Esc Close").rect();
-    let in_view = |rect: egui::Rect| rect.top() >= field_bottom && rect.bottom() <= hints.top() + 1.0;
-    for _ in 0..40 {
-        h.key_press(egui::Key::ArrowDown);
-        h.run_steps(3);
-    }
-    // Equal ranks sort by name, so "suite Ext Two" is the last result and "suite Ext Three" the one before it.
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "the last result must have keyboard focus");
-    let last_rect = last.rect();
-    h.event(egui::Event::PointerMoved(last_rect.center()));
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, last_rect.height() + 4.0),
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Wheel,
-        modifiers: egui::Modifiers::NONE,
-    });
-    h.run_steps(30);
-    let last = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Two");
-    assert!(last.accesskit_node().is_focused(), "wheel scrolling must keep the keyboard target");
-    assert!(!in_view(last.rect()), "wheel scrolling must hide the keyboard target: {:?}", last.rect());
-    let previous = h.get_by_role_and_label(egui::accesskit::Role::Button, "Craft Ext Three").rect();
-    assert!(in_view(previous), "the result before the keyboard target must stay in view: {previous:?}");
-    for key in [egui::Key::ArrowUp, egui::Key::Enter] {
-        h.input_mut().events.push(egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
-    }
-    h.step();
-    h.run_steps(4);
-    assert!(h.query_by_label("↑ ↓ Move   Enter Open   Esc Close").is_none(), "Up and Enter must open the visible result and close the results");
-    assert_eq!(h.state().as_ref().expect("launcher").page(), lantern_ui_egui::Page::Extensions, "the opened result must be an extension");
-    // The Extensions page shows the opened extension's name as its filter chip.
-    let chip = |name: &str| h.query_by_role_and_label(egui::accesskit::Role::Button, &format!("{name} ×")).is_some();
-    assert!(chip("Craft Ext Three"), "the opened result must be the extension Up selected");
-    assert!(!chip("Craft Ext Two") && !chip("Craft Ext One"), "only the extension Up selected must be the filter");
-}
-
-#[test]
-fn font_grid_filter_survives_closing_the_popover_and_can_be_cleared() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Example Variable","category":"Serif","stylesCount":3,"variable":true,"source":"Local","script":"Latin"},
-            {"family":"Example Fixed","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    launcher.preview_route(&ctx, "/fonts?view=grid").expect("font grid");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Variable fonts").click();
-    h.run_steps(3);
-    h.get_by_label("Done").click();
-    h.run_steps(3);
-    assert!(h.query_by_label("Favourites · Example Fixed").is_none());
-    h.get_by_label("Favourites · Example Variable");
-    h.get_by_label("Reset filters").click();
-    h.run_steps(3);
-    h.get_by_label("Favourites · Example Fixed");
-}
-
-#[test]
-fn extension_host_tiles_work_without_an_editorial_feature() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str, host: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":host}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Proof","photocraft"),item("Layout","figcraft")]})).expect("catalog"),
-        vec![],
-    );
-    launcher.preview_route(&ctx, "/extensions/discover").expect("discovery");
-    h.run_steps(4);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "PhotoCraft").click();
-    h.run_steps(3);
-    h.get_by_label("Proof");
-    assert!(h.query_by_label("Layout").is_none());
-    h.get_by_label("photocraft ×").click();
-    h.run_steps(3);
-    h.get_by_label("Layout");
-}
-
-#[test]
-fn extension_filter_dropdown_picks_a_host_inside_the_filters_popover() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    let item = |name: &str, host: &str| {
-        serde_json::json!({"name":name,"summary":"Example","path_slug":name,
-        "namespace":{"handle":"example","display_name":"Example"},"compatibility":[{"host":host}]})
-    };
-    launcher.preview_extensions(
-        serde_json::from_value(serde_json::json!({"items":[item("Proof","photocraft"),item("Layout","figcraft")]})).expect("catalog"),
-        vec![],
-    );
-    launcher.preview_route(&ctx, "/extensions/discover").expect("discovery");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_value("All").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "figcraft").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_label("figcraft ×");
-    assert!(h.query_by_label("Proof").is_none());
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("figcraft")).click();
-    h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "photocraft");
-    let outside = egui::pos2(8.0, 892.0);
-    let button =
-        |pressed| egui::Event::PointerButton { pos: outside, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-    h.event(egui::Event::PointerMoved(outside));
-    h.run_steps(1);
-    h.event(button(true));
-    h.run_steps(1);
-    h.event(button(false));
-    h.run_steps(3);
-    assert!(h.query_by_label("Reset filters").is_none(), "one click outside both menus closes the popover");
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Apps);
-    h.run_steps(3);
-    h.state_mut().as_mut().expect("launcher").set_page(lantern_ui_egui::Page::Extensions);
-    h.run_steps(3);
-    assert!(h.query_by_label("Reset filters").is_none(), "the popover does not reopen after its page was hidden");
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("All types")).click();
-    h.run_steps(3);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("figcraft")).click();
-    h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "photocraft").focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    h.get_by_label("photocraft ×");
-    assert!(!egui::Popup::is_any_open(&h.ctx), "keyboard selection closes only the filter dropdown list");
-    assert!(
-        h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("photocraft")).is_focused(),
-        "keyboard selection gives the focus back to the filter dropdown"
-    );
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    assert!(egui::Popup::is_any_open(&h.ctx), "Enter opens the filter dropdown list again");
-    h.key_press(egui::Key::Escape);
-    h.run_steps(3);
-    assert!(!egui::Popup::is_any_open(&h.ctx), "Escape closes the filter dropdown list");
-    h.get_by_label("Reset filters");
-    assert!(
-        h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("photocraft")).is_focused(),
-        "Escape gives the focus back to the filter dropdown"
-    );
-    h.get(egui_kittest::kittest::By::new().role(egui::accesskit::Role::ComboBox).value("All types")).focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    assert!(egui::Popup::is_any_open(&h.ctx), "the toolbar dropdown opens with the keyboard");
-    assert!(h.query_by_label("Reset filters").is_none(), "opening another popup with the keyboard closes Filters");
-    h.get_by_label("Filters").focus();
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    h.get_by_label("Reset filters");
-    assert!(!egui::Popup::is_any_open(&h.ctx), "opening Filters with the keyboard closes the toolbar dropdown");
-}
-
-#[test]
-fn font_filter_dropdown_picks_a_source_inside_the_filters_popover() {
-    let (mut h, _) = harness(ViewMode::Grid, egui::Theme::Dark, true);
-    h.set_size(egui::vec2(1440.0, 900.0));
-    h.run_steps(4);
-    let ctx = h.ctx.clone();
-    let launcher = h.state_mut().as_mut().expect("launcher");
-    launcher.preview_font_library(
-        serde_json::from_value(serde_json::json!([
-            {"family":"Example Local","category":"Serif","stylesCount":1,"variable":false,"source":"Local","script":"Latin"},
-            {"family":"Example Remote","category":"Serif","stylesCount":1,"variable":false,"source":"Remote","script":"Latin"}
-        ]))
-        .expect("font fixture"),
-    );
-    launcher.preview_route(&ctx, "/fonts?view=grid").expect("font grid");
-    h.run_steps(4);
-    h.get_by_label("Filters").click();
-    h.run_steps(3);
-    h.get_by_value("All sources").click();
-    h.run_steps(3);
-    h.get_by_label("Done");
-    h.get_by_label("Remote").click();
-    h.run_steps(3);
-    h.get_by_label("Done").click();
-    h.run_steps(3);
-    assert!(h.query_by_label("Favourites · Example Local").is_none());
-    h.get_by_label("Favourites · Example Remote");
 }

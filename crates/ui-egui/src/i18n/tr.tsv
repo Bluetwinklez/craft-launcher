@@ -16,16 +16,13 @@
 # "{version} sürümüne", "{name}, ... yüklendi".
 #
 # Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "Lantern" (and its "Launcher" tag), suite name
-# "Craft App Suite", app names, "GitHub", "Discord".
+# Product names ("Lantern", "GitHub") stay in English.
 # Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
 # Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
 # {what}, {unit}, {real}, {e} must appear in translation.
 
 	Launcher	Launcher
-	Craft App Suite	Craft App Suite
 	by {name}	Geliştirici: {name}
-	Open Source Tools for Creatives, Makers, and Builders	Yaratıcılar, üreticiler ve geliştiriciler için açık kaynak araçlar
 	Settings	Ayarlar
 	Check for updates	Güncellemeleri denetle
 	Grid	Izgara
@@ -43,13 +40,9 @@
 	Status	Durum
 	Installed version	Yüklü sürüm
 	Latest version	En son sürüm
-	Newest release	En yeni yayın
 	Discord	Discord
 	GitHub	GitHub
 	Website	Web sitesi
-	Website (coming soon)	Web sitesi (yakında)
-	Classic	Klasik
-	Classic apps	Klasik uygulamalar
 	New apps	Yeni uygulamalar
 	NEW	YENİ
 	Install	Yükle
@@ -111,7 +104,6 @@
 	Installing on Linux	Linux'ta yükleme
 	Installing on Windows	Windows'ta yükleme
 	Install new apps as	Yeni uygulamaları şu biçimde yükle
-	System package (recommended)	Sistem paketi (önerilen)
 	Updates always use the format an app was installed with.	Güncellemeler her zaman uygulamanın yüklendiği biçimi kullanır.
 	Running in the background	Arka planda çalışma
 	Keep running in the tray when the window is closed	Pencere kapatıldığında bildirim alanında çalışmaya devam et
@@ -138,10 +130,6 @@
 	{month} {day}, {year}	{day} {month} {year}
 
 	Automatically	Otomatik olarak
-	Every Craft app	Tüm Craft uygulamaları
-	Apps on this computer	Bu bilgisayardaki uygulamalar
-	Installed apps with a newer version	Daha yeni sürümü olan yüklü uygulamalar
-	Apps you can install	Yükleyebileceğin uygulamalar
 	Pin to top	En üste sabitle
 	Unpin	Sabitlemeyi kaldır
 	Pinned	Sabitlendi
@@ -156,7 +144,6 @@
 	Apps you hid	Gizlediğin uygulamalar
 	Checked {ago} · using {sources}	Son denetim: {ago} · kaynak: {sources}
 	{a} and {b}	{a} ve {b}
-	Join the Discord	Discord'a katıl
 	Learn more	Daha fazla bilgi
 	Minimize	Simge durumuna küçült
 	Maximize	Ekranı kapla
@@ -166,7 +153,6 @@
 	Open link	Bağlantıyı aç
 	Update	Güncelle
 	{name} icon	{name} simgesi
-	Loading Lantern…	Lantern yükleniyor…
 	Cancel update	Güncellemeyi iptal et
 	Stop waiting; the update can be started again later	Beklemeyi bırak; güncelleme daha sonra yeniden başlatılabilir
 	Download again	Yeniden indir
@@ -196,25 +182,6 @@
 	Tarball (.tar.gz)	Tar arşivi (.tar.gz)
 
 # Contextual: each app's tagline, keyed by app id
-artcraft	AI image and video creation	Yapay zekâ ile görsel ve video oluşturma
-photocraft	Image editing	Görsel düzenleme
-vectorcraft	Vector illustration	Vektör çizim
-filmcraft	Video editing, color and sound	Video düzenleme, renk ve ses
-lightcraft	Photo library and raw development	Fotoğraf kitaplığı ve RAW işleme
-pdfcraft	Reading, organizing and protecting PDFs	PDF okuma, düzenleme ve koruma
-effectcraft	Motion graphics and visual effects	Hareketli grafikler ve görsel efektler
-designcraft	Page layout and publishing	Sayfa düzeni ve yayıncılık
-wordcraft	Writing and document design	Yazma ve belge tasarımı
-deckcraft	Presentations and slide shows	Sunular ve slayt gösterileri
-gridcraft	Spreadsheets and data	Elektronik tablolar ve veriler
-craft-anything	Find out how any software works, then craft your own	Herhangi bir yazılımın nasıl çalıştığını keşfet, sonra kendininkini yap
-solidcraft	Parametric 3D CAD	Parametrik 3B CAD
-mailcraft	Mail, calendar and contacts	E-posta, takvim ve kişiler
-notecraft	Notes, notebooks and canvas pages	Notlar, defterler ve tuval sayfaları
-cadcraft	Computer-aided design and drafting	Bilgisayar destekli tasarım ve teknik çizim
-soundcraft	Recording, editing and mixing audio	Ses kaydı, düzenleme ve miksaj
-loopcraft	Pattern-based music workstation	Desen tabanlı müzik istasyonu
-figcraft	Interface design and prototyping	Arayüz tasarımı ve prototipleme
 
 # Contextual: month abbreviations for date rendering
 month	Jan	Oca
@@ -232,9 +199,6 @@ month	Dec	Ara
 	Not checked yet	Henüz denetlenmedi
 	Next GitHub check at {time}	Sonraki GitHub denetimi: {time}
 	Next check at {time}	Sonraki denetim: {time}
-	Installing for {platform}	{platform} için yükleme
-	Downloads for {platform}	{platform} için indirmeler
-	No downloads for this system	Bu sistem için indirme yok
 	Couldn't open {name}: {e}	{name} açılamadı: {e}
 	Download cancelled	İndirme iptal edildi
 	Available to install	Yüklenebilir
@@ -260,11 +224,8 @@ month	Dec	Ara
 	Released	Yayımlandı
 	Auto	Otomatik
 	Language	Dil
-	Ascending	Artan
-	Descending	Azalan
 	Click to reverse the order	Sırayı tersine çevirmek için tıkla
 	Click to sort by this column	Bu sütuna göre sıralamak için tıkla
-	Like {name}	{name} benzeri
 	{done} of {total}	{done} / {total}
 	Downloading	İndiriliyor
 	Verifying checksum…	Sağlama toplamı doğrulanıyor…
@@ -277,10 +238,6 @@ month	Dec	Ara
 	GitHub repository	GitHub deposu
 	Update 1 app	1 uygulamayı güncelle
 	Update all ({count})	Tümünü güncelle ({count})
-	⊞  Grid	⊞  Izgara
-	☰  Table	☰  Tablo
-	🔍  Search apps	🔍  Uygulama ara
-	{name} {version}	{name} {version}
 	Match system	Sistemle aynı
 	Dark	Koyu
 	Light	Açık
@@ -383,15 +340,8 @@ filter	Installed	Yüklü olanlar
 	Version	Sürüm
 	Platforms	Platformlar
 	Releases	Sürümler
-	Enlarge picture	Resmi büyüt
-	Click to enlarge	Büyütmek için tıkla
-	Previous picture (←)	Önceki resim (←)
-	Next picture (→)	Sonraki resim (→)
-	Loading pictures…	Resimler yükleniyor…
-	Pictures couldn't be loaded. Reopen this page to try again.	Resimler yüklenemedi. Yeniden denemek için bu sayfayı tekrar aç.
 @plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} güncelleme var
 
-	Download size: {size}	İndirme boyutu: {size}
 	Install folder	Yükleme klasörü
 	Default install folder	Varsayılan yükleme klasörü
 	System default	Sistem varsayılanı
@@ -434,31 +384,6 @@ column	Author	Geliştirici
 	Older launcher versions require a manual reinstall.	Eski Lantern sürümleri elle yeniden yükleme gerektirir.
 	Your files may not open in older versions.	Dosyaların eski sürümlerde açılmayabilir.
 	Enable automatic installs in Settings to follow new nightly builds.	Yeni gecelik sürümleri takip etmek için Ayarlar'dan otomatik yüklemeleri etkinleştir.
-texturecraft	3D texture painting	3B doku boyama
-texturecraft	Paint materials on 3D models and export textures.	3B modellere malzeme boya ve dokuları dışa aktar.
-texturecraft	Materials	Malzemeler
-texturecraft	Mesh maps	Mesh haritaları
-texturecraft	Bake mesh maps and use smart materials.	Mesh haritalarını pişir ve akıllı malzemeler kullan.
-texturecraft	Paint textures on 3D models.	3B modellere doku boya.
-	Hide community apps	Topluluk uygulamalarını gizle
-materialcraft	Procedural material design	Prosedürel malzeme tasarımı
-materialcraft	Build materials with node graphs.	Düğüm grafikleriyle malzeme oluştur.
-materialcraft	Create tileable PBR materials and export texture maps.	Döşenebilir PBR malzemeleri oluştur ve doku haritalarını dışa aktar.
-materialcraft	Node graphs	Düğüm grafikleri
-materialcraft	Combine noises, patterns and filters.	Gürültüleri, desenleri ve filtreleri birleştir.
-materialcraft	Live previews	Canlı önizlemeler
-materialcraft	Preview materials in 2D and on 3D models.	Malzemeleri 2B olarak ve 3B modeller üzerinde önizle.
-	Advanced	Gelişmiş
-	Migrate Flatpak bundles to Lantern OCI (experimental)	Flatpak paketlerini Lantern OCI'ye taşı (deneysel)
-	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	Güncellemede, eşleşen paket mevcutsa birinci taraf uygulamaları geçir. Aksi hâlde paketleri kullanmaya devam et.
-	The OCI repository is a preview with GPG verification disabled.	OCI deposu, GPG doğrulaması devre dışı bırakılmış bir önizlemedir.
-anicraft	2D vector animation	2B vektör animasyonu
-anicraft	Vector animation on a timeline you know.	Tanıdık bir zaman çizelgesinde vektör animasyonu.
-anicraft	Open-source 2D vector animation, built in pure Rust.	Tamamen Rust ile geliştirilmiş, açık kaynak 2B vektör animasyonu.
-anicraft	Familiar by design	Tanıdık tasarım
-anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	Sahne, araçlar, zaman çizelgesi, katmanlar, anahtar kareler, Özellikler ve Kitaplık animatörlerin beklediği yerde; ara kareler için onion skinning de var.
-anicraft	Tweens that ease	Yumuşak geçişli tween'ler
-anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	Sekiz yumuşatma ön ayarı ve özel yumuşatma eğrileriyle klasik tween'ler; ayrıca bir vektör konturunu diğerine dönüştüren şekil tween'leri.
 	Version pinned to {version}. Click to unlock.	Sürüm {version} olarak sabitlendi. Kilidi açmak için tıkla.
 	Unlock version?	Sürüm kilidi açılsın mı?
 	{app} is pinned to {version}. Follow the latest release instead?	{app}, {version} sürümüne sabitlendi. Bunun yerine en son sürüm takip edilsin mi?
@@ -466,73 +391,22 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	Yazı tipleri
-	Allow font downloads	Yazı tipi indirmelerine izin ver
-	Couldn't change the font download setting: {e}	Yazı tipi indirme ayarı değiştirilemedi: {e}
-	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	Yazı tipleri yalnızca birini yüklediğinde kaynaklarından indirilir. Yazı tipi önizlemelerinin aşağıda kendi ayarı var. Tüm Craft uygulamaları bu ayarı paylaşır.
-	Sources	Kaynaklar
 	Apps	Uygulamalar
-	Fonts for every Craft app	Tüm Craft uygulamaları için yazı tipleri
 # The font preview settings in Settings' Fonts box.
-	Show font previews	Yazı tipi önizlemelerini göster
-	Font preview server	Yazı tipi önizleme sunucusu
-	Couldn't use this server: {e}	Bu sunucu kullanılamadı: {e}
-	Couldn't change the font previews setting: {e}	Yazı tipi önizleme ayarı değiştirilemedi: {e}
-	Set by {name} in the environment.	Ortamda {name} ile ayarlandı.
-	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	Yüklemediğin yazı tiplerinin önizlemeleri bu sunucudan gelir ve yüklemeler önce bu sunucuyu dener. Boş bırakılırsa varsayılan sunucu kullanılır.
 
 # Developer builds (pre-release UI)
-	Enable developer builds	Geliştirici sürümlerini etkinleştir
-	Enable developer builds?	Geliştirici sürümleri etkinleştirilsin mi?
-	Install developer build	Geliştirici sürümünü yükle
-	New builds as the apps evolve. Stable copies stay separate.	Uygulamalar geliştikçe yeni sürümler. Kararlı kopyalar ayrı kalır.
-	No developer build is available yet.	Henüz geliştirici sürümü yok.
-	Only this developer build will be removed. Stable copies and user data are kept.	Yalnızca bu geliştirici sürümü kaldırılacak. Kararlı kopyalar ve kullanıcı verileri korunur.
-	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Yalnızca doğrulanmış, yalıtılmış sürümler yüklenebilir. Bunu kapatmak yüklü kopyaları veya verilerini asla silmez.
-	Open stable	Kararlı sürümü aç
-	Developer Builds	Geliştirici Sürümleri
-	Developer Build	Geliştirici Sürümü
-	Developer builds are off. Installed copies and their data are kept.	Geliştirici sürümleri kapalı. Yüklü kopyalar ve verileri korunur.
-	Developer build installation is unavailable on this platform.	Bu platformda geliştirici sürümü yüklenemez.
-	Show installed copy	Yüklü kopyayı göster
 	Stable	Kararlı
-	These are developer builds. They will have issues and may lose work.	Bunlar geliştirici sürümleridir. Sorunlar içerecek ve çalışmalarını kaybettirebilir.
-	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	Ayrı ayarlarla ayrı olarak yüklenirler. Yedek al: Daha yeni bir sürümle kaydedilen dosyalar kararlı sürümlerde açılmayabilir.
-	Try nightly builds	Gecelik sürümleri dene
-	Turn off developer builds	Geliştirici sürümlerini kapat
-	Uninstall developer build	Geliştirici sürümünü kaldır
-	Uninstall developer build?	Geliştirici sürümü kaldırılsın mı?
-	Uninstall developer build…	Geliştirici sürümünü kaldır…
 
-	Developer builds are off.	Geliştirici sürümleri kapalı.
-	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Yüklü kopyalar ve verileri korunur. Yeni sürümleri keşfetmek için Ayarlar'dan geliştirici sürümlerini etkinleştir.
-	Installed developer build	Yüklü geliştirici sürümü
-	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Gecelik sürümler ayrı bir yükleme ve ayarlar kullanır. Kararlı güncellemeler değişmeden kalır.
 
-	Could not check for developer builds.	Geliştirici sürümleri denetlenemedi.
-	No developer builds are available yet.	Henüz geliştirici sürümü yok.
-	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	Geliştirici kanalı her gece en son kodla otomatik olarak güncellenir. Hatalar, performans ve kararlılık sorunları ve tamamlanmamış özellikler içerebilir. Önemli işlerin için lütfen kararlı kanalı kullan.
-	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	Geliştirici kanalı her gece en son kodla otomatik olarak güncellenir. {warning} Önemli işlerin için lütfen kararlı kanalı kullan.
-	It may have bugs, performance and stability issues, and unfinished work.	Hatalar, performans ve kararlılık sorunları ve tamamlanmamış özellikler içerebilir.
 
-	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	Geliştirici sürümleri yenilikleri erken denemeni sağlar, ancak hatalar içerecek ve kaydedilmemiş çalışmalarını kaybettirebilir.
-	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	Kararlı uygulamalarının yanına kendi ayarları ve verileriyle yüklenir; kararlı kurulumun olduğu gibi kalır. Önemli dosyaları bir geliştirici sürümünde açmadan önce her zaman yedekle, çünkü daha yeni sürümlerle kaydedilenler kararlı sürümlerde açılmayabilir.
-	You can turn this off at any time without deleting your installed developer builds or their data.	Bunu, yüklü geliştirici sürümlerini veya verilerini silmeden istediğin zaman kapatabilirsin.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
-	{month}/{day}/{year}	{day}.{month}.{year}
 
 # Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
 	Nightly builds	Gecelik sürümler
-	Discover nightly builds (Developer Builds page)	Gecelik sürümleri keşfet (Geliştirici Sürümleri sayfası)
-	Separate installs, settings and data. Turning this off keeps installed copies and their data.	Ayrı yüklemeler, ayarlar ve veriler. Bunu kapatmak yüklü kopyaları ve verilerini korur.
-	Developer builds aren't available on this platform yet.	Geliştirici sürümleri bu platformda henüz kullanılamıyor.
 	Betas and release candidates can replace your stable installation.	Beta ve sürüm adayları kararlı yüklemenin yerini alabilir.
 
 # Nightly status
-	Previous verified result is stale. Check again before installing.	Önceki doğrulama sonucu eskidi. Yüklemeden önce yeniden denetle.
-	Last verified: {ago}	Son doğrulama: {ago}
-	Last attempt: {ago}	Son deneme: {ago}
-	Retry available in {minutes} min	Yeniden deneme {minutes} dk sonra
 	Announcements	Duyurular
 	No announcements	Duyuru yok
 @plural	Announcements, {n} unread|Announcements, {n} unread	Duyurular, {n} okunmamış
@@ -545,77 +419,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 @msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Bu Geliştirici Sürümünün doğrulaması, sunucunun yeniden deneme süresini bekliyor. Kataloğu yenilemek bu beklemeyi atlatmaz.
 
 # Developer Builds card and operation feedback
-	Available · {date}	Kullanılabilir · {date}
-	Available: {version}	Kullanılabilir: {version}
-	Build details	Sürüm ayrıntıları
-	Build info is outdated.	Sürüm bilgisi güncel değil.
-	Check for updates.	Güncellemeleri denetle.
-	Couldn’t check {app} for updates: {reason}	{app} için güncellemeler denetlenemedi: {reason}
-	Couldn’t finish installing the {app} developer build: {reason}	{app} geliştirici sürümünün yüklenmesi tamamlanamadı: {reason}
-	Couldn’t finish uninstalling the {app} developer build: {reason}	{app} geliştirici sürümünün kaldırılması tamamlanamadı: {reason}
-	Couldn’t open the {app} developer build: {reason}	{app} geliştirici sürümü açılamadı: {reason}
-	Couldn’t show the {app} developer build: {reason}	{app} geliştirici sürümü gösterilemedi: {reason}
-	Couldn’t verify the latest build.	En son sürüm doğrulanamadı.
-	Installed · {date}	Yüklü · {date}
-	Installed: {version}	Yüklü: {version}
-	Last seen	Son görülen
-	Last seen · {date}	Son görülen · {date}
-	Last seen: {version}	Son görülen: {version}
-	No verified build information.	Doğrulanmış sürüm bilgisi yok.
-	Not checked yet.	Henüz denetlenmedi.
-	This build can’t be installed.	Bu sürüm yüklenemez.
-	Update available · {date}	Güncelleme var · {date}
-	Wait for the next check.	Sonraki denetimi bekle.
-	{app} developer build: {reason}	{app} geliştirici sürümü: {reason}
-	Check for updates to install.	Yüklemek için güncellemeleri denetle.
 	Show in folder	Klasörde göster
-	Check details	Ayrıntıları incele
-	Couldn’t check for developer builds.	Geliştirici sürümleri denetlenemedi.
-	Developer builds need attention.	Geliştirici sürümleri ilgi bekliyor.
-	No developer builds available · checked {ago}	Geliştirici sürümü yok · son denetim: {ago}
-	Some apps couldn’t be checked.	Bazı uygulamalar denetlenemedi.
-	Some apps still need to be checked.	Bazı uygulamaların hâlâ denetlenmesi gerekiyor.
-	Try checking again.	Yeniden denetlemeyi dene.
-	Nightly only	Yalnızca gecelik
-	Available in Developer Builds	Geliştirici Sürümleri'nde kullanılabilir
-stencilcraft	Vinyl, stencil and laser cut studio	Vinil, şablon ve lazer kesim stüdyosu
 	Icon size	Simge boyutu
 	Small	Küçük
 	Medium	Orta
 	Large	Büyük
-	All apps	Tüm uygulamalar
-	Extensions	Uzantılar
-	Filter extensions	Uzantıları filtrele
-	No matching extensions	Eşleşen uzantı yok
 	Retry	Yeniden dene
-	Connection lost	Bağlantı kesildi
-	Installed for the Craft apps only: the copy into the system font folder was refused	Yalnızca Craft uygulamaları için yüklendi: Sistem yazı tipi klasörüne kopyalama reddedildi
-	The font is no longer installed, so it was not shared	Yazı tipi artık yüklü olmadığından paylaşılmadı
 	Previous	Önceki
 	Next	Sonraki
 	General	Genel
 	Storage	Depolama
 	Overview	Genel bakış
 	Manage	Yönet
-	Discover	Keşfet
 	View	Görünüm
-	All fonts	Tüm yazı tipleri
-	Favourites	Favoriler
 	Filters	Filtreler
-	Search fonts	Yazı tipi ara
 	Preview	Önizleme
-	Make every pixel yours	Her pikseli kendine göre tasarla
-	Variable fonts	Değişken yazı tipleri
-	No fonts found	Yazı tipi bulunamadı
 	Description	Açıklama
 	Publisher	Yayıncı
 	Actions	İşlemler
-	Search apps, fonts, extensions	Uygulama, yazı tipi ve uzantı ara
 	About this app	Bu uygulama hakkında
 	Installation	Yükleme
-	Top rated	En yüksek puanlılar
-	Browse by Craft app	Craft uygulamasına göre göz at
-	New on craft.ing	craft.ing'de yeni
 	Theme	Tema
 	Density	Yoğunluk
 	Compact	Sıkışık
@@ -624,44 +447,63 @@ stencilcraft	Vinyl, stencil and laser cut studio	Vinil, şablon ve lazer kesim s
 	Unread	Okunmamış
 	Mark all read	Tümünü okundu olarak işaretle
 	View announcement	Duyuruyu görüntüle
-	Add a community app	Topluluk uygulaması ekle
-	Browse community projects on craft.ing.	craft.ing'deki topluluk projelerine göz at.
-	Open Extensions	Uzantıları aç
 	Custom app icons	Özel uygulama simgeleri
 	Change icon	Simgeyi değiştir
 	Set icon	Simge ayarla
 	Reset icon	Simgeyi sıfırla
 	{count} downloads · {size}	{count} indirme · {size}
-	All categories	Tüm kategoriler
 	Close matches for “{query}”	“{query}” için yakın eşleşmeler
 	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ Gezin   Enter Aç   Esc Kapat
-	Works with	Uyumlu olduğu uygulamalar
 	Mode	Mod
-	Themes and presets	Temalar ve ön ayarlar
-	Show less	Daha az göster
-	View all	Tümünü görüntüle
 	Update all	Tümünü güncelle
 	Sort available: {order}	Kullanılabilir olanları sırala: {order}
-	No stable release	Kararlı sürüm yok
-	Featured	Öne çıkanlar
 	Follow the system or choose a mode.	Sistemi takip et veya bir mod seç.
 	Launcher color palette.	Lantern renk paleti.
 	Comfortable gives controls more room.	Rahat seçeneği denetimlere daha fazla alan verir.
 	Scales interface text.	Arayüz metnini ölçeklendirir.
 	Sets the app icon size on catalog cards.	Katalog kartlarındaki uygulama simgesi boyutunu ayarlar.
-	{count} styles	{count} stil
-	View details	Ayrıntıları görüntüle
-	Catalog source	Katalog kaynağı
-	Reset filters	Filtreleri sıfırla
 	Script	Yazı sistemi
-	Any script	Tüm yazı sistemleri
-	Any language	Tüm diller
 	Source	Kaynak
-	All sources	Tüm kaynaklar
-	Catalog order	Katalog sırası
-	Styles	Stiller
 	Category	Kategori
-	All types	Tüm türler
-	{count} extensions	{count} uzantı
 	By {name}	Geliştirici: {name}
 	Current Version	Yüklü sürüm
+
+# The catalog's apps (context: the app id). Their English comes from the signed catalog.
+lantern-music	A fast, native player for your Spotify account	Spotify hesabın için hızlı, yerel bir oynatıcı
+lantern-music	Your Spotify library, in a fast native player.	Spotify kitaplığın, hızlı ve yerel bir oynatıcıda.
+lantern-music	A native desktop player for your Spotify account: instant start, low memory, media keys, a profile page, a sleep timer and 34 themes that work offline. Sign in with your Spotify account on first start; playback needs Spotify Premium. Built on Spotifast by Carmine Paolino. The installer is not code-signed.	Spotify hesabın için yerel bir masaüstü oynatıcı: anında açılış, düşük bellek kullanımı, medya tuşları, profil sayfası, uyku zamanlayıcısı ve çevrimdışı çalışan 34 tema. İlk açılışta Spotify hesabınla giriş yap; çalma için Spotify Premium gerekir. Carmine Paolino'nun Spotifast uygulaması üzerine kuruldu. Yükleyici kod imzalı değildir.
+lantern-music	Profile	Profil
+lantern-music	Your picture, plan, followers, public playlists, followed artists and top artists and songs, from the avatar menu.	Resmin, aboneliğin, takipçilerin, herkese açık çalma listelerin, takip ettiğin sanatçılar ve en çok dinlediğin sanatçı ve şarkılar, avatar menüsünde.
+lantern-music	Sleep timer	Uyku zamanlayıcısı
+lantern-music	Pause the music after 5 to 90 minutes, or when the current song ends.	Müziği 5 ile 90 dakika sonra ya da çalan şarkı bitince duraklat.
+lantern-music	34 themes, offline	34 tema, çevrimdışı
+lantern-music	Gruvbox, Solarized, Kanagawa, Everforest, Catppuccin, Nord and more, separate themes for light and dark mode, and Spicetify colour schemes.	Gruvbox, Solarized, Kanagawa, Everforest, Catppuccin, Nord ve daha fazlası; açık ve koyu mod için ayrı temalar ve Spicetify renk düzenleri.
+lantern-music	Spotify Connect, lyrics and visuals	Spotify Connect, şarkı sözleri ve görseller
+lantern-music	Play here or control your other devices, follow synced lyrics, and watch MilkDrop visuals or a Winamp-style mini player.	Burada çal ya da diğer cihazlarını yönet, eşzamanlı şarkı sözlerini izle, MilkDrop görsellerini veya Winamp tarzı mini oynatıcıyı aç.
+noesis	Notes, sources and research in one workspace	Notlar, kaynaklar ve araştırma tek çalışma alanında
+noesis	Your notes. Your sources. A clearer picture.	Notların. Kaynakların. Daha net bir resim.
+noesis	A local-first desktop workspace: block-based notes, databases, tasks and a knowledge graph, plus research notebooks that answer with citations from your own documents. Everything works offline without an account; cloud AI is optional. Early preview, the installer is not code-signed.	Verileri önce bilgisayarında tutan bir masaüstü çalışma alanı: blok tabanlı notlar, veritabanları, görevler ve bilgi grafiği; ayrıca kendi belgelerinden alıntı göstererek yanıt veren araştırma defterleri. Her şey hesap açmadan çevrimdışı çalışır; bulut yapay zekâ isteğe bağlıdır. Erken önizleme; yükleyici kod imzalı değildir.
+noesis	Block editor	Blok düzenleyici
+noesis	Nested pages, slash commands, tables, math, checklists, backlinks and daily notes.	İç içe sayfalar, eğik çizgi komutları, tablolar, matematik, yapılacaklar listeleri, geri bağlantılar ve günlük notlar.
+noesis	Source-grounded research	Kaynağa dayalı araştırma
+noesis	Collect PDFs, DOCX, Markdown and web pages, then ask questions with answers that link back to the source.	PDF, DOCX, Markdown ve web sayfalarını topla, sonra soru sor; yanıtlar kaynağa bağlantı verir.
+noesis	Local first	Önce yerel
+noesis	Your workspace lives on your computer and local search works without an internet connection.	Çalışma alanın bilgisayarında durur ve yerel arama internet bağlantısı olmadan çalışır.
+feyzullah-ofis	A team of AI coding agents in a pixel-art office	Piksel sanatı bir ofiste yapay zekâ kodlama ajanlarından bir ekip
+feyzullah-ofis	Give the team a task and watch the office get to work.	Ekibe bir görev ver, ofisin işe koyulmasını izle.
+feyzullah-ofis	Brings Claude Code, Codex and Antigravity CLI sessions into one workspace with task planning, review, usage tracking and a pixel-art office that shows what each agent is doing. Needs at least one of those CLIs installed and signed in. The interface is in Turkish, and the installer is not code-signed.	Claude Code, Codex ve Antigravity CLI oturumlarını görev planlama, inceleme, kullanım takibi ve her ajanın ne yaptığını gösteren piksel sanatı bir ofisle tek çalışma alanında toplar. Bu CLI'lardan en az birinin yüklü ve oturum açılmış olması gerekir. Arayüz Türkçedir; yükleyici kod imzalı değildir.
+feyzullah-ofis	Specialist team	Uzman ekip
+feyzullah-ofis	Hire specialists from the bundled agent catalogs and pick the engine each one runs on.	Birlikte gelen ajan kataloglarından uzman işe al ve her birinin hangi motorda çalışacağını seç.
+feyzullah-ofis	Plan, review, merge	Planla, incele, birleştir
+feyzullah-ofis	A manager splits the task, specialists work on Git branches and results come back for review.	Bir yönetici görevi böler, uzmanlar Git dallarında çalışır ve sonuçlar incelemeye döner.
+feyzullah-ofis	Usage at a glance	Kullanım tek bakışta
+feyzullah-ofis	Five-hour and weekly usage for each engine, with fallback when one runs out.	Her motor için beş saatlik ve haftalık kullanım; biri tükenince yedeğe geçer.
+goodbyedpi-tr	GoodbyeDPI setup and watchdog for Turkish networks	Türkiye'deki ağlar için GoodbyeDPI kurulumu ve bekçisi
+goodbyedpi-tr	Open blocked sites without a VPN, scoped to the sites that need it.	Engelli siteleri VPN olmadan, yalnızca gereken sitelerde aç.
+goodbyedpi-tr	A PowerShell installer and service manager for the official GoodbyeDPI release. It finds a working profile and DNS server for your line, applies them only to listed domains, and runs a watchdog that rolls back if the connection breaks. Open it from Lantern and choose the first menu item to install the service; it asks for administrator rights. Not a VPN: it cannot bypass IP blocks. The interface is in Turkish, and the installer is not code-signed.	Resmî GoodbyeDPI sürümü için bir PowerShell yükleyicisi ve hizmet yöneticisi. Hattında çalışan profili ve DNS sunucusunu bulur, yalnızca listedeki alan adlarına uygular ve bağlantı bozulursa geri alan bir bekçi çalıştırır. Lantern'den aç ve hizmeti kurmak için ilk menü öğesini seç; yönetici izni ister. VPN değildir: IP engellerini aşamaz. Arayüz Türkçedir; yükleyici kod imzalı değildir.
+goodbyedpi-tr	Finds what works	Çalışanı bulur
+goodbyedpi-tr	Tests safe profiles and DNS servers on your connection and installs the fastest one that opens the target sites.	Güvenli profilleri ve DNS sunucularını bağlantında dener, hedef siteleri açan en hızlısını kurar.
+goodbyedpi-tr	Self-healing watchdog	Kendini onaran bekçi
+goodbyedpi-tr	Checks the connection every 15 minutes and on network changes, and undoes a change that breaks it.	Bağlantıyı 15 dakikada bir ve ağ değişince denetler, bağlantıyı bozan değişikliği geri alır.
+goodbyedpi-tr	Diagnostics	Tanılama
+goodbyedpi-tr	Explains why a site does not open (DNS, DPI or IP block) and measures each connection stage.	Bir sitenin neden açılmadığını (DNS, DPI veya IP engeli) açıklar ve bağlantının her aşamasını ölçer.

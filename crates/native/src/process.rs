@@ -185,105 +185,6 @@ pub fn spawn_detached(mut cmd: Command) -> Result<(), String> {
     Ok(())
 }
 
-/// Observe only the initial startup of a Developer Build. An immediate nonzero
-/// exit is an Open failure; a clean exit can be a successful single-instance
-/// handoff. A running application is reaped asynchronously, never killed at the
-/// deadline. Do not capture private application output or keep its pipes open.
-pub(crate) fn spawn_observed(cmd: Command) -> Result<(), String> {
-    spawn_observed_for(cmd, Duration::from_secs(1))
-}
-
-fn spawn_observed_for(mut cmd: Command, startup: Duration) -> Result<(), String> {
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("couldn't start it ({e})"))?;
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => return Ok(()),
-            Ok(Some(status)) => return Err(format!("The Developer Build exited during startup ({status}).")),
-            Ok(None) if started.elapsed() < startup => std::thread::sleep(Duration::from_millis(15)),
-            Ok(None) => {
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return Ok(());
-            }
-            Err(error) => {
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return Err(format!("Couldn't observe Developer Build startup ({error})."));
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod observed_startup_tests {
-    use super::*;
-
-    fn exit_command(code: i32) -> Command {
-        #[cfg(windows)]
-        let mut cmd = command("cmd.exe");
-        #[cfg(not(windows))]
-        let mut cmd = command("/bin/sh");
-        #[cfg(windows)]
-        cmd.args(["/D", "/C", &format!("exit /b {code}")]);
-        #[cfg(not(windows))]
-        cmd.args(["-c", &format!("exit {code}")]);
-        cmd
-    }
-
-    #[test]
-    fn observed_startup_reports_nonzero_exit() {
-        let error = spawn_observed_for(exit_command(7), Duration::from_secs(5)).unwrap_err();
-        assert!(error.contains("exited during startup") && error.contains('7'), "{error}");
-    }
-
-    #[test]
-    fn observed_startup_accepts_clean_single_instance_handoff() {
-        spawn_observed(exit_command(0)).unwrap();
-    }
-
-    #[test]
-    fn observed_startup_reports_missing_binary() {
-        let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("missing-app.exe");
-        let error = launch_binary(&missing, &[]).unwrap_err();
-        assert!(error.contains("couldn't start it"), "{error}");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn observed_startup_does_not_kill_the_running_app() {
-        let dir = tempfile::tempdir().unwrap();
-        let release = dir.path().join("release");
-        let marker = dir.path().join("finished");
-        let mut cmd = command("/bin/sh");
-        // The child cannot finish successfully until the observer returns and releases it.
-        // A watchdog bounds the fixture even if the observer incorrectly waits for exit.
-        cmd.args([
-            "-c",
-            r#"n=0; while [ ! -f "$1" ]; do
-            [ "$n" -lt 300 ] || exit 1
-            n=$((n + 1))
-            sleep 0.1
-        done
-        touch "$2""#,
-            "fixture",
-        ])
-        .arg(&release)
-        .arg(&marker);
-        spawn_observed_for(cmd, Duration::from_millis(50)).unwrap();
-        assert!(!marker.exists(), "the child must still be waiting for release");
-        std::fs::write(&release, []).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !marker.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(marker.exists(), "the launched process should finish normally after release");
-    }
-}
-
 /// Waits up to `timeout` for the process `pid` to exit, and says whether it has. A process that
 /// can't be opened, because it's gone or never was, counts as exited.
 #[cfg(windows)]
@@ -346,11 +247,6 @@ fn which_in(path: &std::ffi::OsStr, cwd: Option<&Path>, name: &str) -> Option<st
         .filter_map(|d| if d.is_absolute() { Some(d) } else { cwd.map(|c| c.join(d)) })
         .map(|d| d.join(name))
         .find(|p| p.is_file())
-}
-
-/// Starts a Developer Build binary from its own folder and observes early exit.
-pub fn launch_binary(exe: &Path, args: &[String]) -> Result<(), String> {
-    spawn_observed(binary_command(exe, args, &[]))
 }
 
 /// Starts an app binary from its own folder with `env` added to its environment. Inside the
@@ -614,9 +510,9 @@ mod desktop_shortcut_tests {
     fn refuses_to_overwrite_existing_shortcut() {
         let desktop = tempfile::tempdir().unwrap();
         let target = write_fake_exe(desktop.path(), "app.exe");
-        let lnk = desktop.path().join("PhotoCraft.lnk");
+        let lnk = desktop.path().join("PhotoShelf.lnk");
         fs::write(&lnk, b"existing-user-shortcut").unwrap();
-        let err = create_desktop_shortcut_in(desktop.path(), "PhotoCraft", &target).unwrap_err();
+        let err = create_desktop_shortcut_in(desktop.path(), "PhotoShelf", &target).unwrap_err();
         assert!(err.contains("already exists"), "{err}");
         assert_eq!(fs::read(&lnk).unwrap(), b"existing-user-shortcut");
     }
@@ -733,9 +629,9 @@ mod env_tests {
 
     #[test]
     fn each_variable_becomes_one_env_argument_with_its_value_intact() {
-        let path = std::ffi::OsStr::new("/home/ana/.local/share/artcraft-launcher/versions with space.json");
-        let args = env_args(&[("CRAFT_VERSIONS_FILE", path)]);
-        assert_eq!(args, [std::ffi::OsString::from("--env=CRAFT_VERSIONS_FILE=/home/ana/.local/share/artcraft-launcher/versions with space.json")]);
+        let path = std::ffi::OsStr::new("/home/ana/.local/share/lantern/versions with space.json");
+        let args = env_args(&[("SHELF_VERSIONS_FILE", path)]);
+        assert_eq!(args, [std::ffi::OsString::from("--env=SHELF_VERSIONS_FILE=/home/ana/.local/share/lantern/versions with space.json")]);
         assert!(env_args(&[]).is_empty());
     }
 }
@@ -754,15 +650,15 @@ mod tests {
     fn which_makes_a_relative_path_entry_absolute() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("bin")).unwrap();
-        std::fs::write(dir.path().join("bin").join("wordcraft"), b"").unwrap();
+        std::fs::write(dir.path().join("bin").join("wordshelf"), b"").unwrap();
         let path = std::env::join_paths([Path::new("bin"), Path::new("other")]).unwrap();
-        let found = which_in(&path, Some(dir.path()), "wordcraft").unwrap();
+        let found = which_in(&path, Some(dir.path()), "wordshelf").unwrap();
         assert!(found.is_absolute() && found.is_file(), "{found:?}");
-        assert_eq!(found, dir.path().join("bin").join("wordcraft"));
+        assert_eq!(found, dir.path().join("bin").join("wordshelf"));
         // An absolute entry is used as it is; without a working folder a relative one is skipped.
         let abs = std::env::join_paths([dir.path().join("bin")]).unwrap();
-        assert_eq!(which_in(&abs, None, "wordcraft"), Some(dir.path().join("bin").join("wordcraft")));
-        assert_eq!(which_in(&path, None, "wordcraft"), None);
+        assert_eq!(which_in(&abs, None, "wordshelf"), Some(dir.path().join("bin").join("wordshelf")));
+        assert_eq!(which_in(&path, None, "wordshelf"), None);
         assert_eq!(which_in(&path, Some(dir.path()), "missing"), None);
     }
 
@@ -794,12 +690,12 @@ mod tests {
 
     #[test]
     fn running_paths_are_matched_literally() {
-        let root = format!("/tmp/artcraft-launcher-process-{}", std::process::id());
+        let root = format!("/tmp/lantern-process-{}", std::process::id());
         for (actual, requested, expected) in [
-            ("plain/PhotoCraft.app", "plain/PhotoCraft.app", true),
-            ("Apps (work)/PhotoCraft.app", "Apps (work)/PhotoCraft.app", true),
-            ("Apps [work]/PhotoCraft.app", "Apps [work]/PhotoCraft.app", true),
-            ("other/PhotoCraftXapp", "other/PhotoCraft.app", false),
+            ("plain/PhotoShelf.app", "plain/PhotoShelf.app", true),
+            ("Apps (work)/PhotoShelf.app", "Apps (work)/PhotoShelf.app", true),
+            ("Apps [work]/PhotoShelf.app", "Apps [work]/PhotoShelf.app", true),
+            ("other/PhotoShelfXapp", "other/PhotoShelf.app", false),
             ("symbols/应用.^$*+?()[]{}|\\.app", "symbols/应用.^$*+?()[]{}|\\.app", true),
         ] {
             let actual = format!("{root}/{actual}");
@@ -865,7 +761,7 @@ mod run_tests {
         let mut slow = command("sleep");
         slow.arg("5");
         assert!(matches!(run_command_bounded(slow, "sleep", Duration::from_millis(100)), Err(RunError::TimedOut(_))));
-        let missing = command("/nonexistent/craft-helper");
+        let missing = command("/nonexistent/shelf-helper");
         assert!(matches!(run_command_bounded(missing, "helper", Duration::from_secs(5)), Err(RunError::Failed(_))));
     }
 
@@ -905,21 +801,21 @@ mod explorer_tests {
 
     #[test]
     fn explorer_select_quotes_only_the_path() {
-        let arg = explorer_select_arg(Path::new(r"C:\Program Files\PhotoCraft\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\PhotoCraft\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Program Files\PhotoShelf\photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\PhotoShelf\photoshelf.exe""#);
     }
 
     #[test]
     fn explorer_select_without_spaces() {
-        let arg = explorer_select_arg(Path::new(r"C:\Apps\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Apps\photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\photoshelf.exe""#);
         assert_eq!(explorer_select_arg(Path::new(r#"C:\Apps" /root,C:\x.exe"#)), None);
     }
 
     #[test]
     fn explorer_select_uses_backslashes() {
-        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/ArtCraft Launcher/apps/photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\ArtCraft Launcher\apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/Lantern/apps/photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\Lantern\apps\photoshelf.exe""#);
     }
 }
 

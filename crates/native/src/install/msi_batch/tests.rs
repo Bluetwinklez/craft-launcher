@@ -34,11 +34,11 @@ fn the_launcher_side_asks_once_and_reports_a_declined_prompt() {
 #[test]
 fn the_command_line_is_the_single_app_route_with_the_same_parts() {
     let dir = tempfile::tempdir().unwrap();
-    let msi = dir.path().join("cad craft.msi");
+    let msi = dir.path().join("cad shelf.msi");
     std::fs::write(&msi, b"x").unwrap();
     let resolved = crate::install::msi_path(&msi).unwrap();
     let (package, log) = (resolved.display().to_string(), resolved.with_extension("log").display().to_string());
-    let folder = Path::new(r"C:\Program Files\ArtCraft\CADCraft");
+    let folder = Path::new(r"C:\Program Files\ArtShelf\CADShelf");
 
     let all_users = line(&msi, Some(folder), Some(MsiScope::PerMachine)).unwrap();
     assert_eq!(all_users, format!("/i \"{package}\" /passive /norestart /l*v \"{log}\" INSTALLFOLDER=\"{}\" ALLUSERS=1", folder.display()));

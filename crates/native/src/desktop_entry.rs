@@ -14,7 +14,7 @@ use std::path::Path;
 use lantern_core::LanternApp;
 
 /// The key that marks an entry as written by the launcher.
-pub const MARKER: &str = "X-ArtCraft-Launcher=true";
+pub const MARKER: &str = "X-Lantern=true";
 
 /// The menu categories and the window class each app's own `.desktop` file declares.
 pub fn meta(app: &LanternApp) -> (&'static str, Option<&'static str>) {
@@ -22,24 +22,24 @@ pub fn meta(app: &LanternApp) -> (&'static str, Option<&'static str>) {
         return (meta.desktop_categories.as_str(), Some(meta.startup_wm_class.as_str()));
     }
     match app.id {
-        "artcraft" => ("Graphics;AudioVideo;2DGraphics;", Some("artcraft")),
-        "photocraft" => ("Graphics;2DGraphics;RasterGraphics;Photography;", Some("photocraft")),
-        "pdfcraft" => ("Office;Viewer;", Some("pdfcraft")),
-        "lightcraft" => ("Graphics;2DGraphics;RasterGraphics;Photography;", None),
-        "filmcraft" => ("AudioVideo;Video;AudioVideoEditing;", None),
-        "designcraft" => ("Graphics;Publishing;", None),
-        "vectorcraft" => ("Graphics;2DGraphics;VectorGraphics;", None),
-        "effectcraft" => ("AudioVideo;Video;Graphics;2DGraphics;", None),
-        "anicraft" => ("Graphics;2DGraphics;VectorGraphics;AudioVideo;", Some("anicraft")),
-        "wordcraft" => ("Office;WordProcessor;", None),
-        "deckcraft" => ("Office;Presentation;", None),
-        "gridcraft" => ("Office;Spreadsheet;", None),
-        "cadcraft" => ("Graphics;Engineering;VectorGraphics;", None),
-        "soundcraft" => ("AudioVideo;Audio;Midi;Mixer;Sequencer;Recorder;", None),
-        "figcraft" => ("Graphics;2DGraphics;VectorGraphics;X-Design;", Some("figcraft")),
-        "texturecraft" => ("Graphics;3DGraphics;", Some("texturecraft")),
-        "materialcraft" => ("Graphics;3DGraphics;", Some("materialcraft")),
-        "craft-anything" => ("Development;Debugger;", None),
+        "artshelf" => ("Graphics;AudioVideo;2DGraphics;", Some("artshelf")),
+        "photoshelf" => ("Graphics;2DGraphics;RasterGraphics;Photography;", Some("photoshelf")),
+        "pdfshelf" => ("Office;Viewer;", Some("pdfshelf")),
+        "lightshelf" => ("Graphics;2DGraphics;RasterGraphics;Photography;", None),
+        "filmshelf" => ("AudioVideo;Video;AudioVideoEditing;", None),
+        "designshelf" => ("Graphics;Publishing;", None),
+        "vectorshelf" => ("Graphics;2DGraphics;VectorGraphics;", None),
+        "effectshelf" => ("AudioVideo;Video;Graphics;2DGraphics;", None),
+        "anishelf" => ("Graphics;2DGraphics;VectorGraphics;AudioVideo;", Some("anishelf")),
+        "wordshelf" => ("Office;WordProcessor;", None),
+        "deckshelf" => ("Office;Presentation;", None),
+        "gridshelf" => ("Office;Spreadsheet;", None),
+        "cadshelf" => ("Graphics;Engineering;VectorGraphics;", None),
+        "soundshelf" => ("AudioVideo;Audio;Midi;Mixer;Sequencer;Recorder;", None),
+        "figshelf" => ("Graphics;2DGraphics;VectorGraphics;X-Design;", Some("figshelf")),
+        "textureshelf" => ("Graphics;3DGraphics;", Some("textureshelf")),
+        "materialshelf" => ("Graphics;3DGraphics;", Some("materialshelf")),
+        "shelf-anything" => ("Development;Debugger;", None),
         _ => ("Graphics;", None),
     }
 }
@@ -151,19 +151,19 @@ mod tests {
 
     #[test]
     fn writes_a_complete_entry() {
-        let text = render(app("photocraft"), Path::new("/home/ana/Applications/photocraft-0.6.0-linux-x86_64.AppImage"), true).unwrap();
+        let text = render(app("photoshelf"), Path::new("/home/ana/Applications/photoshelf-0.6.0-linux-x86_64.AppImage"), true).unwrap();
         let expected = format!(
-            "[Desktop Entry]\nType=Application\nName=PhotoCraft\nComment={}\n\
-             Exec=\"/home/ana/Applications/photocraft-0.6.0-linux-x86_64.AppImage\" %F\n\
-             Icon=ai.storyteller.photocraft\nTerminal=false\nCategories=Graphics;2DGraphics;RasterGraphics;Photography;\n\
-             StartupWMClass=photocraft\nX-ArtCraft-Launcher=true\n",
-            app("photocraft").tagline
+            "[Desktop Entry]\nType=Application\nName=PhotoShelf\nComment={}\n\
+             Exec=\"/home/ana/Applications/photoshelf-0.6.0-linux-x86_64.AppImage\" %F\n\
+             Icon=ai.storyteller.photoshelf\nTerminal=false\nCategories=Graphics;2DGraphics;RasterGraphics;Photography;\n\
+             StartupWMClass=photoshelf\nX-Lantern=true\n",
+            app("photoshelf").tagline
         );
         assert_eq!(text, expected);
         assert!(is_ours(&text));
-        let no_icon = render(app("wordcraft"), Path::new("/x/w.AppImage"), false).unwrap();
+        let no_icon = render(app("wordshelf"), Path::new("/x/w.AppImage"), false).unwrap();
         assert!(!no_icon.contains("Icon="));
-        assert!(no_icon.contains("StartupWMClass=ai.storyteller.wordcraft\n"));
+        assert!(no_icon.contains("StartupWMClass=ai.storyteller.wordshelf\n"));
         assert!(no_icon.contains("Categories=Office;WordProcessor;\n"));
     }
 
@@ -174,21 +174,21 @@ mod tests {
         assert_eq!(exec_quote(Path::new(r"/a\b/100%.AppImage")).unwrap(), r#""/a\\\\b/100%%.AppImage""#);
         assert_eq!(exec_quote(Path::new("/a/line\nbreak.AppImage")), None);
         // The spec forbids `=` in the executable name or path, even quoted.
-        assert_eq!(exec_quote(Path::new("/opt/artcraft=beta/app")), None);
-        assert!(render(app("photocraft"), Path::new("/a/line\nbreak.AppImage"), true).is_none());
+        assert_eq!(exec_quote(Path::new("/opt/artshelf=beta/app")), None);
+        assert!(render(app("photoshelf"), Path::new("/a/line\nbreak.AppImage"), true).is_none());
     }
 
     #[test]
     fn reads_back_the_program_it_wrote_and_the_apps_own_entries() {
         for p in ["/home/ana/My Apps/p.AppImage", "/a/\"q\" $HOME `x`.AppImage", r"/a\b/100%.AppImage", "/plain.AppImage"] {
-            let text = render(app("gridcraft"), Path::new(p), false).unwrap();
+            let text = render(app("gridshelf"), Path::new(p), false).unwrap();
             assert_eq!(exec_program(&text).map(PathBuf::from), Some(PathBuf::from(p)), "{p}");
         }
-        // PhotoCraft's AppRun writes its own entry, unmarked.
-        let theirs = "[Desktop Entry]\nName=PhotoCraft\nExec=\"/home/ana/Applications/photocraft-0.5.0-linux-x86_64.AppImage\" %F\n";
-        assert_eq!(exec_program(theirs).as_deref(), Some("/home/ana/Applications/photocraft-0.5.0-linux-x86_64.AppImage"));
+        // PhotoShelf's AppRun writes its own entry, unmarked.
+        let theirs = "[Desktop Entry]\nName=PhotoShelf\nExec=\"/home/ana/Applications/photoshelf-0.5.0-linux-x86_64.AppImage\" %F\n";
+        assert_eq!(exec_program(theirs).as_deref(), Some("/home/ana/Applications/photoshelf-0.5.0-linux-x86_64.AppImage"));
         assert!(!is_ours(theirs));
-        assert_eq!(exec_program("[Desktop Entry]\nExec=photocraft %F\n").as_deref(), Some("photocraft"));
+        assert_eq!(exec_program("[Desktop Entry]\nExec=photoshelf %F\n").as_deref(), Some("photoshelf"));
         assert_eq!(exec_program("[Desktop Entry]\nName=x\n"), None);
     }
 }

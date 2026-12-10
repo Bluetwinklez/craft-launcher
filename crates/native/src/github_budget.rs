@@ -9,8 +9,6 @@ use serde::{Deserialize, Serialize};
 
 /// Requests an hour for the stable launcher.
 pub(crate) const STABLE: usize = 30;
-/// Requests an hour for the Developer Builds backend, which shares the machine's network.
-pub(crate) const DEVELOPER_BUILDS: usize = 15;
 const HOUR: i64 = 60 * 60;
 /// Requests left to the rest of the network: stop this many short of GitHub's own count.
 const NETWORK_RESERVE: i64 = 10;
@@ -26,7 +24,6 @@ fn held_back(priority: Priority) -> i64 {
         Priority::Installed => 2,
         Priority::NotInstalled => 4,
         Priority::NightlyTrack => 6,
-        Priority::Discovery => 8,
     }
 }
 
@@ -202,8 +199,8 @@ mod tests {
     fn the_last_hour_survives_a_restart() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("github-budget.json");
-        let budget = GitHubBudget::load(path.clone(), DEVELOPER_BUILDS);
+        let budget = GitHubBudget::load(path.clone(), STABLE);
         while budget.take(Priority::User, NOW).is_ok() {}
-        assert!(GitHubBudget::load(path, DEVELOPER_BUILDS).take(Priority::User, NOW + 60).is_err());
+        assert!(GitHubBudget::load(path, STABLE).take(Priority::User, NOW + 60).is_err());
     }
 }

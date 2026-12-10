@@ -51,7 +51,7 @@ impl LauncherUi {
             // A control inside a dialog opened a different one; don't restore the old dialog.
             return;
         }
-        if close || response.should_close() || self.nightly.consent_open {
+        if close || response.should_close() {
             self.dialog = if matches!(&dialog, Dialog::UnlockVersion { app, .. } if app == lantern_core::catalog::LAUNCHER_ID) {
                 Some(Dialog::Settings)
             } else {

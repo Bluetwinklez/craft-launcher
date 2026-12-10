@@ -4,8 +4,8 @@
 //!
 //! - macOS: the signed `.app` from the release DMG into `/Applications`.
 //! - Windows: the release MSI (Windows Installer), for the current user into
-//!   `%LOCALAPPDATA%\Programs\ArtCraft\<App>` by default. An update keeps the installed copy's folder
-//!   and scope (per-machine copies stay in `C:\Program Files\ArtCraft\<App>`).
+//!   `%LOCALAPPDATA%\Programs\ArtShelf\<App>` by default. An update keeps the installed copy's folder
+//!   and scope (per-machine copies stay in `C:\Program Files\ArtShelf\<App>`).
 //! - Linux: the distro's own package (`.deb` through apt on the Debian family, `.rpm` through
 //!   dnf/zypper/rpm on the Fedora, Red Hat and SUSE families, read from `os-release`) with the
 //!   system's polkit password prompt; otherwise a Flatpak, otherwise an AppImage in
@@ -168,60 +168,6 @@ pub fn install_at(
     job: &mut Job<'_>,
     commit: RecordCommit<'_>,
 ) -> Result<Option<Record>, String> {
-    install_at_with_profile(
-        InstallRequest { app, release, asset, kind, existing, previous, signature: None, still_selected: None },
-        job,
-        commit,
-        None,
-        None,
-    )
-}
-
-/// `still_selected` is asked once the job has its download turn, before any package request: a
-/// selection that changed while the job waited in line is refused, never downloaded.
-pub(crate) fn install_nightly_at(
-    (verified, artifact): (&crate::nightly::VerifiedRelease, &crate::nightly::VerifiedArtifact),
-    (existing, previous): (Option<&Installed>, Option<&Record>),
-    job: &mut Job<'_>,
-    commit: RecordCommit<'_>,
-    lease: &crate::nightly_transaction::Lease,
-    still_selected: &dyn Fn() -> Result<(), String>,
-) -> Result<Option<Record>, String> {
-    let profile = verified.adapter();
-    let app = LanternApp::by_id(profile.app()).ok_or("The nightly profile has no known app.")?;
-    let request = InstallRequest {
-        app,
-        release: verified.release(),
-        asset: &artifact.asset,
-        kind: artifact.kind,
-        existing,
-        previous,
-        signature: artifact.signature.as_ref(),
-        still_selected: Some(still_selected),
-    };
-    install_at_with_profile(request, job, commit, Some(profile), Some(lease))
-}
-
-struct InstallRequest<'a> {
-    app: &'a LanternApp,
-    release: &'a Release,
-    asset: &'a Asset,
-    kind: PackageKind,
-    existing: Option<&'a Installed>,
-    previous: Option<&'a Record>,
-    signature: Option<&'a lantern_core::nightly::Download>,
-    /// Asked after the download turn, before any package request (Nightly only).
-    still_selected: Option<&'a dyn Fn() -> Result<(), String>>,
-}
-
-fn install_at_with_profile(
-    request: InstallRequest<'_>,
-    job: &mut Job<'_>,
-    commit: RecordCommit<'_>,
-    profile: Option<crate::nightly_profile::Adapter>,
-    #[allow(unused_variables)] lease: Option<&crate::nightly_transaction::Lease>,
-) -> Result<Option<Record>, String> {
-    let InstallRequest { app, release, asset, kind, existing, previous, signature, still_selected } = request;
     if lantern_core::hosted_catalog::is_retired(app.id) {
         return Err("This application was removed from the signed catalog. The existing copy can be opened or removed.".into());
     }
@@ -231,27 +177,6 @@ fn install_at_with_profile(
             return Err("Community applications require a Windows x64 MSI.".into());
         }
         admit_community_release(app, identity, release, asset)?;
-    }
-    if let Some(profile) = profile {
-        // A typed caller cannot accidentally inherit stable destinations, package batches or
-        // unrecorded-file replacement permission. Refuse before download or filesystem writes.
-        if profile.app() != app.id
-            || !profile.supports_kind(kind)
-            || job.replace
-            || job.downgrade.is_some()
-            || job.batch.is_some()
-            || job.install_locations.folder(app.id).is_some()
-            || existing.is_some_and(|installed| installed.externally_managed || previous.is_none())
-            || previous.is_some_and(|record| record.kind != kind)
-        {
-            return Err("The nightly install has no private portable context. No installed copy or data was changed.".into());
-        }
-        profile.validate_profile(job.paths)?;
-        crate::nightly_profile::validate_download(job.paths, asset)?;
-        profile.launch_arguments(job.paths, &[])?;
-        if let Some(previous) = previous {
-            profile.validate_record(job.paths, previous)?;
-        }
     }
     let mut commit = commit;
     // Every early way out below gives the job's place in its batch back (see [`BatchPlace`]).
@@ -282,12 +207,7 @@ fn install_at_with_profile(
     {
         return Err(managed_elsewhere(app, installed, false).unwrap_or_else(|| "Update this app through its Flatpak repository".into()));
     }
-    match profile {
-        Some(profile) => {
-            profile.admit_new()?.bind_release_for_kind(kind, release, asset)?;
-        }
-        None => bind_artifact_version(app, release, asset)?,
-    }
+    bind_artifact_version(app, release, asset)?;
     // A feed can't send an app back to an older build; only a version the person chose by name
     // (a downgrade with a way back if it fails) gets past this.
     if !job.replace
@@ -323,9 +243,6 @@ fn install_at_with_profile(
         let _turn = download_turn(app, asset, job)?;
         #[cfg(test)]
         review_after_download_turn();
-        if let Some(still_selected) = still_selected {
-            still_selected()?;
-        }
         // The package to put back comes first: without it, nothing is removed.
         let rollback = match job.downgrade {
             Some(Downgrade::Reinstall { previous, asset }) => {
@@ -349,93 +266,11 @@ fn install_at_with_profile(
             Ok((selected, previous))
         })
         .transpose()?;
-    // Only this signed-v2 route can supply a Linux signature. No cache/feed/debug mode
-    // changes its trust source. The private verified copy, not the mutable download, is unpacked.
-    #[cfg(target_os = "linux")]
-    let authenticated = if profile.is_some() {
-        let signature = signature.ok_or("The signed Nightly archive has no detached signature.")?;
-        // A refused archive can never be installed, so it doesn't wait in the downloads for the
-        // next try. One that couldn't be checked this time (a failed signature fetch, say) stays.
-        Some(crate::nightly_signing::prepare_linux(&file, asset, signature, job.http, job.paths).map_err(|error| {
-            if matches!(error, crate::nightly_signing::LinuxPrepareError::Refused(_)) {
-                let _ = std::fs::remove_file(&file);
-            }
-            String::from(error)
-        })?)
-    } else {
-        None
-    };
-    #[cfg(not(target_os = "linux"))]
-    let _ = signature;
-    #[cfg(target_os = "linux")]
-    let authenticated_file = authenticated.as_ref().map(|archive| archive.file.as_path());
-    #[cfg(all(unix, not(target_os = "linux")))]
-    let authenticated_file = None;
     log::info!("{}: download ready ({}), running installer...", app.name, file.display());
     // Past this point the install can't be interrupted halfway.
     (job.phase)(JobPhase::Installing);
     #[allow(unused_variables)]
     let version = release.version_label();
-    #[cfg(unix)]
-    if let Some(profile) = profile {
-        return complete_nightly_install(&file, authenticated_file, |verified_file| {
-            #[cfg_attr(not(target_os = "linux"), allow(clippy::match_single_binding))]
-            match kind {
-                #[cfg(target_os = "linux")]
-                PackageKind::Flatpak | PackageKind::Deb | PackageKind::Rpm | PackageKind::ArchPkg => {
-                    if kind == PackageKind::ArchPkg && !can_pacman() {
-                        return Err("The current host package policy does not permit this Nightly Arch update.".into());
-                    }
-                    let installation = (kind == PackageKind::Flatpak).then_some("user");
-                    install_linux_nightly_package_with(
-                        profile,
-                        kind,
-                        &version,
-                        previous,
-                        job.paths,
-                        &mut || linux::install_package(kind, verified_file, installation, None, job.stop, &mut *job.phase),
-                        &mut |record| match commit.as_deref_mut() {
-                            Some(commit) => commit(record),
-                            None => Ok(()),
-                        },
-                        &mut |record| crate::nightly::probe_host_package(profile, record),
-                    )
-                }
-                #[cfg(target_os = "linux")]
-                PackageKind::AppImage => crate::nightly_unix::install_appimage(
-                    crate::nightly_unix::Package {
-                        adapter: profile,
-                        file: verified_file,
-                        version: &version,
-                        previous,
-                        paths: job.paths,
-                        archive_sha256: sha256.clone(),
-                        lease,
-                    },
-                    &mut |record| match commit.as_deref_mut() {
-                        Some(commit) => commit(record),
-                        None => Ok(()),
-                    },
-                ),
-                _ => crate::nightly_unix::install(
-                    crate::nightly_unix::Package {
-                        adapter: profile,
-                        file: verified_file,
-                        version: &version,
-                        previous,
-                        paths: job.paths,
-                        archive_sha256: sha256.clone(),
-                        lease,
-                    },
-                    &mut |record| match commit.as_deref_mut() {
-                        Some(commit) => commit(record),
-                        None => Ok(()),
-                    },
-                ),
-            }
-        })
-        .map_err(|e| if e == CANCELLED { INSTALL_CANCELLED.to_string() } else { e });
-    }
     let result = match kind {
         // No team to check the signature against: refuse rather than install it unchecked.
         #[cfg(target_os = "macos")]
@@ -492,31 +327,12 @@ fn install_at_with_profile(
                 if release.version.is_some() && crate::detect::windows::executable_version(&record.path).as_ref() != release.version.as_ref() {
                     return Err("The portable executable does not match the selected version. The installation was rolled back.".into());
                 }
-                if let Some(profile) = profile {
-                    profile.validate_record(job.paths, record)?;
-                }
                 match commit.as_deref_mut() {
                     Some(commit) => commit(record),
                     None => Ok(()),
                 }
             };
-            match profile {
-                Some(profile) => crate::portable::install_signed(
-                    crate::portable::Package {
-                        app,
-                        file: &file,
-                        version: &version,
-                        previous,
-                        paths: job.paths,
-                        directory: destination.as_deref(),
-                        replace: job.replace,
-                    },
-                    &|files, entries| profile.validate_layout(files, entries),
-                    &mut accept,
-                ),
-                None => crate::portable::install(app, &file, &version, previous, job.paths, destination.as_deref(), job.replace, &mut accept),
-            }
-            .map(Some)
+            crate::portable::install(app, &file, &version, previous, job.paths, destination.as_deref(), job.replace, &mut accept).map(Some)
         }
         #[cfg(target_os = "linux")]
         PackageKind::Deb | PackageKind::Rpm | PackageKind::ArchPkg | PackageKind::Flatpak => linux::install_package(
@@ -710,7 +526,7 @@ fn destination(
 
 /// The folder a new install goes inside when the person hasn't chosen one, so the UI can show
 /// that folder instead of only saying "System default". The answer follows the package: a
-/// Windows MSI installs for everyone into `Program Files\ArtCraft\<App>`, and a 32-bit package
+/// Windows MSI installs for everyone into `Program Files\ArtShelf\<App>`, and a 32-bit package
 /// into the 32-bit Program Files, so `arch` is the package's architecture when the release names
 /// one and `None` (the release is unknown) answers nothing. A portable ZIP unpacks into the
 /// launcher's own `apps` folder. A macOS app goes wherever the installer would put it
@@ -723,9 +539,9 @@ pub fn default_folder(kind: PackageKind, arch: Option<Arch>, paths: &Paths) -> O
         match kind {
             PackageKind::Msi => match arch {
                 Some(Arch::X86) => {
-                    Some(PathBuf::from(std::env::var_os("ProgramFiles(x86)").or_else(|| std::env::var_os("ProgramFiles"))?).join("ArtCraft"))
+                    Some(PathBuf::from(std::env::var_os("ProgramFiles(x86)").or_else(|| std::env::var_os("ProgramFiles"))?).join("ArtShelf"))
                 }
-                Some(_) => Some(PathBuf::from(std::env::var_os("ProgramFiles")?).join("ArtCraft")),
+                Some(_) => Some(PathBuf::from(std::env::var_os("ProgramFiles")?).join("ArtShelf")),
                 None => None,
             },
             PackageKind::PortableZip => Some(paths.apps()),
@@ -771,7 +587,7 @@ fn selected_folder(folder: &str, writable: bool) -> Result<PathBuf, String> {
 /// Creates and removes a scratch file in `dir`, the way a real write would be refused.
 fn write_probe(dir: &Path) -> std::io::Result<()> {
     let probe = dir.join(format!(
-        ".artcraft-launcher-write-test-{}-{}",
+        ".lantern-write-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos())
     ));
@@ -918,28 +734,6 @@ pub(crate) fn choose_kinds_with(
         }
     }
     kinds
-}
-
-/// The resolved local signature policy must be understood before offering a Nightly
-/// Arch package. Unknown or signature-required hosts retain their existing installation.
-#[cfg(target_os = "linux")]
-fn pacman_policy_requires_local_sig(policy: &str) -> bool {
-    let mut recognized = false;
-    let mut required = true;
-    for token in policy.split_whitespace() {
-        match token {
-            "Required" | "PackageRequired" => {
-                recognized = true;
-                required = true;
-            }
-            "Optional" | "PackageOptional" | "Never" | "PackageNever" => {
-                recognized = true;
-                required = false;
-            }
-            _ => {}
-        }
-    }
-    !recognized || required
 }
 
 #[cfg(target_os = "linux")]
@@ -1206,11 +1000,7 @@ pub fn launch(app: &LanternApp, installed: &Installed, paths: &Paths, args: &[St
 pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths: &Paths, args: &[String]) -> Result<Option<&'static str>, String> {
     let _ = paths;
     let path = Path::new(&installed.location);
-    // Every app is told where the shared version-choice file is (see `lantern_update::pins`), so
-    // it finds it even when its own data folder points elsewhere: a redirected home, a sandbox,
-    // or a launcher whose data folder moved.
-    let pins = lantern_update::pins::Pins::default_path();
-    let env: Vec<(&str, &std::ffi::OsStr)> = pins.iter().map(|p| (lantern_update::pins::PATH_ENV, p.as_os_str())).collect();
+    let env: Vec<(&str, &std::ffi::OsStr)> = Vec::new();
     let notice: Option<&'static str> = None;
     match installed.source {
         InstallSource::Flatpak => {
@@ -1240,8 +1030,6 @@ pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths:
             for (name, value) in home_env(&home) {
                 cmd.env(name, value);
             }
-            // Its data folder now points inside its own home, so this is the only way it finds
-            // the real version-choice file.
             cmd.envs(env.iter().copied());
             if let Some(dir) = path.parent() {
                 cmd.current_dir(dir);
@@ -1267,7 +1055,7 @@ pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths:
 }
 
 /// Whether `location` names a program that is really there. Only a full path counts: detection
-/// stores the bare app name (`WordCraft`) when it can't find the exe, and `exists()` on that
+/// stores the bare app name (`WordShelf`) when it can't find the exe, and `exists()` on that
 /// looks in the launcher's working folder, which is its own install folder. With the apps in a
 /// custom folder beside the launcher, a folder of that name is there, so the bare name would be
 /// passed to spawn and fail with "program not found" instead of asking for a reinstall.
@@ -1290,7 +1078,7 @@ fn home_env(home: &Path) -> [(&'static str, PathBuf); 5] {
 }
 
 /// Creates the folders an app unpacked by the launcher expects to find, and links the host's
-/// `~/.vst3` and `~/.clap` (SoundCraft's plugin folders) in when they exist, so an app running
+/// `~/.vst3` and `~/.clap` (SoundShelf's plugin folders) in when they exist, so an app running
 /// inside the sandbox still sees the plugins installed on the host. Every failure here is
 /// ignored: the app is worth starting even if its home is not quite ready.
 #[cfg(target_os = "linux")]
@@ -1317,10 +1105,7 @@ fn prepare_home(home: &Path) {
 /// the user's.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn staging_dir(dir: &Path) -> Result<tempfile::TempDir, String> {
-    tempfile::Builder::new()
-        .prefix(".artcraft-launcher-")
-        .tempdir_in(dir)
-        .map_err(|e| format!("couldn't create a staging folder in {} ({e})", dir.display()))
+    tempfile::Builder::new().prefix(".lantern-").tempdir_in(dir).map_err(|e| format!("couldn't create a staging folder in {} ({e})", dir.display()))
 }
 
 /// Moves `staged` into place at `dest`, keeping the old copy until the new one is there.
@@ -1335,7 +1120,7 @@ fn swap_into_place_via(staged: &Path, dest: &Path, rename: impl Fn(&Path, &Path)
     let backup = if dest.exists() {
         let parent = dest.parent().ok_or("the installed app has no parent folder")?;
         let backup = tempfile::Builder::new()
-            .prefix(".artcraft-launcher-backup-")
+            .prefix(".lantern-backup-")
             .tempdir_in(parent)
             .map_err(|e| format!("couldn't create a backup folder in {} ({e})", parent.display()))?;
         rename(dest, &backup.path().join("old")).map_err(|e| format!("couldn't move the old copy aside ({e})"))?;
@@ -1714,7 +1499,7 @@ pub(crate) mod linux {
         let mut remove = |command: &[&str], package: &str| as_root(&SYSTEM, command, OsStr::new(package), None, stop, phase, JobPhase::Removing);
         let package = installed.package.as_deref().unwrap_or(app.id);
         match installed.source {
-            // The package detected (photocraft, or ai.storyteller.photocraft).
+            // The package detected (photoshelf, or ai.storyteller.photoshelf).
             InstallSource::Deb if system_tool("apt-get").is_some() => remove(&["apt-get", "-o", APT_WAITS, "remove", "-y"], package),
             InstallSource::Deb => remove(&["dpkg", "-r"], package),
             InstallSource::Rpm => {
@@ -1724,7 +1509,7 @@ pub(crate) mod linux {
                     remove(&["rpm", "-e"], package)
                 }
             }
-            // The package detected (photocraft, photocraft-bin or photocraft-git).
+            // The package detected (photoshelf, photoshelf-bin or photoshelf-git).
             InstallSource::Pacman => remove(&["pacman", "-R", "--noconfirm"], package),
             InstallSource::Flatpak => {
                 let id = installed.package.clone().unwrap_or_else(|| app.bundle_id());
@@ -1759,7 +1544,7 @@ pub(crate) mod linux {
         else {
             return;
         };
-        if !crate::packages::is_artcraft_remote(origin, &remotes) {
+        if !crate::packages::is_artshelf_remote(origin, &remotes) {
             return;
         }
         let lookaside = format!("--signature-lookaside={}", crate::packages::LANTERN_SIGNATURE_LOOKASIDE);
@@ -2871,78 +2656,6 @@ pub mod windows {
     }
 }
 
-#[cfg(target_os = "linux")]
-#[allow(clippy::too_many_arguments)]
-fn install_linux_nightly_package_with(
-    profile: crate::nightly_profile::Adapter,
-    kind: PackageKind,
-    version: &str,
-    previous: Option<&Record>,
-    paths: &Paths,
-    install: &mut dyn FnMut() -> Result<(), String>,
-    commit: &mut dyn FnMut(&Record) -> Result<(), String>,
-    probe: &mut dyn FnMut(&Record) -> crate::nightly::HostPackagePresence,
-) -> Result<Record, String> {
-    let record = nightly_package_record(profile, kind, version).ok_or("The nightly package format is unsupported.")?;
-    match (previous, probe(previous.unwrap_or(&record))) {
-        (None, crate::nightly::HostPackagePresence::Absent) | (Some(_), crate::nightly::HostPackagePresence::Present) => {}
-        (None, crate::nightly::HostPackagePresence::Present) => {
-            return Err("A Nightly package already exists without a launcher record; it was left unchanged.".into());
-        }
-        (Some(_), crate::nightly::HostPackagePresence::Absent) => return Err("The recorded Nightly package is no longer installed.".into()),
-        (_, crate::nightly::HostPackagePresence::ProbeFailed(error)) => return Err(error),
-    }
-    crate::nightly::save_pending_package_op(
-        paths,
-        profile,
-        &crate::nightly::PendingPackageOp::Install { previous: previous.cloned(), next: record.clone() },
-    )?;
-    if let Err(error) = install() {
-        if previous.is_none() && probe(&record) == crate::nightly::HostPackagePresence::Absent {
-            crate::nightly::clear_pending_package_op(paths, profile);
-        }
-        return Err(error);
-    }
-    commit(&record)?;
-    crate::nightly::clear_pending_package_op(paths, profile);
-    Ok(record)
-}
-
-#[cfg(target_os = "linux")]
-fn nightly_package_record(profile: crate::nightly_profile::Adapter, kind: PackageKind, version: &str) -> Option<Record> {
-    match kind {
-        PackageKind::Flatpak => Some(Record {
-            version: version.to_string(),
-            kind: PackageKind::Flatpak,
-            path: PathBuf::from(profile.flatpak_id()),
-            installed_at: crate::now(),
-            files: Vec::new(),
-            needs_root: false,
-        }),
-        PackageKind::Deb | PackageKind::Rpm | PackageKind::ArchPkg => Some(Record {
-            version: version.to_string(),
-            kind,
-            path: profile.linux_system_binary(),
-            installed_at: crate::now(),
-            files: Vec::new(),
-            needs_root: true,
-        }),
-        _ => None,
-    }
-}
-
-#[cfg(unix)]
-fn complete_nightly_install(
-    downloaded: &Path,
-    authenticated: Option<&Path>,
-    install: impl FnOnce(&Path) -> Result<Record, String>,
-) -> Result<Option<Record>, String> {
-    let file = authenticated.unwrap_or(downloaded);
-    let record = install(file)?;
-    let _ = std::fs::remove_file(downloaded);
-    Ok(Some(record))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2951,7 +2664,7 @@ mod tests {
     /// folder of that name (an app folder beside the launcher in a custom install folder).
     #[test]
     fn a_bare_name_location_is_not_found_even_when_the_working_folder_has_it() {
-        let dir = tempfile::Builder::new().prefix("WordCraft-").tempdir_in(".").unwrap();
+        let dir = tempfile::Builder::new().prefix("WordShelf-").tempdir_in(".").unwrap();
         let name = Path::new(dir.path().file_name().unwrap());
         assert!(name.exists(), "the bare name resolves against the working folder");
         assert!(!is_resolved_location(name));
@@ -2963,7 +2676,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_update_takes_the_folder_only_from_the_records_own_scope() {
-        let folder = Some(PathBuf::from(r"C:\Users\a\AppData\Local\Programs\ArtCraft\DeckCraft"));
+        let folder = Some(PathBuf::from(r"C:\Users\a\AppData\Local\Programs\ArtShelf\DeckShelf"));
         assert_eq!(keep_if_in_scope(folder.clone(), true), folder);
         assert_eq!(keep_if_in_scope(folder, false), None);
         assert_eq!(keep_if_in_scope(None, true), None);
@@ -2972,10 +2685,10 @@ mod tests {
     /// The default folder shown in the UI is the one a fresh install really uses.
     #[cfg(windows)]
     #[test]
-    fn the_default_folder_is_the_artcraft_suite_folder_in_program_files() {
+    fn the_default_folder_is_the_artshelf_suite_folder_in_program_files() {
         let paths = Paths::under(std::path::Path::new(r"C:\scratch"));
         let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap();
-        assert_eq!(default_folder(PackageKind::Msi, Some(Arch::X64), &paths), Some(program_files.join("ArtCraft")));
+        assert_eq!(default_folder(PackageKind::Msi, Some(Arch::X64), &paths), Some(program_files.join("ArtShelf")));
         assert_eq!(default_folder(PackageKind::PortableZip, Some(Arch::X64), &paths), Some(paths.apps()));
         assert_eq!(default_folder(PackageKind::Dmg, Some(Arch::X64), &paths), None);
     }
@@ -2987,7 +2700,7 @@ mod tests {
     fn a_32_bit_package_uses_the_32_bit_program_files_and_an_unknown_architecture_answers_nothing() {
         let paths = Paths::under(std::path::Path::new(r"C:\scratch"));
         let x86 = std::env::var_os("ProgramFiles(x86)").or_else(|| std::env::var_os("ProgramFiles")).map(PathBuf::from).unwrap();
-        assert_eq!(default_folder(PackageKind::Msi, Some(Arch::X86), &paths), Some(x86.join("ArtCraft")));
+        assert_eq!(default_folder(PackageKind::Msi, Some(Arch::X86), &paths), Some(x86.join("ArtShelf")));
         assert_eq!(default_folder(PackageKind::Msi, None, &paths), None);
     }
 
@@ -3024,7 +2737,7 @@ mod tests {
         let system = tempfile::tempdir().unwrap();
         let victim = tempfile::NamedTempFile::new().unwrap();
         std::fs::write(victim.path(), b"keep me").unwrap();
-        std::os::unix::fs::symlink(victim.path(), system.path().join(".artcraft-launcher-write-test")).unwrap();
+        std::os::unix::fs::symlink(victim.path(), system.path().join(".lantern-write-test")).unwrap();
         assert_eq!(mac_applications_dir(system.path(), None), Some(system.path().to_path_buf()));
         assert_eq!(std::fs::read(victim.path()).unwrap(), b"keep me");
     }
@@ -3043,11 +2756,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("persistent cache");
         std::fs::create_dir(&cache).unwrap();
-        let file = cache.join("PhotoCraft.msi");
+        let file = cache.join("PhotoShelf.msi");
         std::fs::write(&file, b"test package").unwrap();
         let link = dir.path().join("current cache");
         std::os::unix::fs::symlink(&cache, &link).unwrap();
-        let command = msi_command(Path::new("msiexec.exe"), &link.join("PhotoCraft.msi")).unwrap();
+        let command = msi_command(Path::new("msiexec.exe"), &link.join("PhotoShelf.msi")).unwrap();
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(
             args,
@@ -3088,7 +2801,7 @@ mod tests {
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
         #[cfg(unix)]
         {
-            let quoted = dir.path().join("Craft \"Apps\"");
+            let quoted = dir.path().join("Shelf \"Apps\"");
             std::fs::create_dir(&quoted).unwrap();
             assert_eq!(selected_folder(quoted.to_str().unwrap(), true).unwrap(), quoted);
         }
@@ -3097,30 +2810,30 @@ mod tests {
         assert!(!missing.exists());
         assert!(selected_folder("relative/folder", true).is_err());
         assert!(selected_folder("bad\nfolder", true).is_err());
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let locations = InstallLocations { root: Some(dir.path().display().to_string()), ..Default::default() };
-        assert_eq!(destination(app, PackageKind::Msi, None, None, &locations).unwrap(), Some(dir.path().join("PhotoCraft")));
+        assert_eq!(destination(app, PackageKind::Msi, None, None, &locations).unwrap(), Some(dir.path().join("PhotoShelf")));
         assert_eq!(destination(app, PackageKind::PortableZip, None, None, &locations).unwrap(), Some(dir.path().to_path_buf()));
-        let old = record("0.5.0", PackageKind::PortableZip, dir.path().join("PhotoCraft/photocraft.exe"), vec![], false);
+        let old = record("0.5.0", PackageKind::PortableZip, dir.path().join("PhotoShelf/photoshelf.exe"), vec![], false);
         let unavailable = InstallLocations { root: Some(dir.path().join("missing").display().to_string()), ..Default::default() };
         assert_eq!(destination(app, PackageKind::PortableZip, None, Some(&old), &unavailable).unwrap(), None);
         let msi = Installed {
             version: None,
             source: InstallSource::Msi,
-            location: dir.path().join("MSI/PhotoCraft/photocraft.exe").display().to_string(),
+            location: dir.path().join("MSI/PhotoShelf/photoshelf.exe").display().to_string(),
             package: None,
             externally_managed: false,
             origin: None,
             installation: None,
         };
-        assert_eq!(destination(app, PackageKind::Msi, Some(&msi), Some(&old), &unavailable).unwrap(), Some(dir.path().join("MSI/PhotoCraft")));
+        assert_eq!(destination(app, PackageKind::Msi, Some(&msi), Some(&old), &unavailable).unwrap(), Some(dir.path().join("MSI/PhotoShelf")));
         assert!(destination(app, PackageKind::TarGz, None, None, &locations).unwrap_err().contains("aren't supported"));
     }
 
     #[test]
     fn updates_stay_beside_the_launchers_copy_and_new_installs_use_the_chosen_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let path = dir.path().join("old.AppImage");
         let rec = record("0.5.0", PackageKind::AppImage, path.clone(), vec![], false);
         let launcher = Installed {
@@ -3157,9 +2870,9 @@ mod tests {
     fn msi_folder_assignment_preserves_spaces_unicode_and_root_separators() {
         for (value, argument) in [
             (r"D:\", r#"INSTALLFOLDER="D:\""#),
-            (r"D:\Craft Apps\PhotoCraft", r#"INSTALLFOLDER="D:\Craft Apps\PhotoCraft""#),
+            (r"D:\Shelf Apps\PhotoShelf", r#"INSTALLFOLDER="D:\Shelf Apps\PhotoShelf""#),
             (r"\\server\apps\绘画", r#"INSTALLFOLDER="\\server\apps\绘画""#),
-            (r"D:\Craft Apps\", r#"INSTALLFOLDER="D:\Craft Apps\""#),
+            (r"D:\Shelf Apps\", r#"INSTALLFOLDER="D:\Shelf Apps\""#),
         ] {
             assert_eq!(msi_folder_argument(Path::new(value)).unwrap(), argument);
         }
@@ -3184,27 +2897,27 @@ mod tests {
     #[test]
     fn appimage_updates_replace_only_the_recorded_file_in_the_same_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("Craft Apps");
+        let folder = dir.path().join("Shelf Apps");
         std::fs::create_dir(&folder).unwrap();
         let download = dir.path().join("download");
         std::fs::write(&download, "first").unwrap();
-        let unrelated = folder.join("photocraft-unrelated.AppImage");
+        let unrelated = folder.join("photoshelf-unrelated.AppImage");
         std::fs::write(&unrelated, "user copy").unwrap();
-        let (old, removed) = linux::install_appimage(&download, "photocraft-0.5.0.AppImage", Some(&folder), None, false).unwrap();
+        let (old, removed) = linux::install_appimage(&download, "photoshelf-0.5.0.AppImage", Some(&folder), None, false).unwrap();
         assert!(removed.is_empty());
         assert_eq!(std::fs::read(&old).unwrap(), b"first");
         let rec = record("0.5.0", PackageKind::AppImage, old.clone(), vec![], false);
         std::fs::write(&download, "updated").unwrap();
-        let (new, removed) = linux::install_appimage(&download, "photocraft-0.6.0.AppImage", Some(&folder), Some(&rec), false).unwrap();
-        assert_eq!(new, folder.join("photocraft-0.6.0.AppImage"));
+        let (new, removed) = linux::install_appimage(&download, "photoshelf-0.6.0.AppImage", Some(&folder), Some(&rec), false).unwrap();
+        assert_eq!(new, folder.join("photoshelf-0.6.0.AppImage"));
         assert_eq!(std::fs::read(&new).unwrap(), b"updated");
         assert_eq!(removed.as_slice(), std::slice::from_ref(&old));
         assert!(!old.exists());
         assert_eq!(std::fs::read(&unrelated).unwrap(), b"user copy");
-        assert!(linux::install_appimage(&download, "photocraft-unrelated.AppImage", Some(&folder), Some(&rec), false).is_err());
+        assert!(linux::install_appimage(&download, "photoshelf-unrelated.AppImage", Some(&folder), Some(&rec), false).is_err());
         assert_eq!(std::fs::read(&unrelated).unwrap(), b"user copy");
         let new_rec = record("0.6.0", PackageKind::AppImage, new.clone(), vec![], false);
-        assert!(linux::install_appimage(&download, "photocraft-0.6.0.AppImage", Some(&folder), Some(&new_rec), false).is_ok());
+        assert!(linux::install_appimage(&download, "photoshelf-0.6.0.AppImage", Some(&folder), Some(&new_rec), false).is_ok());
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
         let link = folder.join("linked.AppImage");
         std::os::unix::fs::symlink(&unrelated, &link).unwrap();
@@ -3221,14 +2934,14 @@ mod tests {
         std::fs::write(&download, "new").unwrap();
         let folder = dir.path().join("Apps");
         std::fs::create_dir(&folder).unwrap();
-        let theirs = folder.join("photocraft.AppImage");
+        let theirs = folder.join("photoshelf.AppImage");
         let personal = dir.path().join("personal.txt");
         std::fs::write(&theirs, "user copy").unwrap();
         std::fs::write(&personal, "user file").unwrap();
-        std::os::unix::fs::symlink(&personal, folder.join(".photocraft.AppImage.partial")).unwrap();
-        assert!(linux::install_appimage(&download, "photocraft.AppImage", Some(&folder), None, false).is_err());
+        std::os::unix::fs::symlink(&personal, folder.join(".photoshelf.AppImage.partial")).unwrap();
+        assert!(linux::install_appimage(&download, "photoshelf.AppImage", Some(&folder), None, false).is_err());
         assert_eq!(std::fs::read(&theirs).unwrap(), b"user copy");
-        linux::install_appimage(&download, "photocraft.AppImage", Some(&folder), None, true).unwrap();
+        linux::install_appimage(&download, "photoshelf.AppImage", Some(&folder), None, true).unwrap();
         assert_eq!(std::fs::read(&theirs).unwrap(), b"new");
         assert_eq!(std::fs::read(&personal).unwrap(), b"user file");
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "staging was left behind");
@@ -3238,27 +2951,27 @@ mod tests {
     #[test]
     fn a_new_install_reports_what_it_would_write_over() {
         let dir = tempfile::tempdir().unwrap();
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let paths = Paths::under(dir.path());
         let locations = InstallLocations { root: Some(dir.path().display().to_string()), ..Default::default() };
-        let asset = Asset { name: "photocraft.zip".into(), ..Default::default() };
+        let asset = Asset { name: "photoshelf.zip".into(), ..Default::default() };
         let is_occupied = |previous| occupied(app, &asset, PackageKind::PortableZip, None, previous, &locations, &paths).unwrap();
         assert_eq!(is_occupied(None), None);
-        std::fs::create_dir(dir.path().join("photocraft")).unwrap();
-        assert_eq!(is_occupied(None), Some(dir.path().join("photocraft")));
-        let old = record("0.5.0", PackageKind::PortableZip, dir.path().join("photocraft/photocraft.exe"), vec![], false);
+        std::fs::create_dir(dir.path().join("photoshelf")).unwrap();
+        assert_eq!(is_occupied(None), Some(dir.path().join("photoshelf")));
+        let old = record("0.5.0", PackageKind::PortableZip, dir.path().join("photoshelf/photoshelf.exe"), vec![], false);
         assert_eq!(is_occupied(Some(&old)), None);
 
-        let studio = LanternApp { name: "ArtCraft Studio", former_names: &["ArtCraft"], mac_bundle_name: Some("ArtCraft"), ..*app };
-        let dmg_asset = Asset { name: "ArtCraft_0.41.1_universal.dmg".into(), ..Default::default() };
+        let studio = LanternApp { name: "ArtShelf Studio", former_names: &["ArtShelf"], mac_bundle_name: Some("ArtShelf"), ..*app };
+        let dmg_asset = Asset { name: "ArtShelf_0.41.1_universal.dmg".into(), ..Default::default() };
         assert_eq!(occupied(&studio, &dmg_asset, PackageKind::Dmg, None, None, &locations, &paths).unwrap(), None);
-        std::fs::create_dir(dir.path().join("ArtCraft.app")).unwrap();
-        assert_eq!(occupied(&studio, &dmg_asset, PackageKind::Dmg, None, None, &locations, &paths).unwrap(), Some(dir.path().join("ArtCraft.app")));
-        std::fs::remove_dir(dir.path().join("ArtCraft.app")).unwrap();
-        std::fs::create_dir(dir.path().join("ArtCraft Studio.app")).unwrap();
+        std::fs::create_dir(dir.path().join("ArtShelf.app")).unwrap();
+        assert_eq!(occupied(&studio, &dmg_asset, PackageKind::Dmg, None, None, &locations, &paths).unwrap(), Some(dir.path().join("ArtShelf.app")));
+        std::fs::remove_dir(dir.path().join("ArtShelf.app")).unwrap();
+        std::fs::create_dir(dir.path().join("ArtShelf Studio.app")).unwrap();
         assert_eq!(
             occupied(&studio, &dmg_asset, PackageKind::Dmg, None, None, &locations, &paths).unwrap(),
-            Some(dir.path().join("ArtCraft Studio.app"))
+            Some(dir.path().join("ArtShelf Studio.app"))
         );
     }
 
@@ -3361,12 +3074,12 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_downgrade_refuses_anything_but_an_msi_over_an_msi_install() {
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let tagged = |v: &str| Release { tag: format!("v{v}"), version: version::parse(v), ..Release::default() };
         let msi = |v: &str| Asset {
-            name: format!("photocraft-{v}-windows-x64.msi"),
+            name: format!("photoshelf-{v}-windows-x64.msi"),
             size: 3,
-            url: format!("https://example.invalid/photocraft-{v}-windows-x64.msi"),
+            url: format!("https://example.invalid/photoshelf-{v}-windows-x64.msi"),
             sha256: None,
         };
         let (older, newer, older_msi, newer_msi) = (tagged("0.4.0"), tagged("0.5.0"), msi("0.4.0"), msi("0.5.0"));
@@ -3377,7 +3090,7 @@ mod tests {
         let portable = Installed {
             version: version::parse("0.5.0"),
             source: InstallSource::Launcher,
-            location: dir.path().join("photocraft.exe").display().to_string(),
+            location: dir.path().join("photoshelf.exe").display().to_string(),
             package: None,
             externally_managed: false,
             origin: None,
@@ -3461,9 +3174,9 @@ mod tests {
     #[test]
     fn a_downgrade_that_keeps_the_old_copy_goes_ahead_without_a_package_to_put_back() {
         use crate::http::tests::{Reply, body, serve};
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let old_appimage = dir.path().join("wordcraft-0.4.0-linux-x86_64.AppImage");
+        let old_appimage = dir.path().join("wordshelf-0.4.0-linux-x86_64.AppImage");
         let record = Record {
             version: "0.4.0".into(),
             kind: PackageKind::AppImage,
@@ -3475,15 +3188,15 @@ mod tests {
         let cases = [
             (
                 PackageKind::Dmg,
-                "wordcraft-0.3.0-macos-universal.dmg",
+                "wordshelf-0.3.0-macos-universal.dmg",
                 InstallSource::MacApp,
-                dir.path().join("WordCraft.app"),
+                dir.path().join("WordShelf.app"),
                 None,
                 cfg!(target_os = "macos"),
             ),
             (
                 PackageKind::AppImage,
-                "wordcraft-0.3.0-linux-x86_64.AppImage",
+                "wordshelf-0.3.0-linux-x86_64.AppImage",
                 InstallSource::Launcher,
                 old_appimage,
                 Some(&record),
@@ -3540,10 +3253,10 @@ mod tests {
     #[test]
     fn a_failed_install_keeps_the_download_for_the_next_try() {
         use crate::http::tests::{Reply, body, serve};
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let (body, sha) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full, Reply::Full]);
-        let asset = Asset { name: "wordcraft-0.3.0-test.pkg".into(), size: body.len() as u64, url, sha256: Some(sha) };
+        let asset = Asset { name: "wordshelf-0.3.0-test.pkg".into(), size: body.len() as u64, url, sha256: Some(sha) };
         let release = Release { assets: vec![asset.clone()], ..Release::default() };
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
@@ -3577,10 +3290,10 @@ mod tests {
     #[test]
     fn an_unavailable_custom_folder_is_rejected_before_downloading() {
         use crate::http::tests::{Reply, body, serve};
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let (body, sha) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full]);
-        let asset = Asset { name: "wordcraft-0.3.0-linux-x86_64.AppImage".into(), size: body.len() as u64, url, sha256: Some(sha) };
+        let asset = Asset { name: "wordshelf-0.3.0-linux-x86_64.AppImage".into(), size: body.len() as u64, url, sha256: Some(sha) };
         let release = Release { assets: vec![asset.clone()], ..Release::default() };
         let dir = tempfile::tempdir().unwrap();
         let missing = dir.path().join("unavailable/Apps");
@@ -3612,11 +3325,11 @@ mod tests {
     #[test]
     fn a_release_without_a_checksum_is_refused_before_anything_is_fetched() {
         use crate::http::tests::{Reply, body, serve};
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let (body, _) = body();
         let (url, requests) = serve(body.clone(), vec![Reply::Full]);
         // Neither a per-file digest nor a SHA256SUMS.txt in the release.
-        let asset = Asset { name: "wordcraft-0.3.1-test.pkg".into(), size: body.len() as u64, url, sha256: None };
+        let asset = Asset { name: "wordshelf-0.3.1-test.pkg".into(), size: body.len() as u64, url, sha256: None };
         let release = Release { assets: vec![asset.clone()], ..Release::default() };
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
@@ -3661,29 +3374,29 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn lays_out_both_freebsd_tarball_styles_like_usr_local() {
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let tree_style = dir.path().join("tree.tar.gz");
         tarball(
             &tree_style,
-            &["wordcraft-0.3.0-freebsd-x86_64/bin/wordcraft", "wordcraft-0.3.0-freebsd-x86_64/share/applications/ai.storyteller.wordcraft.desktop"],
+            &["wordshelf-0.3.0-freebsd-x86_64/bin/wordshelf", "wordshelf-0.3.0-freebsd-x86_64/share/applications/ai.storyteller.wordshelf.desktop"],
         );
         let flat_style = dir.path().join("flat.tar.gz");
         tarball(
             &flat_style,
             &[
-                "wordcraft-0.3.0-freebsd-x86_64/wordcraft",
-                "wordcraft-0.3.0-freebsd-x86_64/wordcraft-cli",
-                "wordcraft-0.3.0-freebsd-x86_64/README.md",
-                "wordcraft-0.3.0-freebsd-x86_64/ai.storyteller.wordcraft.desktop",
-                "wordcraft-0.3.0-freebsd-x86_64/ai.storyteller.wordcraft.png",
+                "wordshelf-0.3.0-freebsd-x86_64/wordshelf",
+                "wordshelf-0.3.0-freebsd-x86_64/wordshelf-cli",
+                "wordshelf-0.3.0-freebsd-x86_64/README.md",
+                "wordshelf-0.3.0-freebsd-x86_64/ai.storyteller.wordshelf.desktop",
+                "wordshelf-0.3.0-freebsd-x86_64/ai.storyteller.wordshelf.png",
             ],
         );
         for file in [tree_style, flat_style] {
             let root = tree::unpack(app, &file, &dir.path().join("staging")).unwrap();
             let files = tree::files(&root).unwrap();
-            assert!(files.contains(&PathBuf::from("bin/wordcraft")), "{files:?}");
-            assert!(files.contains(&PathBuf::from("share/applications/ai.storyteller.wordcraft.desktop")), "{files:?}");
+            assert!(files.contains(&PathBuf::from("bin/wordshelf")), "{files:?}");
+            assert!(files.contains(&PathBuf::from("share/applications/ai.storyteller.wordshelf.desktop")), "{files:?}");
             assert!(!files.iter().any(|f| f.ends_with("README.md")), "{files:?}");
         }
         let bad = dir.path().join("bad.tar.gz");
@@ -3710,10 +3423,10 @@ mod tests {
     #[cfg(target_os = "freebsd")]
     #[test]
     fn remove_files_refuses_escaping_paths() {
-        assert!(freebsd::remove_files("wordcraft", &[PathBuf::from("/etc/shadow")], false).is_err());
+        assert!(freebsd::remove_files("wordshelf", &[PathBuf::from("/etc/shadow")], false).is_err());
         if let Some(home) = dirs::home_dir() {
             let prefix = home.join(".local");
-            assert!(freebsd::remove_files("wordcraft", &[prefix.join("../escaped")], false).is_err());
+            assert!(freebsd::remove_files("wordshelf", &[prefix.join("../escaped")], false).is_err());
         }
     }
 
@@ -3735,37 +3448,37 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_tarball_install_lives_in_the_launchers_folder_and_keeps_the_apps_home() {
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
-        let file = dir.path().join("wordcraft-0.3.0-linux-x86_64.tar.gz");
+        let file = dir.path().join("wordshelf-0.3.0-linux-x86_64.tar.gz");
         tarball(
             &file,
             &[
-                "wordcraft-0.3.0-linux-x86_64/bin/wordcraft",
-                "wordcraft-0.3.0-linux-x86_64/bin/wordcraft-cli",
-                "wordcraft-0.3.0-linux-x86_64/share/applications/ai.storyteller.wordcraft.desktop",
+                "wordshelf-0.3.0-linux-x86_64/bin/wordshelf",
+                "wordshelf-0.3.0-linux-x86_64/bin/wordshelf-cli",
+                "wordshelf-0.3.0-linux-x86_64/share/applications/ai.storyteller.wordshelf.desktop",
             ],
         );
 
         let bin = linux::install_tree(app, &file, &paths).unwrap();
-        let root = paths.apps().join("wordcraft");
-        assert_eq!(bin, root.join("bin").join("wordcraft"));
+        let root = paths.apps().join("wordshelf");
+        assert_eq!(bin, root.join("bin").join("wordshelf"));
         assert!(bin.is_file(), "the app's binary wasn't unpacked");
-        assert!(root.join("share/applications/ai.storyteller.wordcraft.desktop").is_file(), "share/ wasn't unpacked");
-        assert!(!paths.cache.join("wordcraft.new").exists(), "the staging folder was left behind");
+        assert!(root.join("share/applications/ai.storyteller.wordshelf.desktop").is_file(), "share/ wasn't unpacked");
+        assert!(!paths.cache.join("wordshelf.new").exists(), "the staging folder was left behind");
 
         // The app's own home sits beside the tree, and an update keeps it.
         let home = paths.app_home(app.id);
-        std::fs::create_dir_all(home.join(".config/wordcraft")).unwrap();
-        std::fs::write(home.join(".config/wordcraft/settings.toml"), "keep me").unwrap();
+        std::fs::create_dir_all(home.join(".config/wordshelf")).unwrap();
+        std::fs::write(home.join(".config/wordshelf/settings.toml"), "keep me").unwrap();
         linux::install_tree(app, &file, &paths).unwrap();
-        assert_eq!(std::fs::read_to_string(home.join(".config/wordcraft/settings.toml")).unwrap(), "keep me");
+        assert_eq!(std::fs::read_to_string(home.join(".config/wordshelf/settings.toml")).unwrap(), "keep me");
 
         // Removing the install takes the tree and nothing else.
         linux::remove_tree(app, &paths).unwrap();
         assert!(!bin.exists() && !root.join("share").exists());
-        assert!(home.join(".config/wordcraft/settings.toml").is_file(), "the app's settings were removed with it");
+        assert!(home.join(".config/wordshelf/settings.toml").is_file(), "the app's settings were removed with it");
         assert!(linux::remove_tree(app, &paths).is_err(), "a second removal says there is nothing there");
     }
 
@@ -3774,13 +3487,13 @@ mod tests {
     fn a_tarball_binary_that_is_a_symlink_out_of_the_tree_is_refused() {
         use std::io::Write;
         use std::os::unix::fs::PermissionsExt;
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::under(dir.path());
 
         // A working install the rejected update must leave untouched.
-        let good = dir.path().join("wordcraft-0.3.0-linux-x86_64.tar.gz");
-        tarball(&good, &["wordcraft-0.3.0-linux-x86_64/bin/wordcraft"]);
+        let good = dir.path().join("wordshelf-0.3.0-linux-x86_64.tar.gz");
+        tarball(&good, &["wordshelf-0.3.0-linux-x86_64/bin/wordshelf"]);
         let bin = linux::install_tree(app, &good, &paths).unwrap();
         assert_eq!(std::fs::read_to_string(&bin).unwrap(), "hi");
 
@@ -3789,7 +3502,7 @@ mod tests {
         std::fs::write(&outside, b"secret").unwrap();
         std::fs::set_permissions(&outside, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-        // A tarball whose bin/wordcraft is a symlink to that external file.
+        // A tarball whose bin/wordshelf is a symlink to that external file.
         let file = dir.path().join("evil.tar.gz");
         let f = std::fs::File::create(&file).unwrap();
         let mut b = tar::Builder::new(flate2::write::GzEncoder::new(f, flate2::Compression::fast()));
@@ -3798,13 +3511,13 @@ mod tests {
         link.set_size(0);
         link.set_mode(0o777);
         link.set_cksum();
-        b.append_link(&mut link, "wordcraft-0.3.0-linux-x86_64/bin/wordcraft", &outside).unwrap();
+        b.append_link(&mut link, "wordshelf-0.3.0-linux-x86_64/bin/wordshelf", &outside).unwrap();
         // A second real file so the top folder is detected.
         let mut reg = tar::Header::new_gnu();
         reg.set_size(2);
         reg.set_mode(0o644);
         reg.set_cksum();
-        b.append_data(&mut reg, "wordcraft-0.3.0-linux-x86_64/share/applications/ai.storyteller.wordcraft.desktop", &b"hi"[..]).unwrap();
+        b.append_data(&mut reg, "wordshelf-0.3.0-linux-x86_64/share/applications/ai.storyteller.wordshelf.desktop", &b"hi"[..]).unwrap();
         b.into_inner().unwrap().finish().unwrap();
         drop(std::io::stdout().flush());
 
@@ -3822,7 +3535,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn an_app_sees_its_own_home_and_the_xdg_folders_inside_it() {
-        let home = PathBuf::from("/data/apps/photocraft/home");
+        let home = PathBuf::from("/data/apps/photoshelf/home");
         let env = home_env(&home);
         assert_eq!(env[0], ("HOME", home.clone()));
         for (name, dir) in &env[1..] {
@@ -3851,7 +3564,7 @@ mod tests {
         };
 
         // The first directory that has the program wins, and the arguments follow unchanged.
-        assert_eq!(run(&["rpm", "-e", "wordcraft"]), Ok(vec![usr_bin.join("rpm"), "-e".into(), "wordcraft".into()]));
+        assert_eq!(run(&["rpm", "-e", "wordshelf"]), Ok(vec![usr_bin.join("rpm"), "-e".into(), "wordshelf".into()]));
         assert_eq!(run(&["zypper"]), Ok(vec![sbin.join("zypper")]));
         // A program that isn't in those directories isn't looked for anywhere else.
         assert_eq!(run(&["dnf", "remove"]), Err("dnf isn't installed".into()));
@@ -4020,13 +3733,13 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn adds_and_removes_only_its_own_menu_entry_and_icon() {
-        let app = LanternApp::by_id("wordcraft").unwrap();
+        let app = LanternApp::by_id("wordshelf").unwrap();
         let root = tempfile::tempdir().unwrap();
         let data = root.path().join("share");
-        let desktop = data.join("applications/ai.storyteller.wordcraft.desktop");
-        let icon = data.join("icons/hicolor/128x128/apps/ai.storyteller.wordcraft.png");
-        let old = root.path().join("My Apps/wordcraft-0.2.0-linux-x86_64.AppImage");
-        let new = root.path().join("My Apps/wordcraft-0.3.0-linux-x86_64.AppImage");
+        let desktop = data.join("applications/ai.storyteller.wordshelf.desktop");
+        let icon = data.join("icons/hicolor/128x128/apps/ai.storyteller.wordshelf.png");
+        let old = root.path().join("My Apps/wordshelf-0.2.0-linux-x86_64.AppImage");
+        let new = root.path().join("My Apps/wordshelf-0.3.0-linux-x86_64.AppImage");
         std::fs::create_dir_all(new.parent().unwrap()).unwrap();
         std::fs::write(&new, b"").unwrap();
 
@@ -4034,8 +3747,8 @@ mod tests {
         let files = linux::integrate_into(&data, app, &new, &[], None);
         assert_eq!(files, [icon.clone(), desktop.clone()]);
         let text = std::fs::read_to_string(&desktop).unwrap();
-        assert!(text.contains("Exec=\"") && text.contains("My Apps/wordcraft-0.3.0-linux-x86_64.AppImage\" %F\n"), "{text}");
-        assert!(text.contains("Icon=ai.storyteller.wordcraft\n"));
+        assert!(text.contains("Exec=\"") && text.contains("My Apps/wordshelf-0.3.0-linux-x86_64.AppImage\" %F\n"), "{text}");
+        assert!(text.contains("Icon=ai.storyteller.wordshelf\n"));
         assert!(std::fs::read(&icon).unwrap().starts_with(b"\x89PNG"));
         let rec = record("0.3.0", PackageKind::AppImage, new.clone(), files, false);
 
@@ -4043,7 +3756,7 @@ mod tests {
         assert_eq!(linux::integrate_into(&data, app, &new, &[], Some(&rec)).len(), 2);
 
         // Someone else's entry and icon are left alone (and not recorded).
-        std::fs::write(&desktop, "[Desktop Entry]\nExec=/usr/bin/wordcraft\n").unwrap();
+        std::fs::write(&desktop, "[Desktop Entry]\nExec=/usr/bin/wordshelf\n").unwrap();
         std::fs::write(&icon, b"theirs").unwrap();
         assert!(linux::integrate_into(&data, app, &new, &[], None).is_empty());
         assert_eq!(std::fs::read(&icon).unwrap(), b"theirs");
@@ -4066,7 +3779,7 @@ mod tests {
         linux::unintegrate_from(&data, app, &new, Some(&rec));
         assert!(!desktop.exists() && !icon.exists());
         // Someone else's entry survives an uninstall.
-        std::fs::write(&desktop, "[Desktop Entry]\nExec=/usr/bin/wordcraft\n").unwrap();
+        std::fs::write(&desktop, "[Desktop Entry]\nExec=/usr/bin/wordshelf\n").unwrap();
         linux::unintegrate_from(&data, app, &new, Some(&rec));
         assert!(desktop.exists());
     }
@@ -4099,7 +3812,7 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photoshelf").unwrap();
         let available = available_kinds();
         if let Some(first) = available.first() {
             assert_eq!(choose_kinds(app, None, None, &[]).first(), Some(first));
@@ -4124,28 +3837,28 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = lantern_core::LanternApp::by_id("wordcraft").unwrap();
-        assert!(is_release_arch_package(app, &pacman("ai.storyteller.wordcraft")));
-        for aur in ["wordcraft", "wordcraft-bin", "wordcraft-git"] {
+        let app = lantern_core::LanternApp::by_id("wordshelf").unwrap();
+        assert!(is_release_arch_package(app, &pacman("ai.storyteller.wordshelf")));
+        for aur in ["wordshelf", "wordshelf-bin", "wordshelf-git"] {
             assert!(!is_release_arch_package(app, &pacman(aur)), "{aur}");
         }
-        assert_eq!(managed_elsewhere_with(app, &pacman("ai.storyteller.wordcraft"), false, |_| None), None);
-        assert_eq!(managed_elsewhere_with(app, &pacman("wordcraft-bin"), true, |_| None), None);
+        assert_eq!(managed_elsewhere_with(app, &pacman("ai.storyteller.wordshelf"), false, |_| None), None);
+        assert_eq!(managed_elsewhere_with(app, &pacman("wordshelf-bin"), true, |_| None), None);
     }
 
     #[test]
     fn arch_packages_from_a_repository_are_updated_with_the_system() {
-        let app = lantern_core::LanternApp::by_id("wordcraft").unwrap();
-        let hint = pacman_update_hint(app, "wordcraft-bin", Some("omarchy"));
-        assert!(hint.starts_with("WordCraft was installed from the omarchy repository or the AUR (wordcraft-bin)."));
+        let app = lantern_core::LanternApp::by_id("wordshelf").unwrap();
+        let hint = pacman_update_hint(app, "wordshelf-bin", Some("omarchy"));
+        assert!(hint.starts_with("WordShelf was installed from the omarchy repository or the AUR (wordshelf-bin)."));
         assert!(hint.ends_with("or sudo pacman -Syu"));
 
-        let aur_hint = pacman_update_hint(app, "wordcraft-bin", None);
-        assert!(aur_hint.starts_with("WordCraft was installed from the AUR (wordcraft-bin)."));
+        let aur_hint = pacman_update_hint(app, "wordshelf-bin", None);
+        assert!(aur_hint.starts_with("WordShelf was installed from the AUR (wordshelf-bin)."));
 
-        let si = "Repository      : omarchy\nName            : wordcraft-bin\nVersion         : 0.6.1-1\n";
+        let si = "Repository      : omarchy\nName            : wordshelf-bin\nVersion         : 0.6.1-1\n";
         assert_eq!(parse_pacman_repo(si).as_deref(), Some("omarchy"));
-        assert_eq!(parse_pacman_repo("Name : wordcraft-bin\n"), None);
+        assert_eq!(parse_pacman_repo("Name : wordshelf-bin\n"), None);
         assert_eq!(parse_pacman_repo("Repository :\n"), None);
     }
 
@@ -4160,8 +3873,8 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
-        let installed = pacman("filmcraft-bin");
+        let app = lantern_core::LanternApp::by_id("filmshelf").unwrap();
+        let installed = pacman("filmshelf-bin");
         assert!(managed_elsewhere_with(app, &installed, false, |_| None).is_some());
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[], &[], false), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[PackageKind::ArchPkg], &[PackageKind::ArchPkg], true), Vec::<PackageKind>::new());
@@ -4169,7 +3882,7 @@ mod tests {
 
     #[test]
     fn a_macos_build_installs_only_when_its_team_is_known() {
-        let photo = LanternApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photoshelf").unwrap();
         let community = LanternApp { id: "signed-test-app", kind: lantern_core::catalog::AppKind::Community, ..*photo };
         assert_eq!(choose_kinds_with(&community, None, None, &[], &[PackageKind::Dmg], false), [PackageKind::Dmg]);
         let unsigned = LanternApp { mac_team: None, ..community };
@@ -4190,11 +3903,11 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let sc = lantern_core::test_catalog::app("solidcraft").unwrap();
-        let old = flatpak("ai.storyteller.solvecraft");
-        assert_eq!(former_flatpak(sc, Some(&old)), Some("ai.storyteller.solvecraft"));
-        assert_eq!(former_flatpak(sc, Some(&flatpak("io.tangencylabs.solidcraft"))), None);
-        assert_eq!(former_flatpak(sc, Some(&flatpak("ai.storyteller.cadcraft"))), None);
+        let sc = lantern_core::test_catalog::app("solidshelf").unwrap();
+        let old = flatpak("ai.storyteller.solveshelf");
+        assert_eq!(former_flatpak(sc, Some(&old)), Some("ai.storyteller.solveshelf"));
+        assert_eq!(former_flatpak(sc, Some(&flatpak("io.tangencylabs.solidshelf"))), None);
+        assert_eq!(former_flatpak(sc, Some(&flatpak("ai.storyteller.cadshelf"))), None);
         assert_eq!(former_flatpak(sc, None), None);
         let deb = Installed { source: InstallSource::Deb, ..old.clone() };
         assert_eq!(former_flatpak(sc, Some(&deb)), None);
@@ -4211,8 +3924,8 @@ mod tests {
             origin: None,
             installation: None,
         };
-        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
-        let installed = pacman("ai.storyteller.filmcraft");
+        let app = lantern_core::LanternApp::by_id("filmshelf").unwrap();
+        let installed = pacman("ai.storyteller.filmshelf");
         assert_eq!(managed_elsewhere_with(app, &installed, false, |_| None), None);
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[], &[], true), vec![PackageKind::ArchPkg]);
         assert_eq!(choose_kinds_with(app, Some(&installed), None, &[], &[PackageKind::ArchPkg], false), vec![PackageKind::ArchPkg]);
@@ -4220,12 +3933,12 @@ mod tests {
 
     #[test]
     fn flatpark_flatpaks_are_externally_managed_and_not_updated_via_bundle() {
-        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photoshelf").unwrap();
         let flatpark_installed = Installed {
             version: version::parse("0.19.0"),
             source: InstallSource::Flatpak,
-            location: "ai.storyteller.photocraft".into(),
-            package: Some("ai.storyteller.photocraft".into()),
+            location: "ai.storyteller.photoshelf".into(),
+            package: Some("ai.storyteller.photoshelf".into()),
             externally_managed: true,
             origin: Some("flatpark".into()),
             installation: Some("user".into()),
@@ -4235,7 +3948,7 @@ mod tests {
         let hint = managed_elsewhere_with(app, &flatpark_installed, false, |_| None);
         assert_eq!(
             hint.as_deref(),
-            Some("PhotoCraft was installed from a Flatpak repository. Update it with flatpak update --user ai.storyteller.photocraft")
+            Some("PhotoShelf was installed from a Flatpak repository. Update it with flatpak update --user ai.storyteller.photoshelf")
         );
         // During uninstall, managed_elsewhere returns None so it can be removed
         assert_eq!(managed_elsewhere_with(app, &flatpark_installed, true, |_| None), None);
@@ -4244,8 +3957,8 @@ mod tests {
         let former_installed = Installed {
             version: version::parse("0.19.0"),
             source: InstallSource::Flatpak,
-            location: "ai.storyteller.photocraft-old".into(),
-            package: Some("ai.storyteller.photocraft-old".into()),
+            location: "ai.storyteller.photoshelf-old".into(),
+            package: Some("ai.storyteller.photoshelf-old".into()),
             externally_managed: true,
             origin: Some("flatpark".into()),
             installation: Some("system".into()),
@@ -4253,16 +3966,16 @@ mod tests {
         let hint_former = managed_elsewhere_with(app, &former_installed, false, |_| None);
         assert_eq!(
             hint_former.as_deref(),
-            Some("PhotoCraft was installed from a Flatpak repository. Update it with flatpak update --system ai.storyteller.photocraft-old")
+            Some("PhotoShelf was installed from a Flatpak repository. Update it with flatpak update --system ai.storyteller.photoshelf-old")
         );
 
         let bundle_installed = Installed {
             version: version::parse("0.19.0"),
             source: InstallSource::Flatpak,
-            location: "ai.storyteller.photocraft".into(),
-            package: Some("ai.storyteller.photocraft".into()),
+            location: "ai.storyteller.photoshelf".into(),
+            package: Some("ai.storyteller.photoshelf".into()),
             externally_managed: false,
-            origin: Some("photocraft-origin".into()),
+            origin: Some("photoshelf-origin".into()),
             installation: Some("user".into()),
         };
         assert!(!bundle_installed.is_externally_managed());
@@ -4273,16 +3986,16 @@ mod tests {
     #[test]
     #[cfg(target_os = "linux")]
     fn update_flatpak_app_respects_cancellation() {
-        let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("photoshelf").unwrap();
         let stop = Stop::default();
         stop.cancel();
         let mut phase = |_| ();
-        assert_eq!(linux::update_flatpak_app(app, "ai.storyteller.photocraft", Some("user"), None, &stop, &mut phase), Err(CANCELLED.into()));
+        assert_eq!(linux::update_flatpak_app(app, "ai.storyteller.photoshelf", Some("user"), None, &stop, &mut phase), Err(CANCELLED.into()));
     }
 
     #[test]
     fn unavailable_arch_package_not_selected_for_new_install() {
-        let app = lantern_core::LanternApp::by_id("filmcraft").unwrap();
+        let app = lantern_core::LanternApp::by_id("filmshelf").unwrap();
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[], true), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[], false), Vec::<PackageKind>::new());
         assert_eq!(choose_kinds_with(app, None, None, &[PackageKind::ArchPkg], &[PackageKind::ArchPkg], false), vec![PackageKind::ArchPkg]);
@@ -4297,9 +4010,9 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = LanternApp::by_id("photocraft").unwrap();
-        let chosen = Asset { name: "photocraft-0.4.0-windows-x86_64.msi".into(), size: 4, ..Asset::default() };
-        let installed = Asset { name: "photocraft-0.5.0-windows-x86_64.msi".into(), size: 5, ..Asset::default() };
+        let app = LanternApp::by_id("photoshelf").unwrap();
+        let chosen = Asset { name: "photoshelf-0.4.0-windows-x86_64.msi".into(), size: 4, ..Asset::default() };
+        let installed = Asset { name: "photoshelf-0.5.0-windows-x86_64.msi".into(), size: 5, ..Asset::default() };
         let previous = Release::default();
         let stop = Stop::default();
         let mut job = Job {
@@ -4338,13 +4051,13 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let release = Release { version: version::parse("0.4.0"), tag: "v0.4.0".into(), ..Release::default() };
-        let asset = Asset { name: "photocraft-0.4.0-linux-x86_64.AppImage".into(), ..Asset::default() };
+        let asset = Asset { name: "photoshelf-0.4.0-linux-x86_64.AppImage".into(), ..Asset::default() };
         let installed = Installed {
             version: version::parse("0.5.0"),
             source: InstallSource::Launcher,
-            location: dir.path().join("PhotoCraft.AppImage").display().to_string(),
+            location: dir.path().join("PhotoShelf.AppImage").display().to_string(),
             package: None,
             externally_managed: false,
             origin: None,
@@ -4378,11 +4091,11 @@ mod tests {
         let http = Http::new().unwrap();
         let phase = &mut |_| ();
         let locations = InstallLocations::default();
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let release = Release { version: version::parse("99.0.0"), tag: "v99.0.0".into(), ..Release::default() };
         let asset = Asset {
-            name: "photocraft-0.4.0-linux-x86_64.AppImage".into(),
-            url: "https://github.com/storytold/photocraft/releases/download/v0.4.0/photocraft-0.4.0-linux-x86_64.AppImage".into(),
+            name: "photoshelf-0.4.0-linux-x86_64.AppImage".into(),
+            url: "https://github.com/storytold/photoshelf/releases/download/v0.4.0/photoshelf-0.4.0-linux-x86_64.AppImage".into(),
             ..Asset::default()
         };
         let stop = Stop::default();
@@ -4405,24 +4118,24 @@ mod tests {
 
         // A matching artifact passes the guard (it fails later for unrelated reasons, not the bind).
         let good = Asset {
-            name: "photocraft-99.0.0-linux-x86_64.AppImage".into(),
-            url: "https://github.com/storytold/photocraft/releases/download/v99.0.0/photocraft-99.0.0-linux-x86_64.AppImage".into(),
+            name: "photoshelf-99.0.0-linux-x86_64.AppImage".into(),
+            url: "https://github.com/storytold/photoshelf/releases/download/v99.0.0/photoshelf-99.0.0-linux-x86_64.AppImage".into(),
             ..Asset::default()
         };
         assert!(bind_artifact_version(app, &release, &good).is_ok());
 
         // URL filename mismatch is rejected (CWE-494).
         let bad_url_name = Asset {
-            name: "photocraft-99.0.0-linux-x86_64.AppImage".into(),
-            url: "https://github.com/storytold/photocraft/releases/download/v99.0.0/other.AppImage".into(),
+            name: "photoshelf-99.0.0-linux-x86_64.AppImage".into(),
+            url: "https://github.com/storytold/photoshelf/releases/download/v99.0.0/other.AppImage".into(),
             ..Asset::default()
         };
         assert!(bind_artifact_version(app, &release, &bad_url_name).is_err());
 
         // URL tag mismatch is rejected.
         let bad_tag = Asset {
-            name: "photocraft-99.0.0-linux-x86_64.AppImage".into(),
-            url: "https://github.com/storytold/photocraft/releases/download/unparsed_tag/photocraft-99.0.0-linux-x86_64.AppImage".into(),
+            name: "photoshelf-99.0.0-linux-x86_64.AppImage".into(),
+            url: "https://github.com/storytold/photoshelf/releases/download/unparsed_tag/photoshelf-99.0.0-linux-x86_64.AppImage".into(),
             ..Asset::default()
         };
         assert!(bind_artifact_version(app, &release, &bad_tag).is_err());
@@ -4481,37 +4194,37 @@ mod tests {
         use super::*;
         use lantern_core::catalog::SUITE_TEAM_ID as TEAM_ID;
 
-        fn photocraft() -> &'static LanternApp {
-            SUITE.iter().find(|a| a.id == "photocraft").unwrap()
+        fn photoshelf() -> &'static LanternApp {
+            SUITE.iter().find(|a| a.id == "photoshelf").unwrap()
         }
 
-        /// A minimal `PhotoCraft.app` at `dir`, reporting `version`.
+        /// A minimal `PhotoShelf.app` at `dir`, reporting `version`.
         fn bundle(dir: &Path, version: &str) -> PathBuf {
-            let app = dir.join("PhotoCraft.app");
+            let app = dir.join("PhotoShelf.app");
             let contents = app.join("Contents");
             std::fs::create_dir_all(contents.join("MacOS")).unwrap();
             std::fs::write(
                 contents.join("Info.plist"),
                 format!(
                     "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\
-                     <key>CFBundleIdentifier</key><string>ai.storyteller.photocraft</string>\
-                     <key>CFBundleExecutable</key><string>PhotoCraft</string>\
+                     <key>CFBundleIdentifier</key><string>ai.storyteller.photoshelf</string>\
+                     <key>CFBundleExecutable</key><string>PhotoShelf</string>\
                      <key>CFBundleShortVersionString</key><string>{version}</string></dict></plist>"
                 ),
             )
             .unwrap();
-            std::fs::write(contents.join("MacOS/PhotoCraft"), version).unwrap();
+            std::fs::write(contents.join("MacOS/PhotoShelf"), version).unwrap();
             app
         }
 
-        /// A release-style disk image holding a `PhotoCraft.app` that reports `version`. The
+        /// A release-style disk image holding a `PhotoShelf.app` that reports `version`. The
         /// disk-image helper turns requests away while it is busy (`attach` retries for the same
         /// reason), so `hdiutil create` is tried a few times, and what it said is kept for the
         /// failure message.
         fn dmg(dir: &Path, version: &str) -> PathBuf {
             let src = dir.join(format!("src-{version}"));
             bundle(&src, version);
-            let dmg = dir.join(format!("photocraft-{version}-macos-universal.dmg"));
+            let dmg = dir.join(format!("photoshelf-{version}-macos-universal.dmg"));
             let _one_at_a_time = super::macos::DISK_IMAGES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let mut said = String::new();
             for attempt in 0..5u64 {
@@ -4520,7 +4233,7 @@ mod tests {
                     let _ = std::fs::remove_file(&dmg);
                 }
                 let output = std::process::Command::new("hdiutil")
-                    .args(["create", "-quiet", "-format", "UDZO", "-volname", "PhotoCraft", "-srcfolder"])
+                    .args(["create", "-quiet", "-format", "UDZO", "-volname", "PhotoShelf", "-srcfolder"])
                     .arg(&src)
                     .arg(&dmg)
                     .output()
@@ -4536,30 +4249,30 @@ mod tests {
         #[test]
         fn custom_bundles_are_detected_and_updates_stay_in_their_actual_location() {
             let dir = tempfile::tempdir().unwrap();
-            let apps = dir.path().join("Craft Apps");
+            let apps = dir.path().join("Shelf Apps");
             std::fs::create_dir(&apps).unwrap();
             let paths = Paths::under(dir.path());
             let image = dmg(dir.path(), "0.6.0");
             let expect = Expect { team: None, version: None };
-            let placed = install_dmg(photocraft(), &image, None, Some(&apps), None, &paths, &expect).unwrap();
-            assert_eq!(placed, apps.join("PhotoCraft.app"));
+            let placed = install_dmg(photoshelf(), &image, None, Some(&apps), None, &paths, &expect).unwrap();
+            assert_eq!(placed, apps.join("PhotoShelf.app"));
             let mut manifest = crate::manifest::Manifest::default();
-            manifest.apps.insert("photocraft".into(), record("0.6.0", PackageKind::Dmg, placed.clone(), vec![], false));
-            let existing = crate::detect::detect(photocraft(), &manifest, &crate::detect::Snapshot::default()).unwrap();
+            manifest.apps.insert("photoshelf".into(), record("0.6.0", PackageKind::Dmg, placed.clone(), vec![], false));
+            let existing = crate::detect::detect(photoshelf(), &manifest, &crate::detect::Snapshot::default()).unwrap();
             assert_eq!(existing.source, InstallSource::MacApp);
             assert_eq!(existing.location, placed.display().to_string());
             assert_eq!(existing.version.unwrap().to_string(), "0.6.0");
-            let existing = crate::detect::detect(photocraft(), &manifest, &crate::detect::Snapshot::default()).unwrap();
+            let existing = crate::detect::detect(photoshelf(), &manifest, &crate::detect::Snapshot::default()).unwrap();
             let new_default = dir.path().join("Other Apps");
             std::fs::create_dir(&new_default).unwrap();
             let update = dmg(dir.path(), "0.7.0");
-            assert_eq!(install_dmg(photocraft(), &update, Some(&existing), Some(&new_default), None, &paths, &expect).unwrap(), placed);
-            assert!(!new_default.join("PhotoCraft.app").exists());
-            let detected = crate::detect::detect(photocraft(), &manifest, &crate::detect::Snapshot::default()).unwrap();
+            assert_eq!(install_dmg(photoshelf(), &update, Some(&existing), Some(&new_default), None, &paths, &expect).unwrap(), placed);
+            assert!(!new_default.join("PhotoShelf.app").exists());
+            let detected = crate::detect::detect(photoshelf(), &manifest, &crate::detect::Snapshot::default()).unwrap();
             assert_eq!(detected.version.unwrap().to_string(), "0.7.0");
             std::fs::write(placed.join("Contents/Info.plist"), "invalid").unwrap();
             assert_ne!(
-                crate::detect::detect(photocraft(), &manifest, &crate::detect::Snapshot::default()).map(|i| i.source),
+                crate::detect::detect(photoshelf(), &manifest, &crate::detect::Snapshot::default()).map(|i| i.source),
                 Some(InstallSource::Launcher)
             );
         }
@@ -4569,19 +4282,19 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let placed = bundle(dir.path(), "0.5.0");
             let plist = placed.join("Contents/Info.plist");
-            let unrelated = std::fs::read_to_string(&plist).unwrap().replace("ai.storyteller.photocraft", "com.example.other");
+            let unrelated = std::fs::read_to_string(&plist).unwrap().replace("ai.storyteller.photoshelf", "com.example.other");
             std::fs::write(&plist, &unrelated).unwrap();
             let image = dmg(dir.path(), "0.6.0");
             let result =
-                install_dmg(photocraft(), &image, None, Some(dir.path()), None, &Paths::under(dir.path()), &Expect { team: None, version: None });
+                install_dmg(photoshelf(), &image, None, Some(dir.path()), None, &Paths::under(dir.path()), &Expect { team: None, version: None });
             assert!(result.unwrap_err().contains("already exists"));
             assert_eq!(std::fs::read_to_string(&plist).unwrap(), unrelated);
-            assert_eq!(std::fs::read(placed.join("Contents/MacOS/PhotoCraft")).unwrap(), b"0.5.0");
+            assert_eq!(std::fs::read(placed.join("Contents/MacOS/PhotoShelf")).unwrap(), b"0.5.0");
 
             // Approval for a different path does not authorize overwriting `placed`.
             let other = dir.path().join("Other.app");
             let refused = install_dmg(
-                photocraft(),
+                photoshelf(),
                 &image,
                 None,
                 Some(dir.path()),
@@ -4627,19 +4340,19 @@ mod tests {
             let image = dmg(dir.path(), "0.6.0");
 
             for (release, ok) in [("0.6.0", true), ("0.7.0", false), ("0.6.0-rc.1", true), ("0.5.0", false)] {
-                std::fs::write(current.join("Contents/MacOS/PhotoCraft"), "0.5.0").unwrap();
+                std::fs::write(current.join("Contents/MacOS/PhotoShelf"), "0.5.0").unwrap();
                 let want = version::parse(release).unwrap();
                 let expect = Expect { team: None, version: Some(&want) };
-                let result = install_dmg(photocraft(), &image, Some(&existing), None, None, &paths, &expect);
+                let result = install_dmg(photoshelf(), &image, Some(&existing), None, None, &paths, &expect);
                 assert_eq!(result.is_ok(), ok, "release {release}: {result:?}");
-                let now = std::fs::read_to_string(current.join("Contents/MacOS/PhotoCraft")).unwrap();
+                let now = std::fs::read_to_string(current.join("Contents/MacOS/PhotoShelf")).unwrap();
                 assert_eq!(now, if ok { "0.6.0" } else { "0.5.0" }, "release {release}");
                 if !ok {
                     assert_eq!(result, Err(format!("the app inside isn't version {release}, so it wasn't installed")));
                 }
                 assert_eq!(
                     std::fs::read_dir(&apps).unwrap().map(|e| e.unwrap().file_name()).collect::<Vec<_>>(),
-                    [std::ffi::OsString::from("PhotoCraft.app")]
+                    [std::ffi::OsString::from("PhotoShelf.app")]
                 );
             }
 
@@ -4647,7 +4360,7 @@ mod tests {
             let rc = dmg(dir.path(), "0.8.0-rc.2");
             let want = version::parse("0.8.0-rc.1").unwrap();
             let expect = Expect { team: None, version: Some(&want) };
-            assert!(install_dmg(photocraft(), &rc, Some(&existing), None, None, &paths, &expect).is_err());
+            assert!(install_dmg(photoshelf(), &rc, Some(&existing), None, None, &paths, &expect).is_err());
         }
 
         #[test]
@@ -4668,158 +4381,22 @@ mod tests {
             let release = Release { tag: "v0.6.0".into(), version: version::parse("0.6.0"), ..Release::default() };
 
             let result =
-                install_dmg(photocraft(), &image, Some(&existing), None, None, &Paths::under(dir.path()), &Expect::release(photocraft(), &release));
+                install_dmg(photoshelf(), &image, Some(&existing), None, None, &Paths::under(dir.path()), &Expect::release(photoshelf(), &release));
             assert!(result.unwrap_err().contains("macOS verification did not succeed (signature integrity"));
-            assert_eq!(std::fs::read_to_string(current.join("Contents/MacOS/PhotoCraft")).unwrap(), "0.5.0");
+            assert_eq!(std::fs::read_to_string(current.join("Contents/MacOS/PhotoShelf")).unwrap(), "0.5.0");
             assert_eq!(
                 std::fs::read_dir(&apps).unwrap().map(|e| e.unwrap().file_name()).collect::<Vec<_>>(),
-                [std::ffi::OsString::from("PhotoCraft.app")]
+                [std::ffi::OsString::from("PhotoShelf.app")]
             );
         }
 
-        /// A real release passes. Run with `CRAFT_APP=/path/to/PhotoCraft.app cargo test -p
-        /// lantern-native -- --ignored a_real_craft_app`.
+        /// A real release passes. Run with `SHELF_APP=/path/to/PhotoShelf.app cargo test -p
+        /// lantern-native -- --ignored a_real_shelf_app`.
         #[test]
-        #[ignore = "needs a Craft App from a real release"]
-        fn a_real_craft_app_carries_the_teams_signature() {
-            let app = std::env::var("CRAFT_APP").expect("set CRAFT_APP to a Craft App bundle");
+        #[ignore = "needs a Shelf App from a real release"]
+        fn a_real_shelf_app_carries_the_teams_signature() {
+            let app = std::env::var("SHELF_APP").expect("set SHELF_APP to a Shelf App bundle");
             assert!(signed_by(Path::new(&app), TEAM_ID), "{app} isn't signed by {TEAM_ID}");
         }
-    }
-}
-
-#[cfg(all(test, target_os = "linux"))]
-mod shared_selection_cleanup_tests {
-    use super::*;
-    #[test]
-    fn shared_selection_success_retires_the_download_not_the_private_verified_snapshot() {
-        let temp = tempfile::tempdir().unwrap();
-        let download = temp.path().join("owned-download.tar.gz");
-        let snapshot = temp.path().join("verified-snapshot.tar.gz");
-        let unrelated = temp.path().join("unrelated");
-        for (path, bytes) in
-            [(&download, b"mutable downloaded bytes".as_slice()), (&snapshot, b"verified snapshot bytes"), (&unrelated, b"unrelated user bytes")]
-        {
-            std::fs::write(path, bytes).unwrap();
-        }
-        let record = Record {
-            version: "1.0.0-nightly.1".into(),
-            kind: PackageKind::TarGz,
-            path: temp.path().join("installed"),
-            installed_at: 1,
-            files: Vec::new(),
-            needs_root: false,
-        };
-        let result = complete_nightly_install(&download, Some(&snapshot), |selected| {
-            assert_eq!(selected, snapshot);
-            assert_eq!(std::fs::read(selected).unwrap(), b"verified snapshot bytes");
-            Ok(record.clone())
-        })
-        .unwrap();
-        assert_eq!(result, Some(record));
-        assert!(!download.exists(), "successful completion must remove the owned mutable download");
-        assert_eq!(
-            std::fs::read(&snapshot).unwrap(),
-            b"verified snapshot bytes",
-            "the private snapshot stays owned by its authenticated-archive guard"
-        );
-        assert_eq!(std::fs::read(&unrelated).unwrap(), b"unrelated user bytes");
-        std::fs::write(&download, b"keep failed download").unwrap();
-        assert!(complete_nightly_install(&download, Some(&snapshot), |_| Err("cancelled or failed".into())).is_err());
-        assert_eq!(std::fs::read(&download).unwrap(), b"keep failed download");
-    }
-
-    #[test]
-    fn nightly_package_record_builds_expected_records_for_flatpak_and_system_packages() {
-        let adapter = crate::nightly_profile::Adapter::PhotoCraftLinuxV1;
-        let version = "1.0.0-nightly.20261120.1.1.gabcdefabcdef";
-        let fp = nightly_package_record(adapter, PackageKind::Flatpak, version).unwrap();
-        assert_eq!(fp.kind, PackageKind::Flatpak);
-        assert_eq!(fp.path, PathBuf::from("ai.storyteller.photocraft.nightly"));
-        assert!(!fp.needs_root);
-        assert!(fp.files.is_empty());
-        for kind in [PackageKind::Deb, PackageKind::Rpm, PackageKind::ArchPkg] {
-            let rec = nightly_package_record(adapter, kind, version).unwrap();
-            assert_eq!(rec.kind, kind);
-            assert_eq!(rec.path, PathBuf::from("/usr/bin/photocraft-nightly"));
-            assert!(rec.needs_root);
-            assert!(rec.files.is_empty());
-        }
-        assert!(nightly_package_record(adapter, PackageKind::TarGz, version).is_none());
-        assert!(nightly_package_record(adapter, PackageKind::AppImage, version).is_none());
-    }
-
-    #[test]
-    fn pacman_effective_policy_is_fail_closed() {
-        assert!(pacman_policy_requires_local_sig(""));
-        assert!(pacman_policy_requires_local_sig("Required DatabaseOptional"));
-        assert!(pacman_policy_requires_local_sig("PackageRequired"));
-        assert!(!pacman_policy_requires_local_sig("Optional"));
-        assert!(!pacman_policy_requires_local_sig("Required PackageOptional"));
-        assert!(pacman_policy_requires_local_sig("unknown"));
-    }
-
-    #[test]
-    fn install_linux_nightly_package_persists_pending_op_on_commit_failure_and_clears_on_success() {
-        let temp = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
-        let adapter = crate::nightly_profile::Adapter::PhotoCraftLinuxV1;
-        let version = "1.0.0-nightly.20261120.1.1.gabcdefabcdef";
-
-        let err = install_linux_nightly_package_with(
-            adapter,
-            PackageKind::Flatpak,
-            version,
-            None,
-            &paths,
-            &mut || panic!("unowned package must not be replaced"),
-            &mut |_| Ok(()),
-            &mut |_| crate::nightly::HostPackagePresence::Present,
-        )
-        .unwrap_err();
-        assert!(err.contains("without a launcher record"));
-        assert!(crate::nightly::load_pending_package_op(&paths, adapter).unwrap().is_none());
-
-        // Failed fresh install with confirmed Absent clears the pending op.
-        let err = install_linux_nightly_package_with(
-            adapter,
-            PackageKind::Flatpak,
-            version,
-            None,
-            &paths,
-            &mut || Err("cancelled".into()),
-            &mut |_| Ok(()),
-            &mut |_| crate::nightly::HostPackagePresence::Absent,
-        )
-        .unwrap_err();
-        assert_eq!(err, "cancelled");
-        assert!(crate::nightly::load_pending_package_op(&paths, adapter).unwrap().is_none());
-
-        // Succeeded host install followed by failed commit retains the pending op for reconciliation.
-        let err = install_linux_nightly_package_with(
-            adapter,
-            PackageKind::Flatpak,
-            version,
-            None,
-            &paths,
-            &mut || Ok(()),
-            &mut |_| Err("consent turned off".into()),
-            &mut |_| crate::nightly::HostPackagePresence::Absent,
-        )
-        .unwrap_err();
-        assert_eq!(err, "consent turned off");
-        assert!(matches!(
-            crate::nightly::load_pending_package_op(&paths, adapter).unwrap(),
-            Some(crate::nightly::PendingPackageOp::Install { previous: None, .. })
-        ));
-
-        // Successful install + commit clears the pending op.
-        let rec =
-            install_linux_nightly_package_with(adapter, PackageKind::Flatpak, version, None, &paths, &mut || Ok(()), &mut |_| Ok(()), &mut |_| {
-                crate::nightly::HostPackagePresence::Absent
-            })
-            .unwrap();
-        assert_eq!(rec.kind, PackageKind::Flatpak);
-        assert!(crate::nightly::load_pending_package_op(&paths, adapter).unwrap().is_none());
     }
 }

@@ -94,11 +94,15 @@ fn fetch_pair(agent: &ureq::Agent) -> Result<SignedPair, String> {
 
 pub fn load_once(http: Option<&Http>, paths: &Paths) {
     LOADED.call_once(|| {
-        let cache = paths.feed_cache().with_file_name(format!("lantern-{CHANNEL}-catalog.json"));
+        let cache = paths.feed_cache().with_file_name(format!("lantern-{CHANNEL}-apps.json"));
+        // Earlier releases cached another catalog here. Its sequence numbers belong to that file, so
+        // it is only read for the identities of apps that have since left the catalog.
+        let earlier = paths.feed_cache().with_file_name(format!("lantern-{CHANNEL}-catalog.json"));
         let agent = http.map(|_| fetcher());
         let remote = agent.as_ref().map(fetch_pair);
         let result = select_and_cache(&cache, remote);
-        let Some(catalog) = result else { return };
+        let Some(mut catalog) = result else { return };
+        retain_earlier(&mut catalog, &earlier, still_installed);
         let mut icons = HashMap::new();
         let mut network_available = true;
         for (id, url, digest) in catalog.icons() {
@@ -109,8 +113,20 @@ pub fn load_once(http: Option<&Http>, paths: &Paths) {
                 icons.insert(id.to_string(), icon);
             }
         }
+        // Unit tests run against the fixture apps; a snapshot is process-wide and would replace them.
+        #[cfg(not(test))]
         catalog.activate(icons);
+        #[cfg(test)]
+        drop((catalog, icons));
     });
+}
+
+fn retain_earlier(catalog: &mut VerifiedCatalog, earlier: &Path, installed: impl Fn(&lantern_core::hosted_catalog::CommunityInstall) -> bool) {
+    let Ok((latest, archived)) = Saved::open(earlier).and_then(|saved| saved.verified()) else { return };
+    catalog.retain_retired(&latest, &installed);
+    for prior in &archived {
+        catalog.retain_retired(prior, &installed);
+    }
 }
 
 fn select_and_cache(cache: &Path, remote: Option<Result<SignedPair, String>>) -> Option<VerifiedCatalog> {
@@ -275,35 +291,7 @@ mod tests {
         saved.latest.catalog.push('\n');
         write_atomic(&cache, &serde_json::to_vec(&saved).unwrap()).unwrap();
         assert!(Saved::open(&cache).unwrap().verified().is_err());
-        assert_eq!(select_and_cache(&cache, None).unwrap().icons().count(), 9);
-    }
-
-    #[test]
-    fn published_test_catalog_persists_and_cannot_be_rolled_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let cache = dir.path().join("catalog.json");
-        let published = SignedPair {
-            catalog: include_str!("../../core/tests/fixtures/hosted-catalog.toml").into(),
-            signature: include_str!("../../core/tests/fixtures/hosted-catalog.toml.sig").into(),
-        };
-        let accepted = select_and_cache(&cache, Some(Ok(published))).unwrap();
-        if CHANNEL == "stable" {
-            assert_eq!(accepted.icons().count(), 9);
-            assert!(!cache.exists());
-            return;
-        }
-        assert_eq!(accepted.icons().count(), 10);
-        assert_eq!(select_and_cache(&cache, None).unwrap().digest(), accepted.digest());
-
-        let original_cache = std::fs::read(&cache).unwrap();
-        let older = SignedPair {
-            catalog: std::str::from_utf8(BUILD_CATALOG_TOML).unwrap().into(),
-            signature: std::str::from_utf8(BUILD_CATALOG_SIG).unwrap().into(),
-        };
-        assert!(older.verify().unwrap().sequence() < accepted.sequence());
-        let after_rollback = select_and_cache(&cache, Some(Ok(older))).unwrap();
-        assert_eq!(after_rollback.digest(), accepted.digest());
-        assert_eq!(std::fs::read(&cache).unwrap(), original_cache);
+        assert_eq!(select_and_cache(&cache, None).unwrap().digest(), digest);
     }
 
     #[test]

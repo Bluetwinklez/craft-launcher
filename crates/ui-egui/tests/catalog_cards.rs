@@ -30,15 +30,14 @@ impl Host for NoHost {}
 
 fn check_cards(expected: &[&str]) {
     let settings = Settings { view: ViewMode::Grid, language: "en".into(), notify: false, ..Settings::default() };
-    let mut harness =
-        Harness::builder().with_context_setup(lantern_ui_egui::framework::install_headless).with_size(egui::vec2(1440.0, 1200.0)).build_ui_state(
-            move |ui, state: &mut Option<LauncherUi>| {
-                let launcher = state.get_or_insert_with(|| LauncherUi::new(ui.ctx(), Box::new(OfflineBackend), settings.clone()));
-                launcher.logic(ui.ctx(), &mut NoHost);
-                launcher.ui(ui, &mut NoHost);
-            },
-            None,
-        );
+    let mut harness = Harness::builder().with_size(egui::vec2(1440.0, 1200.0)).build_ui_state(
+        move |ui, state: &mut Option<LauncherUi>| {
+            let launcher = state.get_or_insert_with(|| LauncherUi::new(ui.ctx(), Box::new(OfflineBackend), settings.clone()));
+            launcher.logic(ui.ctx(), &mut NoHost);
+            launcher.ui(ui, &mut NoHost);
+        },
+        None,
+    );
     harness.run_steps(8);
 
     let count = harness
@@ -57,15 +56,9 @@ fn check_cards(expected: &[&str]) {
 
 #[test]
 fn windows_grid_shows_the_signed_catalog() {
-    let official = ["PdfCraft", "WordCraft", "GridCraft", "DeckCraft", "DesignCraft", "FilmCraft", "PhotoCraft", "VectorCraft", "FigCraft"];
-    check_cards(&official);
-    if lantern_core::hosted_catalog::CHANNEL == "test" {
-        let bytes = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml");
-        let sig = include_bytes!("../../core/tests/fixtures/hosted-catalog.toml.sig");
-        let catalog = lantern_core::hosted_catalog::VerifiedCatalog::verify(bytes, sig).unwrap();
-        catalog.activate(Default::default());
-        let mut expected = official.to_vec();
-        expected.push("Lantern Test App");
-        check_cards(&expected);
-    }
+    use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, VerifiedCatalog};
+    VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap().activate(Default::default());
+    let names: Vec<&str> = lantern_core::hosted_catalog::apps().iter().map(|app| app.name).collect();
+    assert!(!names.is_empty());
+    check_cards(&names);
 }

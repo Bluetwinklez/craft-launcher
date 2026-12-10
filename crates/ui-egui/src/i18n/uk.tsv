@@ -1,4 +1,4 @@
-# Ukrainian (uk) catalog for ArtCraft Launcher.
+# Ukrainian (uk) catalog for Lantern.
 # Format: context<TAB>source<TAB>translation
 # Empty context = plain UI string (tl!, t).
 # @id = command-id keyed (tr_id).
@@ -6,23 +6,17 @@
 # @msg = status/error message template (message, msg).
 # Other context = disambiguation for tr_ctx.
 #
-# Clean-room: written from the meaning of ArtCraft Launcher's English labels in clear,
+# Clean-room: written from the meaning of Lantern's English labels in clear,
 # idiomatic Ukrainian for users of creative software.
 #
 # Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "ArtCraft Launcher" (and its "Launcher" tag), suite
-# name "Craft App Suite",
-# app names (PhotoCraft, LightCraft, FilmCraft, DesignCraft, VectorCraft, PdfCraft, EffectCraft,
-# WordCraft, DeckCraft, GridCraft, CADCraft, SoundCraft, FigCraft, Craft Anything, TextureCraft,
-# MaterialCraft, SolidCraft), "GitHub" and "Discord".
+# Product names ("Lantern", "GitHub") stay in English.
 # Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
 # Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
 # {what}, {unit}, {real}, {e} must appear in translation.
 
 	Launcher	Launcher
-	Craft App Suite	Craft App Suite
 	by {name}	від {name}
-	Open Source Tools for Creatives, Makers, and Builders	Відкриті інструменти для творців, мейкерів і розробників
 	Settings	Налаштування
 	Check for updates	Перевірити оновлення
 	Grid	Сітка
@@ -39,11 +33,9 @@
 	Status	Статус
 	Installed version	Встановлена версія
 	Latest version	Остання версія
-	Newest release	Найновіший випуск
 	Discord	Discord
 	GitHub	GitHub
 	Website	Вебсайт
-	Classic apps	Класичні застосунки
 	New apps	Нові застосунки
 	NEW	НОВЕ
 	Install	Встановити
@@ -105,7 +97,6 @@
 	Installing on Linux	Встановлення в Linux
 	Installing on Windows	Встановлення у Windows
 	Install new apps as	Встановлювати нові застосунки як
-	System package (recommended)	Системний пакет (рекомендовано)
 	Updates always use the format an app was installed with.	Оновлення завжди використовують формат, у якому застосунок було встановлено.
 	Running in the background	Робота у фоновому режимі
 	Keep running in the tray when the window is closed	Продовжувати роботу в треї після закриття вікна
@@ -132,10 +123,6 @@
 	{month} {day}, {year}	{day} {month} {year}
 
 	Automatically	Автоматично
-	Every Craft app	Усі застосунки Craft
-	Apps on this computer	Застосунки на цьому комп’ютері
-	Installed apps with a newer version	Встановлені застосунки з новішою версією
-	Apps you can install	Застосунки, які можна встановити
 	Hide App	Сховати застосунок
 	Unhide App	Показати застосунок
 	Hidden Apps	Сховані застосунки
@@ -150,7 +137,6 @@
 	Move down	Нижче
 	Checked {ago} · using {sources}	Перевірено {ago} · джерела: {sources}
 	{a} and {b}	{a} і {b}
-	Join the Discord	Приєднатися до Discord
 	Learn more	Докладніше
 	Minimize	Згорнути
 	Maximize	Розгорнути
@@ -160,7 +146,6 @@
 	Open link	Відкрити посилання
 	Update	Оновити
 	{name} icon	Значок {name}
-	Loading Lantern…	Завантаження Lantern…
 	Cancel update	Скасувати оновлення
 	Stop waiting; the update can be started again later	Припинити чекати; оновлення можна буде запустити знову пізніше
 	Download again	Завантажити ще раз
@@ -186,24 +171,6 @@
 	Tarball (.tar.gz)	Архів (.tar.gz)
 
 # Contextual: each app's tagline, keyed by app id
-photocraft	Image editing	Редагування зображень
-vectorcraft	Vector illustration	Векторна іллюстрація
-filmcraft	Video editing, color and sound	Монтаж відео, корекція кольору та звук
-lightcraft	Photo library and raw development	Фототека та проявка RAW
-pdfcraft	Reading, organizing and protecting PDFs	Читання, впорядкування та захист PDF
-effectcraft	Motion graphics and visual effects	Моушн-графіка та візуальні ефекти
-designcraft	Page layout and publishing	Верстка та публікації
-wordcraft	Writing and document design	Написання текстів та оформлення документів
-deckcraft	Presentations and slide shows	Презентації та слайд-шоу
-gridcraft	Spreadsheets and data	Електронні таблиці та дані
-craft-anything	Find out how any software works, then craft your own	Дізнайтеся, як працює будь-яка програма, і створіть свою
-solidcraft	Parametric 3D CAD	Параметричний 3D CAD
-mailcraft	Mail, calendar and contacts	Пошта, календар і контакти
-notecraft	Notes, notebooks and canvas pages	Нотатки, записники та сторінки-полотна
-cadcraft	Computer-aided design and drafting	Комп’ютерне проєктування та креслення
-soundcraft	Recording, editing and mixing audio	Запис, редагування та зведення звуку
-loopcraft	Pattern-based music workstation	Музична робоча станція на основі патернів
-figcraft	Interface design and prototyping	Дизайн інтерфейсів та прототипування
 
 # Contextual: month abbreviations for date rendering
 month	Jan	січ.
@@ -221,9 +188,6 @@ month	Dec	груд.
 	Not checked yet	Ще не перевірено
 	Next GitHub check at {time}	Наступна перевірка GitHub о {time}
 	Next check at {time}	Наступна перевірка о {time}
-	Installing for {platform}	Встановлення для {platform}
-	Downloads for {platform}	Завантаження для {platform}
-	No downloads for this system	Немає завантажень для цієї системи
 	Couldn't open {name}: {e}	Не вдалося відкрити {name}: {e}
 	Download cancelled	Завантаження скасовано
 	Available to install	Доступно для встановлення
@@ -249,8 +213,6 @@ month	Dec	груд.
 	Released	Випущено
 	Auto	Авто
 	Language	Мова
-	Ascending	За зростанням
-	Descending	За спаданням
 	Click to reverse the order	Натисніть, щоб змінити порядок
 	Click to sort by this column	Натисніть, щоб сортувати за цією колонкою
 	{done} of {total}	{done} із {total}
@@ -265,10 +227,6 @@ month	Dec	груд.
 	GitHub repository	Репозиторій GitHub
 	Update 1 app	Оновити 1 застосунок
 	Update all ({count})	Оновити всі ({count})
-	⊞  Grid	⊞  Сітка
-	☰  Table	☰  Таблиця
-	🔍  Search apps	🔍  Пошук застосунків
-	{name} {version}	{name} {version}
 	Match system	Як у системі
 	Dark	Темна
 	Light	Світла
@@ -371,14 +329,7 @@ filter	Installed	Встановлені
 	Version	Версія
 	Platforms	Платформи
 	Releases	Випуски
-	Enlarge picture	Збільшити зображення
-	Click to enlarge	Натисніть, щоб збільшити
-	Previous picture (←)	Попереднє зображення (←)
-	Next picture (→)	Наступне зображення (→)
-	Loading pictures…	Завантаження зображень…
-	Pictures couldn't be loaded. Reopen this page to try again.	Не вдалося завантажити зображення. Відкрийте цю сторінку ще раз.
 @plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} оновлення|Lantern · {n} оновлення|Lantern · {n} оновлень
-	Download size: {size}	Розмір завантаження: {size}
 	Install folder	Папка встановлення
 	Default install folder	Папка встановлення за замовчуванням
 	System default	Системне значення за замовчуванням
@@ -419,27 +370,6 @@ filter	Installed	Встановлені
 	Older launcher versions require a manual reinstall.	Для повернення до старішої версії лаунчера потрібне ручне перевстановлення.
 	Your files may not open in older versions.	У старіших версіях ваші файли можуть не відкритися.
 	Enable automatic installs in Settings to follow new nightly builds.	Щоб отримувати нові нічні збірки, увімкніть автоматичне встановлення в налаштуваннях.
-texturecraft	3D texture painting	Малювання 3D-текстур
-texturecraft	Paint materials on 3D models and export textures.	Малюйте матеріали на 3D-моделях і експортуйте текстури.
-texturecraft	Materials	Матеріали
-texturecraft	Mesh maps	Карти сітки
-texturecraft	Bake mesh maps and use smart materials.	Запікайте карти сітки та використовуйте розумні матеріали.
-texturecraft	Paint textures on 3D models.	Малюйте текстури на 3D-моделях.
-materialcraft	Procedural material design	Процедурний дизайн матеріалів
-materialcraft	Build materials with node graphs.	Створюйте матеріали за допомогою графів вузлів.
-materialcraft	Create tileable PBR materials and export texture maps.	Створюйте безшовні PBR-матеріали та експортуйте карти текстур.
-materialcraft	Node graphs	Графи вузлів
-materialcraft	Combine noises, patterns and filters.	Поєднуйте шуми, візерунки та фільтри.
-materialcraft	Live previews	Перегляд у реальному часі
-materialcraft	Preview materials in 2D and on 3D models.	Переглядайте матеріали у 2D та на 3D-моделях.
-	Hide community apps	Приховати застосунки спільноти
-anicraft	2D vector animation	2D-векторна анімація
-anicraft	Vector animation on a timeline you know.	Векторна анімація на звичній шкалі часу.
-anicraft	Open-source 2D vector animation, built in pure Rust.	2D-векторна анімація з відкритим кодом, написана на чистому Rust.
-anicraft	Familiar by design	Звичний інтерфейс
-anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	Сцена, інструменти, шкала часу, шари, ключові кадри, Властивості та Бібліотека розташовані там, де їх очікують аніматори, а шлейф кальки полегшує роботу з проміжними кадрами.
-anicraft	Tweens that ease	Плавні переходи
-anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	Класичні переходи з вісьмома пресетами плавності та власними кривими, а також переходи, що перетворюють один векторний контур на інший.
 
 # Agent integration and download scheduling.
 	Downloads running together share your connection, so each one is slower.	Одночасні завантаження ділять пропускну здатність з’єднання, тому кожне з них повільніше.
@@ -448,83 +378,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 	Waiting for another download…	Очікування іншого завантаження…
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	Шрифти
-	Allow font downloads	Дозволити завантаження шрифтів
-	Couldn't change the font download setting: {e}	Не вдалося змінити налаштування завантаження шрифтів: {e}
-	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	Шрифти завантажуються з їхніх джерел лише тоді, коли ви встановлюєте шрифт. Попередній перегляд шрифтів має власне налаштування нижче. Це налаштування спільне для всіх застосунків Craft.
-	Sources	Джерела
 	Apps	Застосунки
-	Fonts for every Craft app	Шрифти для всіх застосунків Craft
 # The font preview settings in Settings' Fonts box.
-	Show font previews	Показувати попередній перегляд шрифтів
-	Advanced	Додатково
-	Font preview server	Сервер попереднього перегляду шрифтів
-	Couldn't use this server: {e}	Не вдалося використати цей сервер: {e}
-	Couldn't change the font previews setting: {e}	Не вдалося змінити налаштування попереднього перегляду шрифтів: {e}
-	Set by {name} in the environment.	Задано змінною {name} у середовищі.
-	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	Невстановлені шрифти показують попередній перегляд із цього сервера, і встановлення спершу пробує його. Порожнє поле — типовий сервер.
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
-	Enable developer builds	Enable developer builds
-	Enable developer builds?	Enable developer builds?
-	Install developer build	Install developer build
-	New builds as the apps evolve. Stable copies stay separate.	New builds as the apps evolve. Stable copies stay separate.
-	No developer build is available yet.	No developer build is available yet.
-	Only this developer build will be removed. Stable copies and user data are kept.	Only this developer build will be removed. Stable copies and user data are kept.
-	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.
-	Open stable	Open stable
-	Developer Builds	Developer Builds
-	Developer Build	Developer Build
-	Developer builds are off. Installed copies and their data are kept.	Developer builds are off. Installed copies and their data are kept.
-	Developer build installation is unavailable on this platform.	Developer build installation is unavailable on this platform.
-	Show installed copy	Show installed copy
 	Stable	Stable
-	These are developer builds. They will have issues and may lose work.	These are developer builds. They will have issues and may lose work.
-	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.
-	Try nightly builds	Try nightly builds
-	Turn off developer builds	Turn off developer builds
-	Uninstall developer build	Uninstall developer build
-	Uninstall developer build?	Uninstall developer build?
-	Uninstall developer build…	Uninstall developer build…
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
-	Developer builds are off.	Developer builds are off.
-	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.
-	Installed developer build	Installed developer build
-	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Nightly builds use a separate install and settings. Stable updates stay unchanged.
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
-	Could not check for developer builds.	Could not check for developer builds.
-	No developer builds are available yet.	No developer builds are available yet.
-	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	Канал попередніх версій автоматично оновлюється щоночі найновішим кодом. У ньому можуть бути помилки, проблеми з продуктивністю та стабільністю, а також незавершені функції. Для важливої роботи користуйтеся стабільним каналом.
-	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.
-	It may have bugs, performance and stability issues, and unfinished work.	It may have bugs, performance and stability issues, and unfinished work.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
-	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	Попередні версії дають змогу раніше випробувати нові можливості, але в них будуть помилки й можлива втрата незбереженої роботи.
-	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	Вони встановлюються поруч зі стабільними застосунками та використовують власні налаштування й дані, не змінюючи ваше стабільне середовище. Завжди створюйте резервні копії важливих файлів, перш ніж відкривати їх у попередній версії: файли, збережені в новіших версіях, можуть не відкриватися у стабільних.
-	You can turn this off at any time without deleting your installed developer builds or their data.	Ви можете будь-коли вимкнути цю можливість, не видаляючи встановлені попередні версії застосунків та їхні дані.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
-	{month}/{day}/{year}	{day}.{month}.{year}
 
 # Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
 	Nightly builds	Нічні збірки
-	Discover nightly builds (Developer Builds page)	Шукати нічні збірки (сторінка Developer Builds)
-	Separate installs, settings and data. Turning this off keeps installed copies and their data.	Окремі встановлення, налаштування й дані. Після вимкнення встановлені копії та їхні дані зберігаються.
-	Developer builds aren't available on this platform yet.	Developer builds aren't available on this platform yet.
 	Betas and release candidates can replace your stable installation.	Бета-версії та кандидати на випуск можуть замінити стабільне встановлення.
 
 # Nightly status (English fallback; localization is maintained upstream).
-	Previous verified result is stale. Check again before installing.	Previous verified result is stale. Check again before installing.
-	Last verified: {ago}	Last verified: {ago}
-	Last attempt: {ago}	Last attempt: {ago}
-	Retry available in {minutes} min	Retry available in {minutes} min
 	Announcements	Оголошення
 	No announcements	Немає оголошень
 @plural	Announcements, {n} unread|Announcements, {n} unread	Оголошення, {n} непрочитане|Оголошення, {n} непрочитані|Оголошення, {n} непрочитаних
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back
@@ -533,77 +406,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 @msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.
 
 # Developer Builds card and operation feedback
-	Available · {date}	Available · {date}
-	Available: {version}	Available: {version}
-	Build details	Build details
-	Build info is outdated.	Build info is outdated.
-	Check for updates.	Check for updates.
-	Couldn’t check {app} for updates: {reason}	Couldn’t check {app} for updates: {reason}
-	Couldn’t finish installing the {app} developer build: {reason}	Couldn’t finish installing the {app} developer build: {reason}
-	Couldn’t finish uninstalling the {app} developer build: {reason}	Couldn’t finish uninstalling the {app} developer build: {reason}
-	Couldn’t open the {app} developer build: {reason}	Couldn’t open the {app} developer build: {reason}
-	Couldn’t show the {app} developer build: {reason}	Couldn’t show the {app} developer build: {reason}
-	Couldn’t verify the latest build.	Couldn’t verify the latest build.
-	Installed · {date}	Installed · {date}
-	Installed: {version}	Installed: {version}
-	Last seen	Last seen
-	Last seen · {date}	Last seen · {date}
-	Last seen: {version}	Last seen: {version}
-	No verified build information.	No verified build information.
-	Not checked yet.	Not checked yet.
-	This build can’t be installed.	This build can’t be installed.
-	Update available · {date}	Update available · {date}
-	Wait for the next check.	Wait for the next check.
-	{app} developer build: {reason}	{app} developer build: {reason}
-	Check for updates to install.	Check for updates to install.
 	Show in folder	Show in folder
-	Check details	Check details
-	Couldn’t check for developer builds.	Couldn’t check for developer builds.
-	Developer builds need attention.	Developer builds need attention.
-	No developer builds available · checked {ago}	No developer builds available · checked {ago}
-	Some apps couldn’t be checked.	Some apps couldn’t be checked.
-	Some apps still need to be checked.	Some apps still need to be checked.
-	Try checking again.	Try checking again.
-	Nightly only	Лише нічна збірка
-	Available in Developer Builds	Доступно в Developer Builds
-stencilcraft	Vinyl, stencil and laser cut studio	Студія вінілу, трафаретів і лазерного різання
 	Icon size	Розмір піктограм
 	Small	Малий
 	Medium	Середній
 	Large	Великий
-	All apps	Усі програми
-	Extensions	Розширення
-	Filter extensions	Фільтрувати розширення
-	No matching extensions	Відповідних розширень немає
 	Retry	Спробувати ще раз
-	Connection lost	З’єднання втрачено
-	Installed for the Craft apps only: the copy into the system font folder was refused	Установлено лише для застосунків Craft: копіювання до системної папки шрифтів було відхилено
-	The font is no longer installed, so it was not shared	Шрифт більше не встановлено, тому спільний доступ до нього не надано
 	Previous	Назад
 	Next	Далі
 	General	Загальні
 	Storage	Сховище
 	Overview	Огляд
 	Manage	Керування
-	Discover	Огляд
 	View	Вигляд
-	All fonts	Усі шрифти
-	Favourites	Обрані
 	Filters	Фільтри
-	Search fonts	Пошук шрифтів
 	Preview	Зразок
-	Make every pixel yours	Надайте кожному пікселю свого стилю
-	Variable fonts	Варіативні шрифти
-	No fonts found	Шрифтів не знайдено
 	Description	Опис
 	Publisher	Видавець
 	Actions	Дії
-	Search apps, fonts, extensions	Пошук програм, шрифтів і розширень
 	About this app	Про цю програму
 	Installation	Встановлення
-	Top rated	Найвищі оцінки
-	Browse by Craft app	Перегляд за програмою Craft
-	New on craft.ing	Новинки на craft.ing
 	Theme	Тема
 	Density	Щільність
 	Compact	Компактно
@@ -612,44 +434,23 @@ stencilcraft	Vinyl, stencil and laser cut studio	Студія вінілу, тр
 	Unread	Непрочитані
 	Mark all read	Позначити всі як прочитані
 	View announcement	Переглянути оголошення
-	Add a community app	Додати програму спільноти
-	Browse community projects on craft.ing.	Переглядайте проєкти спільноти на craft.ing.
-	Open Extensions	Відкрити розширення
 	Custom app icons	Власні піктограми програм
 	Change icon	Змінити піктограму
 	Set icon	Вибрати піктограму
 	Reset icon	Скинути піктограму
 	{count} downloads · {size}	Завантажень: {count} · {size}
-	All categories	Усі категорії
 	Close matches for “{query}”	Схожі результати для «{query}»
 	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ Вибір   Enter Відкрити   Esc Закрити
-	Works with	Works with
 	Mode	Mode
-	Themes and presets	Themes and presets
-	Show less	Show less
-	View all	View all
 	Update all	Оновити всі
 	Sort available: {order}	Sort available: {order}
-	No stable release	No stable release
-	Featured	Featured
 	Follow the system or choose a mode.	Follow the system or choose a mode.
 	Launcher color palette.	Launcher color palette.
 	Comfortable gives controls more room.	Comfortable gives controls more room.
 	Scales interface text.	Scales interface text.
 	Sets the app icon size on catalog cards.	Sets the app icon size on catalog cards.
-	{count} styles	{count} styles
-	View details	View details
-	Catalog source	Catalog source
-	Reset filters	Reset filters
 	Script	Script
-	Any script	Any script
-	Any language	Any language
 	Source	Source
-	All sources	All sources
-	Catalog order	Catalog order
-	Styles	Styles
 	Category	Category
-	All types	All types
-	{count} extensions	{count} extensions
 	By {name}	Від {name}
 	Current Version	Встановлена версія

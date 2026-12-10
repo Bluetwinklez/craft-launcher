@@ -18,7 +18,7 @@ const MAX_FONT_BYTES: u64 = 100 * 1024 * 1024;
 /// Faces looked at in one collection file (PingFang has 24).
 const MAX_FACES: u32 = 64;
 /// Name records compared per name ID in one face. Real fonts carry a few dozen translations of
-/// each name; the cap bounds the decoding a crafted name table can ask for.
+/// each name; the cap bounds the decoding a shelfed name table can ask for.
 const MAX_NAME_RECORDS: usize = 256;
 
 /// The bundled body font (Figtree), whose baseline a fallback face is nudged onto.
@@ -296,7 +296,7 @@ const NOTO_TC_FILES: [(&str, &str); 10] = [
 ];
 
 /// Where each system keeps a Traditional Chinese font: an installed Noto CJK TC first (the face
-/// GridCraft prefers for Taiwan), then the system's own faces.
+/// GridShelf prefers for Taiwan), then the system's own faces.
 fn traditional_chinese_candidates() -> Vec<Candidate> {
     let mut out = Vec::new();
     let mut add = |path: PathBuf, family: &'static str| out.push(Candidate { path, family });
@@ -585,7 +585,7 @@ mod tests {
     }
 
     /// Traditional Chinese prefers an installed Noto CJK TC over the system's own face, matching
-    /// GridCraft's Taiwan font order.
+    /// GridShelf's Taiwan font order.
     #[test]
     fn traditional_chinese_prefers_noto_cjk_tc() {
         let found = traditional_chinese_candidates();

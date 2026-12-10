@@ -20,29 +20,14 @@ pub mod login;
 pub mod manifest;
 #[cfg(any(windows, test))]
 mod msi_context;
-mod nightly;
-mod nightly_fs;
-mod nightly_lookup;
-mod nightly_profile;
-mod nightly_signing;
-mod nightly_transaction;
-mod nightly_trust;
-#[cfg(unix)]
-mod nightly_unix;
-#[cfg(any(windows, test))]
-mod nightly_windows_fence;
-#[cfg(all(test, windows))]
-mod nightly_windows_mechanics_tests;
 pub mod notices;
 pub mod packages;
 pub mod paths;
-pub mod pins;
 #[cfg(windows)]
 pub mod portable;
 pub mod process;
 pub mod proxy;
 pub mod queue;
-pub mod screenshots;
 pub mod self_update;
 pub mod single_instance;
 pub mod source;

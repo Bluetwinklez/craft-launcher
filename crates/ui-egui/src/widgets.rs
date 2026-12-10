@@ -1,4 +1,4 @@
-//! Small building blocks in getartcraft.com's style: mono labels, square buttons, badges and
+//! Small building blocks in getartshelf.com's style: mono labels, square buttons, badges and
 //! hairline cell groups.
 //!
 //! Upper-case text is drawn upper case but announced to screen readers as written.
@@ -31,16 +31,19 @@ pub(crate) fn set_georgian_caps(on: bool) {
     GEORGIAN_CAPS.store(on, Ordering::Relaxed);
 }
 
-/// `text` in upper case. Georgian goes to Mtavruli only when the face draws it.
+/// `text` in upper case, by the rules of the language on screen: Turkish keeps its dot (i to İ).
+/// Georgian goes to Mtavruli only when the face draws it.
 fn upper(text: &str) -> String {
-    upper_with(text, GEORGIAN_CAPS.load(Ordering::Relaxed))
+    upper_with(text, GEORGIAN_CAPS.load(Ordering::Relaxed), crate::i18n::current() == crate::i18n::Lang::TR)
 }
 
 /// [`upper`] with the face's Georgian capitals given rather than read from [`GEORGIAN_CAPS`].
-fn upper_with(text: &str, georgian_caps: bool) -> String {
+fn upper_with(text: &str, georgian_caps: bool, turkish: bool) -> String {
     text.chars().fold(String::with_capacity(text.len()), |mut out, c| {
         if !georgian_caps && ('\u{10d0}'..='\u{10ff}').contains(&c) {
             out.push(c);
+        } else if turkish && c == 'i' {
+            out.push('İ');
         } else {
             out.extend(c.to_uppercase());
         }
@@ -271,14 +274,6 @@ enum WindowButton {
     Close,
 }
 
-/// Minimize, maximize (or restore) and close, `height` tall, for a right-to-left layout: close
-/// ends up at the right. Under a dialog egui ignores the header, so there they are drawn in a
-/// layer above the dialog's backdrop, as a system title bar is: the first click on Close closes
-/// the window, not the dialog (#853). The details drawer and lightbox start below the header.
-pub(crate) fn window_buttons_width() -> f32 {
-    3.0 * CAPTION_W + 1.0
-}
-
 pub fn window_buttons(ui: &mut Ui, height: f32) {
     let ctx = ui.ctx().clone();
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -473,8 +468,6 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) -> Response {
 pub enum Kind {
     TableAction,
     TableUpdate,
-    /// Explicit opt-in action.
-    Consent,
     /// Raised control surface.
     Primary,
     /// Card surface with a neutral border.
@@ -522,7 +515,6 @@ pub(crate) fn sized_button(ui: &mut Ui, text: &str, label: &str, kind: Kind, min
         Kind::Danger => (t.surface, t.line_strong, t.bad),
         _ if pressed => (t.pressed, t.accent, t.ink),
         _ if hovered => (t.hover, t.hover_border, t.ink),
-        Kind::Consent => (t.consent_action, t.consent_action, Color32::WHITE),
         Kind::TableAction => (t.table_action, t.table_action_border, t.ink),
         Kind::TableUpdate => (t.table_update, t.table_update_border, t.ink),
         Kind::Primary => (t.control, t.line_strong, t.ink),
@@ -1002,79 +994,6 @@ pub fn more_menu<R>(ui: &mut Ui, app_name: &str, size: f32, add_contents: impl F
     response.accessible_name(crate::i18n::fmt(tl!("More actions for {name}"), &[("name", app_name)]));
 }
 
-/// The filter popover under `button`, which opens and closes it. egui keeps one open popup per
-/// viewport, so the popover keeps its own open state: a dropdown inside it opens without closing it,
-/// and the click that picks a dropdown entry leaves it open. The dropdowns inside it are drawn with
-/// [`filter_dropdown`]. Opening the popover closes any other open popup. A click outside the
-/// popover and its open dropdown closes both, and the
-/// popover is closed when it comes back after a pass in which its button was not drawn.
-pub fn filter_popover(button: &Response, add_contents: impl FnOnce(&mut Ui)) {
-    let ctx = &button.ctx;
-    let id = button.id.with("filter-popover");
-    let pass = ctx.cumulative_pass_nr();
-    let (mut open, drawn) = ctx.data(|d| d.get_temp::<(bool, u64)>(id)).unwrap_or((false, 0));
-    if drawn + 1 < pass {
-        open = false;
-    }
-    let was_open = open;
-    if button.clicked() {
-        open = !open;
-        if open {
-            egui::Popup::close_all(ctx);
-        }
-    }
-    let dropdown_layer =
-        |ctx: &egui::Context| ctx.data(|d| d.get_temp::<(egui::LayerId, u64)>(filter_dropdown_key())).filter(|(_, at)| at + 1 >= pass);
-    let dropdown_open = was_open && dropdown_layer(ctx).is_some();
-    let close_behavior = if dropdown_open { egui::PopupCloseBehavior::IgnoreClicks } else { egui::PopupCloseBehavior::CloseOnClickOutside };
-    let list_open = dropdown_open && dropdown_layer(ctx).is_some_and(|(layer, _)| egui::Popup::is_id_open(ctx, layer.id));
-    let shown = egui::Popup::menu(button).id(id).open_bool(&mut open).close_behavior(close_behavior).show(add_contents);
-    if list_open && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        open = true;
-    }
-    if was_open
-        && egui::Popup::is_any_open(ctx)
-        && !dropdown_layer(ctx).is_some_and(|(layer, at)| at == pass && egui::Popup::is_id_open(ctx, layer.id))
-    {
-        open = false;
-    }
-    if dropdown_open && open && ctx.input(|i| i.pointer.any_click()) {
-        let popover = shown.map(|shown| shown.response.layer_id);
-        let dropdown = dropdown_layer(ctx).map(|(layer, _)| layer);
-        let under = ctx.input(|i| i.pointer.interact_pos()).and_then(|pos| ctx.layer_id_at(pos));
-        if under.is_none() || (under != popover && under != dropdown) {
-            open = false;
-        }
-    }
-    ctx.data_mut(|d| d.insert_temp(id, (open, pass)));
-}
-
-fn filter_dropdown_key() -> egui::Id {
-    egui::Id::unique("filter-popover-dropdown")
-}
-
-/// A dropdown inside a [`filter_popover`]: while its list is open, clicks in the list do not close
-/// the popover. Escape closes only the list. Closing the list with Escape, or picking an entry with
-/// the keyboard or an accessibility action, gives the keyboard focus back to the dropdown.
-pub fn filter_dropdown(ui: &mut Ui, combo: egui::ComboBox, add_contents: impl FnOnce(&mut Ui) -> Response) -> egui::InnerResponse<Option<Response>> {
-    let mut picked_without_pointer = false;
-    let shown = combo.show_ui(ui, |ui| {
-        let at = (ui.layer_id(), ui.ctx().cumulative_pass_nr());
-        ui.data_mut(|d| d.insert_temp(filter_dropdown_key(), at));
-        let response = add_contents(ui);
-        if response.clicked() {
-            picked_without_pointer = !response.clicked_by(egui::PointerButton::Primary);
-            ui.close();
-        }
-        response
-    });
-    let dismissed = shown.inner.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape));
-    if picked_without_pointer || dismissed {
-        shown.response.request_focus();
-    }
-    shown
-}
-
 /// One logo that opens a page: `name` picks the picture, `label` is what a screen reader says,
 /// `tip` is the hover text.
 pub struct IconLink<'a> {
@@ -1082,12 +1001,6 @@ pub struct IconLink<'a> {
     pub label: String,
     pub tip: String,
     pub url: &'a str,
-}
-
-/// The width [`icon_links`] takes for `count` logos `size` wide.
-pub fn icon_links_width(count: usize, size: f32) -> f32 {
-    let n = count as f32;
-    n * (size + 2.0 * crate::theme::ICON_LINK_PAD) + (n - 1.0).max(0.0) * crate::theme::ICON_LINK_GAP
 }
 
 /// A row of logo links, given in reading order; each is `size` wide, spaced by the theme's
@@ -1128,14 +1041,13 @@ pub fn wordmark(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32) -> Respo
     wordmark_in(ui, app, size, true)
 }
 
-/// [`wordmark`], with "suite" in the app's colour or, when `in_colour` is false, in grey.
+/// [`wordmark`], in grey when `in_colour` is false.
 pub fn wordmark_in(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> Response {
     ui.add(egui::Label::new(wordmark_text(ui, app, size, in_colour)).selectable(false))
 }
 
 pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> egui::text::LayoutJob {
     let t = Tokens::get(ui.ctx());
-    let (prefix, craft) = app.name.strip_suffix("Craft").map_or((app.name, ""), |p| (p, "Craft"));
     let mut job = egui::text::LayoutJob::default();
     let format = |color| egui::TextFormat {
         font_id: egui::FontId::new(size, if size >= 17.0 { theme::bold() } else { theme::semibold() }),
@@ -1143,8 +1055,8 @@ pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, 
         extra_letter_spacing: 0.0,
         ..Default::default()
     };
-    job.append(prefix, 0.0, format(t.ink_strong));
-    job.append(craft, 0.0, format(if in_colour { t.app_ink(app) } else { t.muted }));
+    let color = if in_colour { t.ink_strong } else { t.muted };
+    job.append(app.name, 0.0, format(color));
     job
 }
 
@@ -1497,22 +1409,22 @@ mod tests {
     #[test]
     fn external_openers_refuse_hostile_urls() {
         let ctx = egui::Context::default();
-        let release_asset = "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg";
+        let release_asset = "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg";
         open_external_link(&ctx, release_asset);
         assert_eq!(opened_urls(&ctx), vec![release_asset.to_string()]);
 
         ctx.output_mut(|out| out.commands.clear());
         for hostile in [
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg|calc.exe",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg&whoami",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg`id`",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg\nnext",
-            "https://user@evil.example/photocraft.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg|calc.exe",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg&whoami",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg`id`",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg\nnext",
+            "https://user@evil.example/photoshelf.dmg",
             "https:///path",
             "javascript:alert(1)",
             "file:///C:/Windows/System32/calc.exe",
             "ms-msdt:/id",
-            "discord://-/invite/not-artcraft",
+            "discord://-/invite/not-artshelf",
         ] {
             open_external_link(&ctx, hostile);
         }
@@ -1545,10 +1457,20 @@ mod tests {
     }
 
     #[test]
+    fn upper_keeps_the_turkish_dot() {
+        let upper = |text| super::upper_with(text, false, true);
+        assert_eq!(upper("Tarih"), "TARİH");
+        assert_eq!(upper("Geliştirici"), "GELİŞTİRİCİ");
+        assert_eq!(upper("Yüklenebilir"), "YÜKLENEBİLİR");
+        assert_eq!(upper("Işık"), "IŞIK");
+        assert_eq!(super::upper_with("Tarih", false, false), "TARIH");
+    }
+
+    #[test]
     fn upper_keeps_georgian_unless_the_face_has_capitals() {
         // The capability is passed in: `GEORGIAN_CAPS` is shared with tests that load a face.
-        assert_eq!(super::upper_with("Update all (2)", false), "UPDATE ALL (2)");
-        assert_eq!(super::upper_with("ყველას განახლება (2) · ArtCraft", false), "ყველას განახლება (2) · ARTCRAFT");
-        assert_eq!(super::upper_with("ყველას განახლება · ArtCraft", true), "ᲧᲕᲔᲚᲐᲡ ᲒᲐᲜᲐᲮᲚᲔᲑᲐ · ARTCRAFT");
+        assert_eq!(super::upper_with("Update all (2)", false, false), "UPDATE ALL (2)");
+        assert_eq!(super::upper_with("ყველას განახლება (2) · ArtShelf", false, false), "ყველას განახლება (2) · ARTSHELF");
+        assert_eq!(super::upper_with("ყველას განახლება · ArtShelf", true, false), "ᲧᲕᲔᲚᲐᲡ ᲒᲐᲜᲐᲮᲚᲔᲑᲐ · ARTSHELF");
     }
 }

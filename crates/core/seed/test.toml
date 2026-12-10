@@ -1,0 +1,6 @@
+catalog_sequence = 4
+
+[launcher]
+id = "lantern"
+name = "Lantern"
+repo = "Bluetwinklez/lantern"

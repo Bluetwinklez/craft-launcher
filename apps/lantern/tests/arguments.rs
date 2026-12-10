@@ -34,7 +34,7 @@ fn the_version_is_printed_with_arguments_the_desktop_adds() {
 /// `std::env::args` panics on an argument that is not UTF-8, which a Latin-1 file name on Linux
 /// or macOS is, and the panic came before the flags were looked at: every start-up with such an
 /// argument ended in `internal error: panicked at library/std/src/env.rs` and exit 101, the
-/// launcher's own panic report (photocraft#1108 is the same bug in that CLI).
+/// launcher's own panic report (photoshelf#1108 is the same bug in that CLI).
 #[cfg(unix)]
 #[test]
 fn an_argument_that_is_not_utf8_is_ignored_like_any_other() {

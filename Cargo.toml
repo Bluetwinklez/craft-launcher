@@ -32,20 +32,7 @@ semver = { version = "1", features = ["serde"] }
 log = "0.4"
 # All date/time conversion goes through jiff (no hand-rolled calendar code beyond the 400-year range extension; AGENTS.md).
 jiff = "0.2"
-# Shared nightly profile isolation protocol (`LAUNCH_PROFILE_FLAG`, `PROFILE_ROOT_FLAG`,
-# `NIGHTLY_V1_CONTRACT`, `nightly_package_id`, `nightly_flatpak_id`, `launch_arguments`).
-lantern-nightly = { package = "craft-nightly", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "1f6c3a21f85ed96f8fd4ddd5a959d4e1edbedb24" }
 lantern-update = { package = "craft-update", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-lantern-ui = { package = "craft-ui", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-# The Fonts page: the Font Manager panel, the font store and the installed fonts.
-lantern-font-store = { package = "craft-font-store", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-lantern-font-manager = { package = "craft-font-manager", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4", features = ["ui"] }
-# The shared UI runtime the Fonts page runs on (crates/ui-egui/src/framework.rs): the app's shared services, its theme and
-# the window system.
-lantern-i18n = { package = "craft-i18n", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-lantern-host = { package = "craft-host", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-lantern-theme = { package = "craft-theme", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
-lantern-window = { package = "craft-window", version = "=0.1.0", git = "https://github.com/storytold/craft-libs", rev = "de994d8ddfbd4cb78a1b05d690bd86e41c680ca4" }
 
 [profile.dev.package."*"]
 opt-level = 2

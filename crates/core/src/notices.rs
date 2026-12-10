@@ -141,7 +141,7 @@ mod tests {
     #[test]
     fn rows_that_break_a_rule_are_skipped_and_the_rest_kept() {
         let file = [
-            row("ok", "body = \"Plain text.\"\nlink = \"https://getartcraft.com/news\"\npublished = \"2026-11-01T00:00:00Z\""),
+            row("ok", "body = \"Plain text.\"\nlink = \"https://getartshelf.com/news\"\npublished = \"2026-11-01T00:00:00Z\""),
             row("expired", "expires = \"2026-11-02T00:00:00Z\""),
             row("scheduled", "published = \"2026-12-01T00:00:00Z\""),
             row("bad-date", "expires = \"soon\""),

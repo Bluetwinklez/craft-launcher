@@ -1,4 +1,4 @@
-//! Lantern: install, update and open the app suite.
+//! Lantern: install, update and open your apps.
 //!
 //! The window can close to the tray (menu bar) and keep checking for updates, or quit entirely.
 
@@ -9,7 +9,6 @@ mod custom_icons;
 #[cfg(target_os = "macos")]
 mod hiding;
 mod logging;
-mod mock;
 mod motion;
 mod settings_file;
 #[cfg(target_os = "macos")]
@@ -50,20 +49,6 @@ fn main() -> ExitCode {
     for line in moved {
         log::info!("{line}");
     }
-    let cli: Vec<_> = std::env::args_os().skip(1).collect();
-    if cli.iter().any(|arg| arg == "--mock-state" || arg == "--mock-route" || arg == "--mock-capture") {
-        let result = mock::run_cli(cli);
-        return match result {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(message) => {
-                eprintln!("Lantern: {message}");
-                ExitCode::FAILURE
-            }
-        };
-    }
-    // Lantern offers the apps its catalog lists as community apps, not the bundled suite (the design
-    // preview above keeps the suite its fixture describes).
-    lantern_core::hosted_catalog::hide_suite();
     // A copy of the launcher finishing a self-update: no window, log file or single-instance claim.
     #[cfg(windows)]
     if let Some(done) = lantern_native::self_update::finish(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
@@ -669,8 +654,8 @@ fn wgpu_options(backends: Option<eframe::wgpu::Backends>) -> eframe::WgpuConfigu
 /// on Big Sur and Monterey (Iris and Iris Pro among them), Metal's compiler fails on them with an
 /// internal error, the device is lost and the launcher exits at startup (#344). Intel Macs skip
 /// them, and other platforms keep wgpu's default. The launcher issues no indirect draws or
-/// dispatches. `WGPU_VALIDATION_INDIRECT_CALL=1` still turns them back on. PhotoCraft does the same
-/// (storytold/photocraft#3171).
+/// dispatches. `WGPU_VALIDATION_INDIRECT_CALL=1` still turns them back on. PhotoShelf does the same
+/// (storytold/photoshelf#3171).
 #[cfg(any(target_os = "macos", test))]
 fn skips_indirect_validation(os: &str, intel: bool) -> bool {
     os == "macos" && intel
@@ -784,7 +769,7 @@ fn tray_step(requests: &[Request]) -> TrayStep {
 }
 
 /// The nearest folder at or above `initial` that exists, so Browse starts near a default that is
-/// often created only by the first install (`Program Files\ArtCraft`).
+/// often created only by the first install (`Program Files\ArtShelf`).
 fn nearest_existing_folder(initial: Option<&str>) -> Option<std::path::PathBuf> {
     let folder = initial.map(std::path::PathBuf::from)?;
     folder.ancestors().find(|candidate| candidate.is_dir()).map(|folder| folder.to_path_buf())
@@ -967,17 +952,12 @@ impl Launcher {
         // `LauncherUi::new` sees defaults before the shell loads persisted settings. Filters
         // removed from the 0.6 toolbar must be cleared at this later load boundary too.
         settings.migrate();
-        // Every app is a community app here; hiding them would leave an empty window.
-        if lantern_core::hosted_catalog::suite_hidden() {
-            settings.hide_community_apps = false;
-        }
         self.ui.settings = settings;
     }
 
     /// Readies the launcher for a new window. Unless the launcher started in the tray, the first
     /// one brings the saved settings and the tray icon.
     fn open(&mut self, cc: &eframe::CreationContext<'_>, waker: &Arc<Waker>) -> Result<(), String> {
-        lantern_ui_egui::framework::install(&cc.egui_ctx, APP_ID)?;
         waker.set_window(Some(cc.egui_ctx.clone()));
         if !self.started {
             self.start(cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)), waker);
@@ -1267,11 +1247,9 @@ impl eframe::App for Shell<'_> {
                 OnClose::Quit => {}
             }
         }
-        lantern_ui_egui::framework::close_path(ctx);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        lantern_ui_egui::framework::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.launcher.ui.ui(ui, &mut self.launcher.host);
     }
 
@@ -1435,9 +1413,9 @@ mod tests {
     fn browse_starts_at_the_nearest_folder_that_exists() {
         let existing = std::env::temp_dir();
         assert_eq!(nearest_existing_folder(None), None);
-        // A default like `Program Files\ArtCraft` is often created only by the first install:
+        // A default like `Program Files\ArtShelf` is often created only by the first install:
         // Browse then starts one level up, where the eye can find it again.
-        let missing = existing.join("artcraft-launcher-does-not-exist-yet");
+        let missing = existing.join("lantern-does-not-exist-yet");
         assert_eq!(nearest_existing_folder(missing.to_str()), Some(existing.clone()));
         assert_eq!(nearest_existing_folder(existing.to_str()), Some(existing));
     }
@@ -1584,7 +1562,7 @@ mod tests {
 
     #[test]
     fn with_no_window_changed_settings_are_saved_before_quitting() {
-        let dir = std::env::temp_dir().join(format!("artcraft-launcher-tray-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lantern-tray-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("app.ron");
         let seen = Arc::new(Seen { clock: AtomicI64::new(NOW), ..Seen::default() });
@@ -1606,7 +1584,7 @@ mod tests {
 
     #[test]
     fn with_no_window_unchanged_settings_are_not_written() {
-        let dir = std::env::temp_dir().join(format!("artcraft-launcher-tray-nosave-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lantern-tray-nosave-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (_, show_requests) = channel();
         let mut launcher = Launcher::new(Box::new(Quiet(Arc::new(Seen::default()))), show_requests, Some(dir.join("app.ron")));

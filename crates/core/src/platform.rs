@@ -1,7 +1,7 @@
 //! Platforms, package formats, and choosing the right release asset.
 //!
 //! Every suite App release names its files `<app>-<version>-<os>-<arch>[-portable].<ext>`, for
-//! example `photocraft-0.5.0-windows-x64.msi` or `photocraft-0.5.0-linux-aarch64.AppImage`.
+//! example `photoshelf-0.5.0-windows-x64.msi` or `photoshelf-0.5.0-linux-aarch64.AppImage`.
 //!
 //! Labels are English. The UI translates [`PackageKind::label`]; OS and architecture names are
 //! shown as they are.
@@ -286,46 +286,46 @@ mod tests {
     }
 
     const PHOTO: &[&str] = &[
-        "photocraft-0.5.0-freebsd-x86_64.tar.gz",
-        "photocraft-0.5.0-linux-aarch64.AppImage",
-        "photocraft-0.5.0-linux-aarch64.AppImage.zsync",
-        "photocraft-0.5.0-linux-aarch64.deb",
-        "photocraft-0.5.0-linux-riscv64.tar.gz",
-        "photocraft-0.5.0-linux-x86_64.AppImage",
-        "photocraft-0.5.0-linux-x86_64.tar.gz",
-        "photocraft-0.5.0-macos-universal.dmg",
-        "photocraft-0.5.0-windows-x64-portable.zip",
-        "photocraft-0.5.0-windows-x64.msi",
-        "photocraft-0.5.0-windows-x86.msi",
-        "photocraft-cli-0.5.0-macos-universal.zip",
-        "photocraft-web-0.5.0.zip",
+        "photoshelf-0.5.0-freebsd-x86_64.tar.gz",
+        "photoshelf-0.5.0-linux-aarch64.AppImage",
+        "photoshelf-0.5.0-linux-aarch64.AppImage.zsync",
+        "photoshelf-0.5.0-linux-aarch64.deb",
+        "photoshelf-0.5.0-linux-riscv64.tar.gz",
+        "photoshelf-0.5.0-linux-x86_64.AppImage",
+        "photoshelf-0.5.0-linux-x86_64.tar.gz",
+        "photoshelf-0.5.0-macos-universal.dmg",
+        "photoshelf-0.5.0-windows-x64-portable.zip",
+        "photoshelf-0.5.0-windows-x64.msi",
+        "photoshelf-0.5.0-windows-x86.msi",
+        "photoshelf-cli-0.5.0-macos-universal.zip",
+        "photoshelf-web-0.5.0.zip",
         "SHA256SUMS.txt",
     ];
 
     #[test]
     fn macos_prefers_the_published_universal_build() {
-        // PhotoCraft v0.9.0's GitHub metadata, trimmed to its desktop DMG.
-        let mut r = crate::release::parse_github_release(include_str!("../tests/fixtures/photocraft-release.json"), "storytold/photocraft").unwrap();
+        // PhotoShelf v0.9.0's GitHub metadata, trimmed to its desktop DMG.
+        let mut r = crate::release::parse_github_release(include_str!("../tests/fixtures/photoshelf-release.json"), "storytold/photoshelf").unwrap();
         // Split builds must not outrank the published universal DMG, even when listed first.
-        r.assets.splice(0..0, release(&["photocraft-0.9.0-macos-arm64.dmg", "photocraft-0.9.0-macos-x86_64.dmg"]).assets);
+        r.assets.splice(0..0, release(&["photoshelf-0.9.0-macos-arm64.dmg", "photoshelf-0.9.0-macos-x86_64.dmg"]).assets);
         for arch in [Arch::X64, Arch::Arm64] {
-            let (asset, kind) = pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]).unwrap();
-            assert_eq!(asset.name, "photocraft-0.9.0-macos-universal.dmg");
+            let (asset, kind) = pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]).unwrap();
+            assert_eq!(asset.name, "photoshelf-0.9.0-macos-universal.dmg");
             assert_eq!(kind, PackageKind::Dmg);
         }
     }
 
     #[test]
-    fn texturecraft_selects_published_desktop_assets() {
+    fn textureshelf_selects_published_desktop_assets() {
         let release =
-            crate::release::parse_github_release(include_str!("../tests/fixtures/texturecraft-release.json"), "storytold/texturecraft").unwrap();
+            crate::release::parse_github_release(include_str!("../tests/fixtures/textureshelf-release.json"), "storytold/textureshelf").unwrap();
         for (os, kind, expected) in [
-            (Os::Windows, PackageKind::Msi, "texturecraft-0.1.0-windows-x64.msi"),
-            (Os::MacOs, PackageKind::Dmg, "texturecraft-0.1.0-macos-universal.dmg"),
-            (Os::Linux, PackageKind::Flatpak, "texturecraft-0.1.0-linux-x86_64.flatpak"),
+            (Os::Windows, PackageKind::Msi, "textureshelf-0.1.0-windows-x64.msi"),
+            (Os::MacOs, PackageKind::Dmg, "textureshelf-0.1.0-macos-universal.dmg"),
+            (Os::Linux, PackageKind::Flatpak, "textureshelf-0.1.0-linux-x86_64.flatpak"),
         ] {
             let platform = Platform { os, arch: Arch::X64 };
-            let (asset, selected) = pick_asset(&release, &["texturecraft"], platform, &[kind]).unwrap();
+            let (asset, selected) = pick_asset(&release, &["textureshelf"], platform, &[kind]).unwrap();
             assert_eq!(asset.name, expected);
             assert_eq!(selected, kind);
         }
@@ -333,20 +333,20 @@ mod tests {
 
     /// upstream Studio's release fixture resolves the right asset across macOS, Windows, and Linux.
     #[test]
-    fn artcraft_studio_selects_published_desktop_assets() {
-        let release = crate::release::parse_github_release(include_str!("../tests/fixtures/artcraft-release.json"), "storytold/artcraft").unwrap();
+    fn artshelf_studio_selects_published_desktop_assets() {
+        let release = crate::release::parse_github_release(include_str!("../tests/fixtures/artshelf-release.json"), "storytold/artshelf").unwrap();
         assert_eq!(release.version, Some(crate::version::Version::new(0, 41, 1)));
         for (os, arch, kind, expected) in [
-            (Os::Windows, Arch::X64, PackageKind::Msi, "ArtCraft_0.41.1_x64_en-US.msi"),
-            (Os::MacOs, Arch::Arm64, PackageKind::Dmg, "ArtCraft_0.41.1_universal.dmg"),
-            (Os::MacOs, Arch::X64, PackageKind::Dmg, "ArtCraft_0.41.1_universal.dmg"),
-            (Os::Linux, Arch::X64, PackageKind::AppImage, "artcraft-0.41.1-linux-x86_64.AppImage"),
-            (Os::Linux, Arch::X64, PackageKind::Flatpak, "artcraft-0.41.1-linux-x86_64.flatpak"),
-            (Os::Linux, Arch::X64, PackageKind::TarGz, "artcraft-0.41.1-linux-x86_64.tar.gz"),
-            (Os::Linux, Arch::Arm64, PackageKind::TarGz, "artcraft-0.41.1-linux-aarch64.tar.gz"),
+            (Os::Windows, Arch::X64, PackageKind::Msi, "ArtShelf_0.41.1_x64_en-US.msi"),
+            (Os::MacOs, Arch::Arm64, PackageKind::Dmg, "ArtShelf_0.41.1_universal.dmg"),
+            (Os::MacOs, Arch::X64, PackageKind::Dmg, "ArtShelf_0.41.1_universal.dmg"),
+            (Os::Linux, Arch::X64, PackageKind::AppImage, "artshelf-0.41.1-linux-x86_64.AppImage"),
+            (Os::Linux, Arch::X64, PackageKind::Flatpak, "artshelf-0.41.1-linux-x86_64.flatpak"),
+            (Os::Linux, Arch::X64, PackageKind::TarGz, "artshelf-0.41.1-linux-x86_64.tar.gz"),
+            (Os::Linux, Arch::Arm64, PackageKind::TarGz, "artshelf-0.41.1-linux-aarch64.tar.gz"),
         ] {
             let platform = Platform { os, arch };
-            let (asset, selected) = pick_asset(&release, &["artcraft"], platform, &[kind]).unwrap();
+            let (asset, selected) = pick_asset(&release, &["artshelf"], platform, &[kind]).unwrap();
             assert_eq!(asset.name, expected);
             assert_eq!(selected, kind);
         }
@@ -354,40 +354,40 @@ mod tests {
 
     #[test]
     fn freebsd_picks_the_tarball_for_the_processor() {
-        // SoundCraft v0.10.0's GitHub metadata, trimmed to its FreeBSD tarballs.
-        let r = crate::release::parse_github_release(include_str!("../tests/fixtures/soundcraft-release.json"), "storytold/soundcraft").unwrap();
+        // SoundShelf v0.10.0's GitHub metadata, trimmed to its FreeBSD tarballs.
+        let r = crate::release::parse_github_release(include_str!("../tests/fixtures/soundshelf-release.json"), "storytold/soundshelf").unwrap();
         let pick = |arch| {
             let platform = Platform { os: Os::FreeBsd, arch };
-            pick_asset(&r, &["soundcraft"], platform, platform.default_kinds()).map(|(a, k)| (a.name.as_str(), k))
+            pick_asset(&r, &["soundshelf"], platform, platform.default_kinds()).map(|(a, k)| (a.name.as_str(), k))
         };
-        assert_eq!(pick(Arch::X64), Some(("soundcraft-0.10.0-freebsd-x86_64.tar.gz", PackageKind::TarGz)));
-        assert_eq!(pick(Arch::Arm64), Some(("soundcraft-0.10.0-freebsd-aarch64.tar.gz", PackageKind::TarGz)));
+        assert_eq!(pick(Arch::X64), Some(("soundshelf-0.10.0-freebsd-x86_64.tar.gz", PackageKind::TarGz)));
+        assert_eq!(pick(Arch::Arm64), Some(("soundshelf-0.10.0-freebsd-aarch64.tar.gz", PackageKind::TarGz)));
         for arch in [Arch::X86, Arch::Riscv64] {
             assert_eq!(pick(arch), None);
         }
         // An x86_64 machine never takes the ARM tarball, nor an ARM machine the x86_64 one.
-        let only_arm = release(&["soundcraft-0.10.0-freebsd-aarch64.tar.gz"]);
-        assert_eq!(pick_asset(&only_arm, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::X64 }, &[PackageKind::TarGz]), None);
-        let only_x64 = release(&["soundcraft-0.10.0-freebsd-x86_64.tar.gz"]);
-        assert_eq!(pick_asset(&only_x64, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::Arm64 }, &[PackageKind::TarGz]), None);
+        let only_arm = release(&["soundshelf-0.10.0-freebsd-aarch64.tar.gz"]);
+        assert_eq!(pick_asset(&only_arm, &["soundshelf"], Platform { os: Os::FreeBsd, arch: Arch::X64 }, &[PackageKind::TarGz]), None);
+        let only_x64 = release(&["soundshelf-0.10.0-freebsd-x86_64.tar.gz"]);
+        assert_eq!(pick_asset(&only_x64, &["soundshelf"], Platform { os: Os::FreeBsd, arch: Arch::Arm64 }, &[PackageKind::TarGz]), None);
     }
 
     #[test]
     fn macos_split_builds_match_the_processor() {
-        let r = release(&["photocraft-0.5.0-macos-arm64.dmg", "photocraft-0.5.0-macos-x86_64.dmg"]);
-        let pick = |arch| pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str());
-        assert_eq!(pick(Arch::X64), Some("photocraft-0.5.0-macos-x86_64.dmg"));
-        assert_eq!(pick(Arch::Arm64), Some("photocraft-0.5.0-macos-arm64.dmg"));
+        let r = release(&["photoshelf-0.5.0-macos-arm64.dmg", "photoshelf-0.5.0-macos-x86_64.dmg"]);
+        let pick = |arch| pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str());
+        assert_eq!(pick(Arch::X64), Some("photoshelf-0.5.0-macos-x86_64.dmg"));
+        assert_eq!(pick(Arch::Arm64), Some("photoshelf-0.5.0-macos-arm64.dmg"));
     }
 
     #[test]
     fn intel_macos_never_selects_an_arm_only_build() {
         for token in ["macos-aarch64", "macos-arm64"] {
-            let name = format!("photocraft-0.5.0-{token}.dmg");
+            let name = format!("photoshelf-0.5.0-{token}.dmg");
             let r = release(&[&name]);
-            assert_eq!(pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch: Arch::X64 }, &[PackageKind::Dmg]), None);
+            assert_eq!(pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch: Arch::X64 }, &[PackageKind::Dmg]), None);
             assert_eq!(
-                pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch: Arch::Arm64 }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str()),
+                pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch: Arch::Arm64 }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str()),
                 Some(name.as_str())
             );
         }
@@ -395,134 +395,134 @@ mod tests {
 
     #[test]
     fn apple_silicon_keeps_the_intel_fallback() {
-        let r = release(&["photocraft-0.5.0-macos-x86_64.dmg"]);
+        let r = release(&["photoshelf-0.5.0-macos-x86_64.dmg"]);
         assert_eq!(
-            pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch: Arch::Arm64 }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str()),
-            Some("photocraft-0.5.0-macos-x86_64.dmg")
+            pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch: Arch::Arm64 }, &[PackageKind::Dmg]).map(|(a, _)| a.name.as_str()),
+            Some("photoshelf-0.5.0-macos-x86_64.dmg")
         );
         for arch in [Arch::X86, Arch::Riscv64] {
-            assert_eq!(pick_asset(&r, &["photocraft"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]), None);
+            assert_eq!(pick_asset(&r, &["photoshelf"], Platform { os: Os::MacOs, arch }, &[PackageKind::Dmg]), None);
         }
     }
 
     #[test]
     fn asset_names_carry_their_architecture() {
-        let arch = |name: &str| parse_asset_name(name, &["photocraft"]).unwrap().arch();
-        assert_eq!(arch("photocraft-0.5.0-windows-x64.msi"), Some(Arch::X64));
-        assert_eq!(arch("photocraft-0.5.0-windows-x86.msi"), Some(Arch::X86));
-        assert_eq!(arch("photocraft-0.5.0-linux-aarch64.tar.gz"), Some(Arch::Arm64));
-        assert_eq!(arch("photocraft-0.5.0-macos-universal.dmg"), None);
+        let arch = |name: &str| parse_asset_name(name, &["photoshelf"]).unwrap().arch();
+        assert_eq!(arch("photoshelf-0.5.0-windows-x64.msi"), Some(Arch::X64));
+        assert_eq!(arch("photoshelf-0.5.0-windows-x86.msi"), Some(Arch::X86));
+        assert_eq!(arch("photoshelf-0.5.0-linux-aarch64.tar.gz"), Some(Arch::Arm64));
+        assert_eq!(arch("photoshelf-0.5.0-macos-universal.dmg"), None);
     }
 
     #[test]
     fn reads_asset_names() {
-        let n = parse_asset_name("photocraft-0.2.0-rc.1-windows-arm64-portable.zip", &["photocraft"]).unwrap();
+        let n = parse_asset_name("photoshelf-0.2.0-rc.1-windows-arm64-portable.zip", &["photoshelf"]).unwrap();
         assert_eq!((n.version.as_str(), n.token.as_str(), n.kind), ("0.2.0-rc.1", "windows-arm64", PackageKind::PortableZip));
-        let n = parse_asset_name("printcraft-0.2.1-linux-x86_64.tar.gz", &["pdfcraft", "printcraft"]).unwrap();
-        assert_eq!((n.stem.as_str(), n.kind), ("printcraft", PackageKind::TarGz));
+        let n = parse_asset_name("printshelf-0.2.1-linux-x86_64.tar.gz", &["pdfshelf", "printshelf"]).unwrap();
+        assert_eq!((n.stem.as_str(), n.kind), ("printshelf", PackageKind::TarGz));
         for other in
-            ["photocraft-cli-0.5.0-macos-universal.zip", "photocraft-web-0.5.0.zip", "SHA256SUMS.txt", "photocraft-0.5.0-linux-x86_64.AppImage.zsync"]
+            ["photoshelf-cli-0.5.0-macos-universal.zip", "photoshelf-web-0.5.0.zip", "SHA256SUMS.txt", "photoshelf-0.5.0-linux-x86_64.AppImage.zsync"]
         {
-            assert_eq!(parse_asset_name(other, &["photocraft"]), None, "{other}");
+            assert_eq!(parse_asset_name(other, &["photoshelf"]), None, "{other}");
         }
-        // FigCraft also ships its collaboration server; that tarball is not the app.
-        assert_eq!(parse_asset_name("figcraft-server-0.5.1-linux-x86_64.tar.gz", &["figcraft"]), None);
-        assert!(parse_asset_name("figcraft-0.5.1-linux-x86_64.tar.gz", &["figcraft"]).is_some());
+        // FigShelf also ships its collaboration server; that tarball is not the app.
+        assert_eq!(parse_asset_name("figshelf-server-0.5.1-linux-x86_64.tar.gz", &["figshelf"]), None);
+        assert!(parse_asset_name("figshelf-0.5.1-linux-x86_64.tar.gz", &["figshelf"]).is_some());
     }
 
     /// Studio's underscore-form MSI and DMG names parse cleanly, including `x86_64` and non-ASCII prefixes.
     #[test]
-    fn reads_artcraft_studio_asset_names() {
-        let dmg = parse_asset_name("ArtCraft_0.41.1_universal.dmg", &["artcraft"]).unwrap();
+    fn reads_artshelf_studio_asset_names() {
+        let dmg = parse_asset_name("ArtShelf_0.41.1_universal.dmg", &["artshelf"]).unwrap();
         assert_eq!((dmg.version.as_str(), dmg.token.as_str(), dmg.kind), ("0.41.1", "macos-universal", PackageKind::Dmg));
 
-        let x86_64_dmg = parse_asset_name("ArtCraft_0.41.1_x86_64.dmg", &["artcraft"]).unwrap();
+        let x86_64_dmg = parse_asset_name("ArtShelf_0.41.1_x86_64.dmg", &["artshelf"]).unwrap();
         assert_eq!((x86_64_dmg.version.as_str(), x86_64_dmg.token.as_str(), x86_64_dmg.kind), ("0.41.1", "macos-x86_64", PackageKind::Dmg));
 
-        let msi = parse_asset_name("ArtCraft_0.41.1_x64_en-US.msi", &["artcraft"]).unwrap();
+        let msi = parse_asset_name("ArtShelf_0.41.1_x64_en-US.msi", &["artshelf"]).unwrap();
         assert_eq!((msi.version.as_str(), msi.token.as_str(), msi.kind), ("0.41.1", "windows-x64", PackageKind::Msi));
 
-        let x86_64_msi = parse_asset_name("ArtCraft_0.41.1_x86_64.msi", &["artcraft"]).unwrap();
+        let x86_64_msi = parse_asset_name("ArtShelf_0.41.1_x86_64.msi", &["artshelf"]).unwrap();
         assert_eq!((x86_64_msi.version.as_str(), x86_64_msi.token.as_str(), x86_64_msi.kind), ("0.41.1", "windows-x64", PackageKind::Msi));
 
-        assert_eq!(parse_asset_name("artcrafé_0.41.1_x64.msi", &["artcraft"]), None);
+        assert_eq!(parse_asset_name("artcrafé_0.41.1_x64.msi", &["artshelf"]), None);
     }
 
     #[test]
     fn picks_the_native_build_first_and_falls_back_to_emulation() {
         let r = release(PHOTO);
-        let pick = |os, arch, kinds: &[PackageKind]| pick_asset(&r, &["photocraft"], Platform { os, arch }, kinds).map(|(a, _)| a.name.clone());
-        assert_eq!(pick(Os::MacOs, Arch::Arm64, &[PackageKind::Dmg]).as_deref(), Some("photocraft-0.5.0-macos-universal.dmg"));
-        assert_eq!(pick(Os::Windows, Arch::X64, &[PackageKind::Msi]).as_deref(), Some("photocraft-0.5.0-windows-x64.msi"));
+        let pick = |os, arch, kinds: &[PackageKind]| pick_asset(&r, &["photoshelf"], Platform { os, arch }, kinds).map(|(a, _)| a.name.clone());
+        assert_eq!(pick(Os::MacOs, Arch::Arm64, &[PackageKind::Dmg]).as_deref(), Some("photoshelf-0.5.0-macos-universal.dmg"));
+        assert_eq!(pick(Os::Windows, Arch::X64, &[PackageKind::Msi]).as_deref(), Some("photoshelf-0.5.0-windows-x64.msi"));
         // No arm64 MSI in this release: Windows on ARM runs the x64 build.
-        assert_eq!(pick(Os::Windows, Arch::Arm64, &[PackageKind::Msi]).as_deref(), Some("photocraft-0.5.0-windows-x64.msi"));
-        assert_eq!(pick(Os::Linux, Arch::Arm64, &[PackageKind::AppImage]).as_deref(), Some("photocraft-0.5.0-linux-aarch64.AppImage"));
+        assert_eq!(pick(Os::Windows, Arch::Arm64, &[PackageKind::Msi]).as_deref(), Some("photoshelf-0.5.0-windows-x64.msi"));
+        assert_eq!(pick(Os::Linux, Arch::Arm64, &[PackageKind::AppImage]).as_deref(), Some("photoshelf-0.5.0-linux-aarch64.AppImage"));
         assert_eq!(pick(Os::Linux, Arch::Arm64, &[PackageKind::TarGz]), None);
-        assert_eq!(pick(Os::Linux, Arch::Riscv64, &[PackageKind::TarGz]).as_deref(), Some("photocraft-0.5.0-linux-riscv64.tar.gz"));
-        assert_eq!(pick(Os::FreeBsd, Arch::X64, &[PackageKind::TarGz]).as_deref(), Some("photocraft-0.5.0-freebsd-x86_64.tar.gz"));
+        assert_eq!(pick(Os::Linux, Arch::Riscv64, &[PackageKind::TarGz]).as_deref(), Some("photoshelf-0.5.0-linux-riscv64.tar.gz"));
+        assert_eq!(pick(Os::FreeBsd, Arch::X64, &[PackageKind::TarGz]).as_deref(), Some("photoshelf-0.5.0-freebsd-x86_64.tar.gz"));
         // Preference order across kinds.
         assert_eq!(
             pick(Os::Windows, Arch::X64, &[PackageKind::PortableZip, PackageKind::Msi]).as_deref(),
-            Some("photocraft-0.5.0-windows-x64-portable.zip")
+            Some("photoshelf-0.5.0-windows-x64-portable.zip")
         );
-        assert_eq!(pick(Os::Windows, Arch::X86, &[PackageKind::PortableZip, PackageKind::Msi]).as_deref(), Some("photocraft-0.5.0-windows-x86.msi"));
+        assert_eq!(pick(Os::Windows, Arch::X86, &[PackageKind::PortableZip, PackageKind::Msi]).as_deref(), Some("photoshelf-0.5.0-windows-x86.msi"));
 
         let p_riscv = Platform { os: Os::Linux, arch: Arch::Riscv64 };
         assert_eq!(
-            pick_asset(&r, &["photocraft"], p_riscv, p_riscv.default_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
-            Some("photocraft-0.5.0-linux-riscv64.tar.gz")
+            pick_asset(&r, &["photoshelf"], p_riscv, p_riscv.default_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
+            Some("photoshelf-0.5.0-linux-riscv64.tar.gz")
         );
         assert_eq!(
-            pick_asset(&r, &["photocraft"], p_riscv, p_riscv.download_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
-            Some("photocraft-0.5.0-linux-riscv64.tar.gz")
+            pick_asset(&r, &["photoshelf"], p_riscv, p_riscv.download_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
+            Some("photoshelf-0.5.0-linux-riscv64.tar.gz")
         );
         let r_riscv_deb =
-            release(&["photocraft-0.5.0-linux-riscv64.tar.gz", "photocraft-0.5.0-linux-riscv64.deb", "photocraft-0.5.0-linux-riscv64.rpm"]);
+            release(&["photoshelf-0.5.0-linux-riscv64.tar.gz", "photoshelf-0.5.0-linux-riscv64.deb", "photoshelf-0.5.0-linux-riscv64.rpm"]);
         assert_eq!(
-            pick_asset(&r_riscv_deb, &["photocraft"], p_riscv, p_riscv.download_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
-            Some("photocraft-0.5.0-linux-riscv64.deb")
+            pick_asset(&r_riscv_deb, &["photoshelf"], p_riscv, p_riscv.download_kinds()).map(|(a, _)| a.name.clone()).as_deref(),
+            Some("photoshelf-0.5.0-linux-riscv64.deb")
         );
     }
 
     #[test]
     fn strictly_matches_architecture_for_all_linux_package_formats() {
         let multi_arch_release = release(&[
-            "photocraft-0.5.0-linux-aarch64.AppImage",
-            "photocraft-0.5.0-linux-x86_64.AppImage",
-            "photocraft-0.5.0-linux-aarch64.deb",
-            "photocraft-0.5.0-linux-x86_64.deb",
-            "photocraft-0.5.0-linux-aarch64.rpm",
-            "photocraft-0.5.0-linux-x86_64.rpm",
-            "photocraft-0.5.0-linux-aarch64.pkg.tar.zst",
-            "photocraft-0.5.0-linux-x86_64.pkg.tar.zst",
-            "photocraft-0.5.0-linux-aarch64.flatpak",
-            "photocraft-0.5.0-linux-x86_64.flatpak",
-            "photocraft-0.5.0-linux-aarch64.tar.gz",
-            "photocraft-0.5.0-linux-x86_64.tar.gz",
+            "photoshelf-0.5.0-linux-aarch64.AppImage",
+            "photoshelf-0.5.0-linux-x86_64.AppImage",
+            "photoshelf-0.5.0-linux-aarch64.deb",
+            "photoshelf-0.5.0-linux-x86_64.deb",
+            "photoshelf-0.5.0-linux-aarch64.rpm",
+            "photoshelf-0.5.0-linux-x86_64.rpm",
+            "photoshelf-0.5.0-linux-aarch64.pkg.tar.zst",
+            "photoshelf-0.5.0-linux-x86_64.pkg.tar.zst",
+            "photoshelf-0.5.0-linux-aarch64.flatpak",
+            "photoshelf-0.5.0-linux-x86_64.flatpak",
+            "photoshelf-0.5.0-linux-aarch64.tar.gz",
+            "photoshelf-0.5.0-linux-x86_64.tar.gz",
         ]);
 
         let p_x64 = Platform { os: Os::Linux, arch: Arch::X64 };
         let p_arm64 = Platform { os: Os::Linux, arch: Arch::Arm64 };
 
         for kind in [PackageKind::AppImage, PackageKind::Deb, PackageKind::Rpm, PackageKind::ArchPkg, PackageKind::Flatpak, PackageKind::TarGz] {
-            let pick_x64 = pick_asset(&multi_arch_release, &["photocraft"], p_x64, &[kind]).map(|(a, _)| a.name.clone());
+            let pick_x64 = pick_asset(&multi_arch_release, &["photoshelf"], p_x64, &[kind]).map(|(a, _)| a.name.clone());
             assert!(pick_x64.as_deref().unwrap().contains("linux-x86_64"), "Expected x86_64 asset for {kind:?}, got {pick_x64:?}");
 
-            let pick_arm64 = pick_asset(&multi_arch_release, &["photocraft"], p_arm64, &[kind]).map(|(a, _)| a.name.clone());
+            let pick_arm64 = pick_asset(&multi_arch_release, &["photoshelf"], p_arm64, &[kind]).map(|(a, _)| a.name.clone());
             assert!(pick_arm64.as_deref().unwrap().contains("linux-aarch64"), "Expected aarch64 asset for {kind:?}, got {pick_arm64:?}");
         }
 
         // On x86_64 Linux, an aarch64-only asset must NEVER match or fall back
         let arm_only_release = release(&[
-            "photocraft-0.5.0-linux-aarch64.AppImage",
-            "photocraft-0.5.0-linux-aarch64.deb",
-            "photocraft-0.5.0-linux-aarch64.rpm",
-            "photocraft-0.5.0-linux-aarch64.pkg.tar.zst",
-            "photocraft-0.5.0-linux-aarch64.flatpak",
-            "photocraft-0.5.0-linux-aarch64.tar.gz",
+            "photoshelf-0.5.0-linux-aarch64.AppImage",
+            "photoshelf-0.5.0-linux-aarch64.deb",
+            "photoshelf-0.5.0-linux-aarch64.rpm",
+            "photoshelf-0.5.0-linux-aarch64.pkg.tar.zst",
+            "photoshelf-0.5.0-linux-aarch64.flatpak",
+            "photoshelf-0.5.0-linux-aarch64.tar.gz",
         ]);
         for kind in [PackageKind::AppImage, PackageKind::Deb, PackageKind::Rpm, PackageKind::ArchPkg, PackageKind::Flatpak, PackageKind::TarGz] {
-            assert_eq!(pick_asset(&arm_only_release, &["photocraft"], p_x64, &[kind]), None, "x86_64 must never match an aarch64 asset for {kind:?}");
+            assert_eq!(pick_asset(&arm_only_release, &["photoshelf"], p_x64, &[kind]), None, "x86_64 must never match an aarch64 asset for {kind:?}");
         }
     }
 }

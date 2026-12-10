@@ -18,9 +18,6 @@ pub(crate) enum Category {
     Updates,
     Appearance,
     Storage,
-    Fonts,
-    Extensions,
-    Advanced,
 }
 
 impl Category {
@@ -30,9 +27,6 @@ impl Category {
             Self::Updates => tl!("Updates"),
             Self::Appearance => tl!("Appearance"),
             Self::Storage => tl!("Storage"),
-            Self::Fonts => tl!("Fonts"),
-            Self::Extensions => tl!("Extensions"),
-            Self::Advanced => tl!("Advanced"),
         }
     }
 }
@@ -176,15 +170,8 @@ impl LauncherUi {
             ui.vertical(|ui| {
                 ui.set_width(sidebar);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let suite = !lantern_core::hosted_catalog::suite_hidden();
-                // Fonts, extensions and Developer Builds (Advanced) belong to the suite.
-                if !suite && matches!(self.settings_category, Fonts | Extensions | Advanced) {
-                    self.settings_category = General;
-                }
-                for section in [General, Updates, Appearance, Storage, Fonts, Extensions, Advanced] {
-                    if (!suite && matches!(section, Fonts | Extensions | Advanced))
-                        || (matches!(section, Storage | Fonts | Advanced) && !self.caps.manage_apps)
-                    {
+                for section in [General, Updates, Appearance, Storage] {
+                    if section == Storage && !self.caps.manage_apps {
                         continue;
                     }
                     let active = self.settings_category == section;
@@ -225,9 +212,6 @@ impl LauncherUi {
                     match self.settings_category {
                         General => {
                             self.settings_language(ui);
-                            if !lantern_core::hosted_catalog::suite_hidden() {
-                                ui.checkbox(&mut self.settings.hide_community_apps, tl!("Hide community apps"));
-                            }
                             self.settings_background(ui, host);
                             self.settings_community(ui);
                         }
@@ -239,16 +223,6 @@ impl LauncherUi {
                             }
                         }
                         Storage => self.settings_install(ui, host),
-                        Fonts => {
-                            #[cfg(not(target_arch = "wasm32"))]
-                            self.settings_fonts(ui);
-                        }
-                        Extensions => sheet::panel(ui, tl!("Extensions"), |ui| {
-                            if ui.link("craft.ing ↗").clicked() {
-                                widgets::open_external_link(ui.ctx(), "https://craft.ing");
-                            }
-                        }),
-                        Advanced => self.settings_nightly(ui),
                     }
                 });
             });
@@ -259,7 +233,7 @@ impl LauncherUi {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if self.settings_category == Appearance {
                         context_card(ui, tl!("Preview"), 329.0, |ui| {
-                            let sample = lantern_core::LanternApp::by_id("photocraft").or_else(|| lantern_core::hosted_catalog::apps().first());
+                            let sample = lantern_core::hosted_catalog::apps().first();
                             if let Some(app) = sample {
                                 let t = Tokens::get(ui.ctx());
                                 let icon_size = match self.settings.icon_size {
@@ -303,24 +277,6 @@ impl LauncherUi {
                             }
                         });
                     }
-                    if self.settings_category == Appearance && !lantern_core::hosted_catalog::suite_hidden() {
-                        context_card(ui, "ThemeCraft", 272.0, |ui| {
-                            let t = Tokens::get(ui.ctx());
-                            ui.label("Lantern");
-                            ui.horizontal(|ui| {
-                                for fill in [t.bg, t.surface, t.control, t.line, t.accent, t.ink] {
-                                    let (rect, _) = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
-                                    ui.painter().rect(rect, 0.0, fill, t.hairline(), egui::StrokeKind::Inside);
-                                }
-                            });
-                            if widgets::button(ui, tl!("Open Extensions"), Kind::Secondary, ui.available_width()).clicked() {
-                                self.extensions.browse_themes();
-                                self.dialog = None;
-                                self.set_page(crate::Page::Extensions);
-                            }
-                        });
-                        return;
-                    }
                     context_card(ui, tl!("Lantern"), 0.0, |ui| {
                         ui.label(format!("{} {}", tl!("Version"), env!("CARGO_PKG_VERSION")));
                         if let Some(platform) = self.platform {
@@ -338,8 +294,8 @@ impl LauncherUi {
     }
 
     fn settings_contents(&mut self, ui: &mut Ui, host: &mut dyn Host, wide: bool) {
-        // The right column holds install, fonts and background settings, which need app
-        // management: without it (the web build) it would be empty, so one column is drawn.
+        // The right column holds install and background settings, which need app management:
+        // without it, it would be empty, so one column is drawn.
         let wide = wide && self.caps.manage_apps;
         // The columns are drawn from two closures that both need `self` and `host`: the pieces
         // are drawn one after the other, through a cell, never at the same time (were they ever,
@@ -357,9 +313,6 @@ impl LauncherUi {
                 this.settings_language(ui);
                 this.settings_updates(ui);
                 this.settings_appearance(ui);
-                if !lantern_core::hosted_catalog::suite_hidden() {
-                    this.settings_nightly(ui);
-                }
             },
             |ui| {
                 let Ok(mut state) = state.try_borrow_mut() else {
@@ -367,10 +320,6 @@ impl LauncherUi {
                 };
                 let (this, host) = &mut *state;
                 this.settings_install(ui, &mut **host);
-                #[cfg(not(target_arch = "wasm32"))]
-                if !lantern_core::hosted_catalog::suite_hidden() {
-                    this.settings_fonts(ui);
-                }
                 this.settings_background(ui, &mut **host);
                 this.settings_community(ui);
             },
@@ -474,33 +423,6 @@ impl LauncherUi {
         });
     }
 
-    /// Independent nightly discovery; the ordinary beta/RC filter stays in Updates.
-    fn settings_nightly(&mut self, ui: &mut Ui) {
-        sheet::panel(ui, tl!("Nightly builds"), |ui| {
-            let mut enabled = self.settings.nightly_enabled;
-            // Where builds can't be verified yet, nothing is offered to download; a choice
-            // already on can still be turned off.
-            let available = self.nightly.available();
-            let interactive = available || enabled;
-            let checkbox = egui::Checkbox::new(&mut enabled, tl!("Discover nightly builds (Developer Builds page)"));
-            let response = ui.add_enabled(interactive, checkbox);
-            if !available {
-                note(ui, tl!("Developer builds aren't available on this platform yet."));
-            }
-            if response.changed() {
-                if enabled {
-                    self.open_nightly_consent(response.id);
-                    if !crate::views::wide_header(ui.ctx()) {
-                        self.dialog = None;
-                    }
-                } else {
-                    self.act(crate::app::UiAction::NightlyConsent(false));
-                }
-            }
-            note(ui, tl!("Separate installs, settings and data. Turning this off keeps installed copies and their data."));
-        });
-    }
-
     /// Where apps go and in what format, for the desktop builds that manage installs.
     fn settings_install(&mut self, ui: &mut Ui, host: &mut dyn Host) {
         if !self.caps.manage_apps {
@@ -600,33 +522,6 @@ impl LauncherUi {
                 self.settings.preferred_kinds = choice.or(default_kind).into_iter().collect();
             }
             note(ui, tl!("Updates always use the format an app was installed with."));
-        });
-    }
-
-    /// The font store's download consent, preview settings and font sources, which every suite app
-    /// shares.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn settings_fonts(&mut self, ui: &mut Ui) {
-        sheet::panel(ui, tl!("Fonts"), |ui| {
-            let now = ui.input(|i| i.time);
-            let mut allowed = self.fonts.downloads_allowed(now);
-            if ui.checkbox(&mut allowed, tl!("Allow font downloads")).changed()
-                && let Err(e) = self.fonts.set_downloads_allowed(allowed)
-            {
-                self.toast_from_ui(fmt(tl!("Couldn't change the font download setting: {e}"), &[("e", &e)]), true);
-            }
-            note(
-                ui,
-                tl!(
-                    "Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting."
-                ),
-            );
-            ui.add_space(10.0);
-            self.fonts.preview_settings_ui(ui);
-            ui.add_space(10.0);
-            widgets::hud(ui, tl!("Sources"), Tokens::get(ui.ctx()).faint);
-            ui.add_space(2.0);
-            self.fonts.sources_ui(ui, &self.framework.host, &self.settings.fonts);
         });
     }
 
@@ -770,7 +665,6 @@ impl LauncherUi {
                 ui.horizontal(|ui| widgets::cells(ui, &mut theme_choice, &modes));
                 ui.label(tl!("Icon size"));
                 ui.horizontal_wrapped(icon_sizes);
-                ui.checkbox(&mut self.settings.hide_community_apps, tl!("Hide community apps"));
             });
         }
         if self.settings.text_scale_pct != previous_scale {

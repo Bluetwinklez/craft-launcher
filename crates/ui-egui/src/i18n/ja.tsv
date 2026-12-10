@@ -1,4 +1,4 @@
-# Japanese (ja) catalog for ArtCraft Launcher.
+# Japanese (ja) catalog for Lantern.
 # Format: context<TAB>source<TAB>translation
 # Empty context = plain UI string (tl!, t).
 # @id = command-id keyed (tr_id).
@@ -6,15 +6,12 @@
 # @msg = status/error message template (message, msg).
 # Other context = disambiguation for tr_ctx.
 #
-# Clean-room: written from the meaning of ArtCraft Launcher's English labels in neutral Japanese,
+# Clean-room: written from the meaning of Lantern's English labels in neutral Japanese,
 # using the terms Japanese-speaking users of creative software know. The user is addressed with
 # the neutral polite form (です・ます), as in most current Japanese software.
 #
 # Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "ArtCraft Launcher" (and its "Launcher" tag), suite
-# name "Craft App Suite",
-# app names (PhotoCraft, LightCraft, FilmCraft, DesignCraft, VectorCraft, PdfCraft, EffectCraft,
-# WordCraft, DeckCraft, GridCraft, CADCraft, SoundCraft, FigCraft), "GitHub", "Discord".
+# Product names ("Lantern", "GitHub") stay in English.
 # Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
 # Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
 # {what}, {unit}, {real}, {e} must appear in translation.
@@ -22,9 +19,7 @@
 # system has none, the interface stays in English.
 
 	Launcher	Launcher
-	Craft App Suite	Craft App Suite
 	by {name}	{name} 提供
-	Open Source Tools for Creatives, Makers, and Builders	クリエイター、メイカー、ビルダーのためのオープンソースツール
 	Settings	設定
 	Check for updates	更新を確認
 	Grid	グリッド
@@ -42,11 +37,9 @@
 	Status	ステータス
 	Installed version	インストール済みバージョン
 	Latest version	最新バージョン
-	Newest release	最新リリース
 	Discord	Discord
 	GitHub	GitHub
 	Website	ウェブサイト
-	Classic apps	クラシックアプリ
 	New apps	新着アプリ
 	NEW	新着
 	Install	インストール
@@ -108,7 +101,6 @@
 	Installing on Linux	Linux へのインストール
 	Installing on Windows	Windows へのインストール
 	Install new apps as	新しいアプリのインストール形式
-	System package (recommended)	システムパッケージ（推奨）
 	Updates always use the format an app was installed with.	更新は常に、アプリをインストールしたときの形式で行われます。
 	Running in the background	バックグラウンドで実行
 	Keep running in the tray when the window is closed	ウィンドウを閉じてもトレイで実行し続ける
@@ -135,10 +127,6 @@
 	{month} {day}, {year}	{year}年{month}{day}日
 
 	Automatically	自動
-	Every Craft app	すべての Craft アプリ
-	Apps on this computer	このコンピューターのアプリ
-	Installed apps with a newer version	新しいバージョンがあるインストール済みアプリ
-	Apps you can install	インストールできるアプリ
 	Pin to top	上部にピン留め
 	Unpin	ピン留めを外す
 	Pinned	ピン留め
@@ -153,7 +141,6 @@
 	Apps you hid	非表示にしたアプリ
 	Checked {ago} · using {sources}	最終確認: {ago} · 取得元: {sources}
 	{a} and {b}	{a} と {b}
-	Join the Discord	Discord に参加
 	Learn more	詳細を見る
 	Minimize	最小化
 	Maximize	最大化
@@ -163,7 +150,6 @@
 	Open link	リンクを開く
 	Update	更新
 	{name} icon	{name} のアイコン
-	Loading Lantern…	Lantern を読み込み中…
 	Cancel update	更新をキャンセル
 	Stop waiting; the update can be started again later	待機を中止します。更新は後で再開できます
 	Download again	再ダウンロード
@@ -193,25 +179,6 @@
 	Tarball (.tar.gz)	tarball (.tar.gz)
 
 # Contextual: each app's tagline, keyed by app id
-artcraft	AI image and video creation	AI画像・動画生成
-photocraft	Image editing	画像編集
-vectorcraft	Vector illustration	ベクターイラスト
-filmcraft	Video editing, color and sound	動画編集、カラー、サウンド
-lightcraft	Photo library and raw development	フォトライブラリと RAW 現像
-pdfcraft	Reading, organizing and protecting PDFs	PDF の閲覧、整理、保護
-effectcraft	Motion graphics and visual effects	モーショングラフィックスと視覚効果
-designcraft	Page layout and publishing	ページレイアウトと出版
-wordcraft	Writing and document design	文書作成とデザイン
-deckcraft	Presentations and slide shows	プレゼンテーションとスライドショー
-gridcraft	Spreadsheets and data	表計算とデータ
-craft-anything	Find out how any software works, then craft your own	あらゆるソフトウェアの仕組みを知り、自分だけのものを作る
-solidcraft	Parametric 3D CAD	パラメトリック3D CAD
-mailcraft	Mail, calendar and contacts	メール、カレンダー、連絡先
-notecraft	Notes, notebooks and canvas pages	ノート、ノートブック、キャンバスページ
-cadcraft	Computer-aided design and drafting	コンピューター支援設計と製図
-soundcraft	Recording, editing and mixing audio	オーディオの録音、編集、ミックス
-loopcraft	Pattern-based music workstation	パターンを組み合わせて作曲する音楽制作ワークステーション
-figcraft	Interface design and prototyping	インターフェースデザインとプロトタイピング
 
 # Contextual: month abbreviations for date rendering
 month	Jan	1月
@@ -229,9 +196,6 @@ month	Dec	12月
 	Not checked yet	まだ確認していません
 	Next GitHub check at {time}	次回の GitHub 確認: {time}
 	Next check at {time}	次回の確認: {time}
-	Installing for {platform}	{platform} にインストール
-	Downloads for {platform}	{platform} 用のダウンロード
-	No downloads for this system	このシステム用のダウンロードはありません
 	Couldn't open {name}: {e}	{name} を開けませんでした: {e}
 	Download cancelled	ダウンロードをキャンセルしました
 	Available to install	インストール可能
@@ -257,11 +221,8 @@ month	Dec	12月
 	Released	公開日
 	Auto	自動
 	Language	言語
-	Ascending	昇順
-	Descending	降順
 	Click to reverse the order	クリックして順序を反転
 	Click to sort by this column	クリックしてこの列で並べ替え
-	Like {name}	{name} と同様
 	{done} of {total}	{done} / {total}
 	Downloading	ダウンロード中
 	Verifying checksum…	チェックサムを検証中…
@@ -271,14 +232,9 @@ month	Dec	12月
 	Checking for updates…	更新を確認中…
 	Downloads the new version, replaces this one and opens it again	新しいバージョンをダウンロードし、現在のバージョンと置き換えて再び開きます
 	Couldn't check for updates: {f}	更新を確認できませんでした: {f}
-	Website (coming soon)	ウェブサイト（近日公開）
 	GitHub repository	GitHub リポジトリ
 	Update 1 app	1 個のアプリを更新
 	Update all ({count})	すべて更新（{count}）
-	⊞  Grid	⊞  グリッド
-	☰  Table	☰  テーブル
-	🔍  Search apps	🔍  アプリを検索
-	{name} {version}	{name} {version}
 	Match system	システムに合わせる
 	Dark	ダーク
 	Light	ライト
@@ -309,12 +265,6 @@ filter	Installed	インストール済み
 	Version	バージョン
 	Platforms	対応プラットフォーム
 	Releases	リリース
-	Enlarge picture	画像を拡大
-	Click to enlarge	クリックして拡大
-	Previous picture (←)	前の画像 (←)
-	Next picture (→)	次の画像 (→)
-	Loading pictures…	画像を読み込み中…
-	Pictures couldn't be loaded. Reopen this page to try again.	画像を読み込めませんでした。このページを開き直すと再試行します。
 	{name} details	{name} の詳細
 
 # Plural forms for Japanese (one form: Japanese nouns don't inflect for number)
@@ -389,7 +339,6 @@ filter	Installed	インストール済み
 	Visit Lantern on GitHub	GitHub で Lantern を開く
 @plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · {n} 件の更新があります
 
-	Download size: {size}	ダウンロードサイズ: {size}
 	Install folder	インストール先フォルダー
 	Default install folder	既定のインストール先フォルダー
 	System default	システムの既定
@@ -432,31 +381,6 @@ column	Author	作者
 	Older launcher versions require a manual reinstall.	古いランチャーに戻すには手動で再インストールする必要があります。
 	Your files may not open in older versions.	古いバージョンではファイルを開けない場合があります。
 	Enable automatic installs in Settings to follow new nightly builds.	新しいナイトリービルドを自動的に受け取るには、設定で自動インストールを有効にしてください。
-texturecraft	3D texture painting	3Dテクスチャペイント
-texturecraft	Paint materials on 3D models and export textures.	3Dモデルにマテリアルを塗り、テクスチャを書き出します。
-texturecraft	Materials	マテリアル
-texturecraft	Mesh maps	メッシュマップ
-texturecraft	Bake mesh maps and use smart materials.	メッシュマップをベイクし、スマートマテリアルを使用します。
-texturecraft	Paint textures on 3D models.	3Dモデルにテクスチャを描きます。
-	Hide community apps	コミュニティアプリを非表示
-materialcraft	Procedural material design	プロシージャルマテリアルの作成
-materialcraft	Build materials with node graphs.	ノードグラフでマテリアルを作成します。
-materialcraft	Create tileable PBR materials and export texture maps.	継ぎ目なく繰り返せるPBRマテリアルを作成し、テクスチャマップを書き出します。
-materialcraft	Node graphs	ノードグラフ
-materialcraft	Combine noises, patterns and filters.	ノイズ、パターン、フィルターを組み合わせます。
-materialcraft	Live previews	リアルタイムプレビュー
-materialcraft	Preview materials in 2D and on 3D models.	マテリアルを2Dと3Dモデル上でプレビューします。
-	Advanced	詳細設定
-	Migrate Flatpak bundles to Lantern OCI (experimental)	Flatpak バンドルを Lantern OCI に移行する（実験的）
-	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	更新時に対応するパッケージがあれば Craft 公式アプリを移行します。なければ引き続きバンドルを使用します。
-	The OCI repository is a preview with GPG verification disabled.	OCI リポジトリはプレビュー版で、GPG 検証は無効になっています。
-anicraft	2D vector animation	2Dベクターアニメーション
-anicraft	Vector animation on a timeline you know.	慣れ親しんだタイムラインでのベクターアニメーション。
-anicraft	Open-source 2D vector animation, built in pure Rust.	ピュアRustで構築されたオープンソースの2Dベクターアニメーション。
-anicraft	Familiar by design	直感的なデザイン
-anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	ステージ、ツール、タイムライン、レイヤー、キーフレーム、プロパティ、ライブラリが期待通りの場所に配置され、オニオンスキンも備えています。
-anicraft	Tweens that ease	滑らかなトゥイーン
-anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	8つのイージングプリセットとカスタム曲線を持つクラシックトゥイーン、そしてシェイプトゥイーンに対応。
 	Version pinned to {version}. Click to unlock.	バージョンは {version} に固定されています。クリックすると固定を解除します。
 	Unlock version?	バージョンの固定を解除しますか？
 	{app} is pinned to {version}. Follow the latest release instead?	{app} は {version} に固定されています。代わりに最新リリースを使用しますか？
@@ -464,82 +388,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	フォント
-	Allow font downloads	フォントのダウンロードを許可
-	Couldn't change the font download setting: {e}	フォントのダウンロード設定を変更できませんでした: {e}
-	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	フォントは、インストールするときにだけ、そのソースからダウンロードされます。フォントのプレビューには、下に専用の設定があります。この設定はすべての Craft アプリで共通です。
-	Sources	ソース
 	Apps	アプリ
-	Fonts for every Craft app	すべての Craft アプリで使えるフォント
 # The font preview settings in Settings' Fonts box.
-	Show font previews	フォントのプレビューを表示
-	Font preview server	フォントプレビューサーバー
-	Couldn't use this server: {e}	このサーバーは使用できません: {e}
-	Couldn't change the font previews setting: {e}	フォントのプレビュー設定を変更できませんでした: {e}
-	Set by {name} in the environment.	環境変数 {name} で設定されています。
-	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	インストールしていないフォントは、このサーバーからプレビューを表示します。インストール時もまずこのサーバーを試します。空欄の場合は既定のサーバーを使います。
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
-	Enable developer builds	Enable developer builds
-	Enable developer builds?	Enable developer builds?
-	Install developer build	Install developer build
-	New builds as the apps evolve. Stable copies stay separate.	New builds as the apps evolve. Stable copies stay separate.
-	No developer build is available yet.	No developer build is available yet.
-	Only this developer build will be removed. Stable copies and user data are kept.	Only this developer build will be removed. Stable copies and user data are kept.
-	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.
-	Open stable	Open stable
-	Developer Builds	Developer Builds
-	Developer Build	Developer Build
-	Developer builds are off. Installed copies and their data are kept.	Developer builds are off. Installed copies and their data are kept.
-	Developer build installation is unavailable on this platform.	Developer build installation is unavailable on this platform.
-	Show installed copy	Show installed copy
 	Stable	Stable
-	These are developer builds. They will have issues and may lose work.	These are developer builds. They will have issues and may lose work.
-	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.
-	Try nightly builds	Try nightly builds
-	Turn off developer builds	Turn off developer builds
-	Uninstall developer build	Uninstall developer build
-	Uninstall developer build?	Uninstall developer build?
-	Uninstall developer build…	Uninstall developer build…
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
-	Developer builds are off.	Developer builds are off.
-	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.
-	Installed developer build	Installed developer build
-	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Nightly builds use a separate install and settings. Stable updates stay unchanged.
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
-	Could not check for developer builds.	Could not check for developer builds.
-	No developer builds are available yet.	No developer builds are available yet.
-	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	プレリリースチャンネルは、毎晩最新のコードで自動的に更新されます。バグ、パフォーマンスや安定性の問題、未完成の機能が含まれている場合があります。重要な作業には、安定版チャンネルをご利用ください。
-	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.
-	It may have bugs, performance and stability issues, and unfinished work.	It may have bugs, performance and stability issues, and unfinished work.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
-	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	プレビュー版では新機能をいち早く試せますが、不具合があり、未保存の作業が失われるおそれがあります。
-	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	プレビュー版は独自の設定とデータを使用して安定版アプリと並行してインストールされるため、安定版の環境は変更されません。新しいバージョンで保存したファイルは安定版で開けない場合があるため、重要なファイルをプレビュー版で開く前に、必ずバックアップしてください。
-	You can turn this off at any time without deleting your installed developer builds or their data.	この設定はいつでもオフにできます。インストール済みのプレビュー版アプリやそのデータは削除されません。
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
-	{month}/{day}/{year}	{year}/{month}/{day}
 
 # Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
 	Nightly builds	ナイトリービルド
-	Discover nightly builds (Developer Builds page)	ナイトリービルドを探す（Developer Builds ページ）
-	Separate installs, settings and data. Turning this off keeps installed copies and their data.	インストール先、設定、データは別々です。オフにしてもインストール済みのコピーとそのデータは保持されます。
-	Developer builds aren't available on this platform yet.	Developer builds aren't available on this platform yet.
 	Betas and release candidates can replace your stable installation.	ベータ版やリリース候補版は、安定版のインストールを置き換える場合があります。
 
 # Nightly status (English fallback; localization is maintained upstream).
-	Previous verified result is stale. Check again before installing.	Previous verified result is stale. Check again before installing.
-	Last verified: {ago}	Last verified: {ago}
-	Last attempt: {ago}	Last attempt: {ago}
-	Retry available in {minutes} min	Retry available in {minutes} min
 	Announcements	お知らせ
 	No announcements	お知らせはありません
 @plural	Announcements, {n} unread|Announcements, {n} unread	お知らせ、未読 {n} 件
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back
@@ -548,77 +416,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 @msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.
 
 # Developer Builds card and operation feedback
-	Available · {date}	Available · {date}
-	Available: {version}	Available: {version}
-	Build details	Build details
-	Build info is outdated.	Build info is outdated.
-	Check for updates.	Check for updates.
-	Couldn’t check {app} for updates: {reason}	Couldn’t check {app} for updates: {reason}
-	Couldn’t finish installing the {app} developer build: {reason}	Couldn’t finish installing the {app} developer build: {reason}
-	Couldn’t finish uninstalling the {app} developer build: {reason}	Couldn’t finish uninstalling the {app} developer build: {reason}
-	Couldn’t open the {app} developer build: {reason}	Couldn’t open the {app} developer build: {reason}
-	Couldn’t show the {app} developer build: {reason}	Couldn’t show the {app} developer build: {reason}
-	Couldn’t verify the latest build.	Couldn’t verify the latest build.
-	Installed · {date}	Installed · {date}
-	Installed: {version}	Installed: {version}
-	Last seen	Last seen
-	Last seen · {date}	Last seen · {date}
-	Last seen: {version}	Last seen: {version}
-	No verified build information.	No verified build information.
-	Not checked yet.	Not checked yet.
-	This build can’t be installed.	This build can’t be installed.
-	Update available · {date}	Update available · {date}
-	Wait for the next check.	Wait for the next check.
-	{app} developer build: {reason}	{app} developer build: {reason}
-	Check for updates to install.	Check for updates to install.
 	Show in folder	Show in folder
-	Check details	Check details
-	Couldn’t check for developer builds.	Couldn’t check for developer builds.
-	Developer builds need attention.	Developer builds need attention.
-	No developer builds available · checked {ago}	No developer builds available · checked {ago}
-	Some apps couldn’t be checked.	Some apps couldn’t be checked.
-	Some apps still need to be checked.	Some apps still need to be checked.
-	Try checking again.	Try checking again.
-	Nightly only	ナイトリーのみ
-	Available in Developer Builds	Developer Builds で利用可能
-stencilcraft	Vinyl, stencil and laser cut studio	ビニール・ステンシル・レーザーカットスタジオ
 	Icon size	アイコンのサイズ
 	Small	小
 	Medium	中
 	Large	大
-	All apps	すべてのアプリ
-	Extensions	拡張機能
-	Filter extensions	拡張機能を絞り込む
-	No matching extensions	一致する拡張機能はありません
 	Retry	再試行
-	Connection lost	接続が切れました
-	Installed for the Craft apps only: the copy into the system font folder was refused	Craft アプリ専用としてインストールしました：システムのフォントフォルダーへのコピーが拒否されました
-	The font is no longer installed, so it was not shared	フォントがインストールされていないため、共有しませんでした
 	Previous	前へ
 	Next	次へ
 	General	一般
 	Storage	ストレージ
 	Overview	概要
 	Manage	管理
-	Discover	見つける
 	View	表示
-	All fonts	すべてのフォント
-	Favourites	お気に入り
 	Filters	フィルター
-	Search fonts	フォントを検索
 	Preview	プレビュー
-	Make every pixel yours	すべてのピクセルを自分らしく
-	Variable fonts	可変フォント
-	No fonts found	フォントが見つかりません
 	Description	説明
 	Publisher	公開元
 	Actions	操作
-	Search apps, fonts, extensions	アプリ、フォント、拡張機能を検索
 	About this app	このアプリについて
 	Installation	インストール
-	Top rated	評価の高い順
-	Browse by Craft app	Craft アプリ別に表示
-	New on craft.ing	craft.ing の新着
 	Theme	テーマ
 	Density	表示密度
 	Compact	コンパクト
@@ -627,44 +444,23 @@ stencilcraft	Vinyl, stencil and laser cut studio	ビニール・ステンシル�
 	Unread	未読
 	Mark all read	すべて既読にする
 	View announcement	お知らせを表示
-	Add a community app	コミュニティアプリを追加
-	Browse community projects on craft.ing.	craft.ing でコミュニティのプロジェクトを探せます。
-	Open Extensions	拡張機能を開く
 	Custom app icons	カスタムアプリアイコン
 	Change icon	アイコンを変更
 	Set icon	アイコンを設定
 	Reset icon	アイコンを元に戻す
 	{count} downloads · {size}	{count} ダウンロード · {size}
-	All categories	すべてのカテゴリ
 	Close matches for “{query}”	「{query}」に近い検索結果
 	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ 移動   Enter 開く   Esc 閉じる
-	Works with	Works with
 	Mode	Mode
-	Themes and presets	Themes and presets
-	Show less	Show less
-	View all	View all
 	Update all	すべて更新
 	Sort available: {order}	Sort available: {order}
-	No stable release	No stable release
-	Featured	Featured
 	Follow the system or choose a mode.	Follow the system or choose a mode.
 	Launcher color palette.	Launcher color palette.
 	Comfortable gives controls more room.	Comfortable gives controls more room.
 	Scales interface text.	Scales interface text.
 	Sets the app icon size on catalog cards.	Sets the app icon size on catalog cards.
-	{count} styles	{count} styles
-	View details	View details
-	Catalog source	Catalog source
-	Reset filters	Reset filters
 	Script	Script
-	Any script	Any script
-	Any language	Any language
 	Source	Source
-	All sources	All sources
-	Catalog order	Catalog order
-	Styles	Styles
 	Category	Category
-	All types	All types
-	{count} extensions	{count} extensions
 	By {name}	{name} 提供
 	Current Version	インストール済みバージョン
