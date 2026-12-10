@@ -278,7 +278,6 @@ impl VerifiedCatalog {
                             .collect::<Vec<_>>()
                             .into_boxed_slice(),
                     ),
-                    shots: &[],
                 });
             }
             apps.push(LanternApp {
