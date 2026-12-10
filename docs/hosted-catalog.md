@@ -36,7 +36,7 @@ The signed file updates app copy, colors, details, desktop categories, window
 class, icons and display order. Invalid rows are skipped, unknown fields ignored,
 and a document with no valid rows is rejected. New official apps can be added
 without a launcher release, within the existing source policy: a lowercase safe
-ID, its matching `storytold/<id>` repository, ArtCraft publisher/team, default
+ID, its matching `storytold/<id>` repository, upstream publisher/team, default
 bundle ID and no legacy aliases. Existing app names, aliases, bundle IDs,
 repositories, publishers and macOS signing teams stay pinned to the bundled
 entry. A signature cannot add an unapproved community app or change an existing
@@ -81,13 +81,13 @@ Announcements and alerts use the same key and checks from their own signed file:
 
 ## Developer Builds
 
-Developer Builds list the signed ArtCraft catalog, including a reverified disk snapshot before
+Developer Builds list the signed upstream catalog, including a reverified disk snapshot before
 network refresh. Opening the page, scheduled checks and Refresh never ask GitHub for releases,
 release pages or isolation descriptors. Missing, stale, invalid or offline catalog answers do not
 fall back to GitHub. Stale cached listings remain visible but cannot start an install. When a
 listing's signed freshness ends, the next scheduled check revalidates it rather than waiting for
 the app's usual cadence (never sooner than a minute after the last check); a catalog request the
-ArtCraft throttle holds back costs no app its turn, and the page asks again when the hold ends.
+upstream throttle holds back costs no app its turn, and the page asks again when the hold ends.
 
 A listing is not an installation token. A card's Install and Update name the exact release it
 shows (`Command::InstallOffer`); if the current offer differs in any way, the click is refused

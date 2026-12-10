@@ -71,7 +71,7 @@ fn nightly_job_progress(phase: JobPhase) -> (Option<f32>, String) {
     }
 }
 
-/// The line the Developer Builds page shows while a catalog hold (a server backoff or the ArtCraft
+/// The line the Developer Builds page shows while a catalog hold (a server backoff or the upstream
 /// throttle) is holding the next check back. Developer Builds discovery never asks GitHub, so it
 /// uses the stable page's neutral short wording. `None` when there is no hold in the future.
 fn held_back_line(until: Option<i64>, now: i64) -> Option<String> {
@@ -1664,7 +1664,7 @@ mod status_tests {
                     prerelease: true,
                     ..Default::default()
                 }),
-                from: Origin::ArtCraftApi,
+                from: Origin::UpstreamApi,
             },
             Event::NightlyStatus {
                 app: "photocraft".into(),
@@ -1733,7 +1733,7 @@ mod status_tests {
                         prerelease: true,
                         ..Default::default()
                     }),
-                    from: Origin::ArtCraftApi,
+                    from: Origin::UpstreamApi,
                 },
                 Event::NightlyStatus {
                     app: "photocraft".into(),
@@ -1951,7 +1951,7 @@ mod status_tests {
         fake.now.set(200);
         fake.events.borrow_mut().extend([
             Event::CheckStarted,
-            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Failed("offline".into()), from: Origin::ArtCraftApi },
+            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Failed("offline".into()), from: Origin::UpstreamApi },
             status(200, 100, true, Some(600)),
             finished(201),
         ]);
@@ -2282,7 +2282,7 @@ mod status_tests {
                 )
             };
             fake.events.borrow_mut().extend([
-                Event::Latest { app: entry.app.id.into(), latest, from: Origin::ArtCraftApi },
+                Event::Latest { app: entry.app.id.into(), latest, from: Origin::UpstreamApi },
                 Event::NightlyStatus { app: entry.app.id.into(), status },
             ]);
         }
@@ -2304,7 +2304,7 @@ mod status_tests {
         // `published_at`), fall back to `verified_at` rather than trusting a future attempt time.
         let first_id = ui.nightly.entries[0].app.id.to_owned();
         fake.events.borrow_mut().extend([
-            Event::Latest { app: first_id.clone(), latest: LatestRelease::None, from: Origin::ArtCraftApi },
+            Event::Latest { app: first_id.clone(), latest: LatestRelease::None, from: Origin::UpstreamApi },
             Event::NightlyStatus {
                 app: first_id,
                 status: NightlyStatus {
@@ -2525,7 +2525,7 @@ mod status_tests {
         // catalog offer, CheckFinished suppresses the toast because the signed catalog loaded.
         fake.events.borrow_mut().extend([
             Event::CheckStarted,
-            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::ArtCraftApi },
+            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::UpstreamApi },
             Event::NightlyStatus {
                 app: "gridcraft".into(),
                 status: NightlyStatus { attempted_at: Some(1000), stale: true, message: Some(NO_CANDIDATE.into()), ..Default::default() },
@@ -2554,7 +2554,7 @@ mod status_tests {
         });
         fake.events.borrow_mut().extend([
             Event::CheckStarted,
-            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::ArtCraftApi },
+            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::UpstreamApi },
             finished(1000),
         ]);
         let toasts = state.logic(&settings);
@@ -2569,8 +2569,8 @@ mod status_tests {
         let mut offline_state = NightlyState::new(Some(Box::new(offline_fake.clone())), None);
         offline_fake.events.borrow_mut().extend([
             Event::CheckStarted,
-            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::ArtCraftApi },
-            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::ArtCraftApi },
+            Event::Latest { app: "photocraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::UpstreamApi },
+            Event::Latest { app: "gridcraft".into(), latest: LatestRelease::Failed(NO_CANDIDATE.into()), from: Origin::UpstreamApi },
             finished(1000),
         ]);
         let toasts = offline_state.logic(&settings);

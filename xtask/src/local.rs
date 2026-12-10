@@ -1,12 +1,12 @@
-//! `cargo xtask local`: install the Craft apps from builds on this machine instead of GitHub.
+//! `cargo xtask local`: install the suite apps from builds on this machine instead of GitHub.
 //!
 //! - `sync` pulls every app's checkout (the sibling folders of this repo), builds and packages the
 //!   ones whose version isn't in the mirror yet, and files the results under
 //!   `<mirror>/<app>/<version>/` with a `SHA256SUMS.txt`.
 //! - `serve` serves the mirror on 127.0.0.1 and answers `release_info.json` with a feed (the same
-//!   shape as ArtCraft's) written fresh from whatever is in the mirror at that moment.
+//!   shape as upstream's) written fresh from whatever is in the mirror at that moment.
 //!
-//! Run the launcher with `ARTCRAFT_LAUNCHER_DOWNLOAD_BASE=http://127.0.0.1:<port>/` and it installs
+//! Run the launcher with `LANTERN_DOWNLOAD_BASE=http://127.0.0.1:<port>/` and it installs
 //! and updates from the mirror alone.
 
 use std::collections::BTreeMap;
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Every Craft App: (id = folder name, display name). Keep in step with `catalog::SUITE`.
+/// Every suite App: (id = folder name, display name). Keep in step with `catalog::SUITE`.
 const APPS: &[(&str, &str)] = &[
     ("photocraft", "PhotoCraft"),
     ("vectorcraft", "VectorCraft"),
@@ -68,7 +68,7 @@ commands:
   status [--root <dir>] [--mirror <dir>]
                   each app's checked-out version and commit next to what's mirrored
 
-then: ARTCRAFT_LAUNCHER_DOWNLOAD_BASE=http://127.0.0.1:8787/ cargo run -p lantern --features local-mirror
+then: LANTERN_DOWNLOAD_BASE=http://127.0.0.1:8787/ cargo run -p lantern --features local-mirror
 ";
 
 #[derive(Clone)]
@@ -439,7 +439,7 @@ fn sha256(path: &Path) -> Result<String, String> {
 
 // ---- feed ---------------------------------------------------------------------------------------
 
-/// A feed (ArtCraft's `release_info` shape) for the newest complete version of every app.
+/// A feed (upstream's `release_info` shape) for the newest complete version of every app.
 fn feed(mirror: &Path, base: &str) -> String {
     let now = rfc3339(unix_now());
     let mut apps = String::new();
@@ -564,7 +564,7 @@ fn serve(o: &Opts) -> Result<(), String> {
     let base = format!("http://127.0.0.1:{}/", o.port);
     println!("serving {} at {base}", o.mirror.display());
     println!("feed:    {base}release_info.json");
-    println!("launch:  ARTCRAFT_LAUNCHER_DOWNLOAD_BASE={base} cargo run -p lantern --features local-mirror");
+    println!("launch:  LANTERN_DOWNLOAD_BASE={base} cargo run -p lantern --features local-mirror");
     if let Some(every) = o.sync_every {
         // Syncs run one after another on their own thread, so a long build never holds up a
         // download; a version only joins the feed once its build is complete.

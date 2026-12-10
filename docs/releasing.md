@@ -3,7 +3,7 @@
 The version lives only in `[workspace.package] version` in the root `Cargo.toml`
 (`cargo xtask version`, `cargo xtask version set X.Y.Z[-pre]`). Pushing to the `release` branch runs
 `.github/workflows/release.yml`, which builds every platform and creates the draft GitHub Release
-**ArtCraft Launcher v<version>** with `SHA256SUMS.txt`.
+**Lantern v<version>** with `SHA256SUMS.txt`.
 
 Release asset names are fixed; the launcher's own self-update and the README rely on them:
 
@@ -35,19 +35,19 @@ Packaging facts the code relies on:
   and run through `flatpak-spawn --host`. When the host has no usable Flatpak — none installed,
   or `flatpak-spawn` not allowed — `linux::order_available_kinds` offers the release tarball
   instead: it is unpacked into `<data>/apps/<app>` (`bin/`, `share/`) and run with `HOME` =
-  `<data>/apps/<app>/home`, so a Craft App's settings stay in the sandbox. An update swaps
+  `<data>/apps/<app>/home`, so a suite App's settings stay in the sandbox. An update swaps
   `bin/` and `share/` and keeps `home/`; removing the app takes those two folders only. Outside
   a sandbox the tarball is not on offer at all.
 - `--socket=pulseaudio` in the launcher manifests is for an app running *inside* the sandbox
   (SoundCraft's ALSA reaches the runtime's PulseAudio plugin through it); it also covers the
   microphone, which SoundCraft records through.
-- `build.rs` reads `ARTCRAFT_LAUNCHER_BUILD_SHA` / `ARTCRAFT_LAUNCHER_BUILD_DATE` and, on Windows,
-  embeds `assets/app-icon/artcraft-launcher.ico`, failing the build when
-  `ARTCRAFT_LAUNCHER_REQUIRE_WINRES=1` and it can't.
+- `build.rs` reads `LANTERN_BUILD_SHA` / `LANTERN_BUILD_DATE` and, on Windows,
+  embeds `assets/app-icon/lantern.ico`, failing the build when
+  `LANTERN_REQUIRE_WINRES=1` and it can't.
 
 ## Signed catalog at build and runtime
 
-For an offline or reproducible build, set `ARTCRAFT_CATALOG_DIR` to a pinned snapshot containing
+For an offline or reproducible build, set `LANTERN_CATALOG_DIR` to a pinned snapshot containing
 `launcher-catalog.toml`, its detached `.sig`, and the `launcher-app-icons/<id>-<sha256>.png`
 files. The build verifies the signature and icon digests. The default network build uses a
 verified cache under the Cargo target directory (or `ARTCRAFT_CATALOG_CACHE_DIR`).

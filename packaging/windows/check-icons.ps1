@@ -11,7 +11,7 @@
   notifications need it).
 #>
 param(
-  [string] $WxsPath = (Join-Path $PSScriptRoot 'artcraft-launcher.wxs')
+  [string] $WxsPath = (Join-Path $PSScriptRoot 'lantern.wxs')
 )
 $ErrorActionPreference = 'Stop'
 $AppId = 'com.bluetwinklez.lantern'

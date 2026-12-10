@@ -309,7 +309,7 @@ pub(crate) struct Record {
     pub attempted_at: Option<i64>,
     pub verified_at: Option<i64>,
     pub retry_at: Option<i64>,
-    /// Descriptor backoff is bound to one exact release, not the ArtCraft catalog scheduler.
+    /// Descriptor backoff is bound to one exact release, not the upstream catalog scheduler.
     pub verification: Option<VerificationRetry>,
     /// A bounded display identity only, never an install token or cached release.
     pub tag: Option<String>,
@@ -385,7 +385,7 @@ pub(crate) struct State {
     startup: bool,
     load_error: Option<String>,
     pending_save: bool,
-    /// Until when the ArtCraft throttle holds catalog requests, as the last held sweep saw it.
+    /// Until when the upstream throttle holds catalog requests, as the last held sweep saw it.
     /// Automatic sweeps wait for it instead of re-queueing apps that cannot be asked yet.
     held_until: Option<i64>,
     /// For each key this sweep chose, its `(attempted_at, complete)` before `begin` stamped it. A
@@ -440,7 +440,7 @@ impl State {
             return Err("Invalid Nightly scheduling metadata.".into());
         }
         // Current writers emit `verification` even when it is null. Older records lack it,
-        // and their generic Retry-After may belong to GitHub rather than the ArtCraft catalog.
+        // and their generic Retry-After may belong to GitHub rather than the upstream catalog.
         // Inspect this existing discriminator only after typed and bounded validation; retain
         // every other field, current catalog hold and exact-build hold. FeedThrottle is separate.
         let wire: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
@@ -575,7 +575,7 @@ impl State {
         chosen
     }
 
-    /// The ArtCraft throttle held this sweep's catalog request until `until`. Nothing was asked,
+    /// The upstream throttle held this sweep's catalog request until `until`. Nothing was asked,
     /// so no app is charged a turn and activation revalidation stays pending.
     pub(crate) fn hold_catalog(&mut self, until: i64) {
         self.held_until = Some(until);
@@ -586,7 +586,7 @@ impl State {
         self.held_until = None;
     }
 
-    /// The ArtCraft throttle's hold on catalog requests, while it lasts.
+    /// The upstream throttle's hold on catalog requests, while it lasts.
     pub(crate) fn catalog_hold(&self, now: i64) -> Option<i64> {
         self.held_until.filter(|until| *until > now)
     }

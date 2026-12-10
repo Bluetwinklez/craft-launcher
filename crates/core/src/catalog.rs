@@ -1,4 +1,4 @@
-//! The Craft App Suite: bundled data with a signed hosted startup snapshot.
+//! The app suite: bundled data with a signed hosted startup snapshot.
 //!
 //! The list is data so a later version can fetch it from an API; [`SUITE`] is the built-in copy.
 //!
@@ -6,7 +6,7 @@
 //! keyed by the app id (`tr_ctx(app.id, app.tagline)` in `ui-egui`).
 
 /// Who makes an app. Official apps live under [`GITHUB_OWNER`]; a community app is maintained
-/// outside ArtCraft and is labelled as such wherever it is shown.
+/// outside upstream and is labelled as such wherever it is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppKind {
     Official,
@@ -43,7 +43,7 @@ pub struct LanternApp {
     pub kind: AppKind,
     /// Who publishes it, as the card's byline shows it (`ArtCraft`, `Tangency Labs`).
     pub publisher: &'static str,
-    /// The publisher its Windows installer names, when it isn't ArtCraft's (`Learning Machines LLC`).
+    /// The publisher its Windows installer names, when it isn't upstream's (`Learning Machines LLC`).
     pub msi_publisher: Option<&'static str>,
     /// The bundle id when it isn't `ai.storyteller.<id>` (a community app brings its own).
     pub bundle: Option<&'static str>,
@@ -59,7 +59,7 @@ pub struct LanternApp {
 
 impl LanternApp {
     /// This app has a separate Nightly destination on every host, even where installation refuses.
-    /// Every official Craft App in the signed catalog uses the separate Nightly channel; community
+    /// Every official suite App in the signed catalog uses the separate Nightly channel; community
     /// apps and the launcher itself keep the ordinary version picker.
     pub fn has_separate_nightly_channel(&self) -> bool {
         self.kind == AppKind::Official && self.id != LAUNCHER_ID
@@ -160,22 +160,22 @@ const fn app(
         bundle: None,
         former_bundles: &[],
         site: None,
-        mac_team: Some(ARTCRAFT_TEAM_ID),
+        mac_team: Some(SUITE_TEAM_ID),
     }
 }
 
 // The bundled suite, in website display order, then the approved community apps.
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-/// The Apple Developer team that signs every official Craft App and ArtCraft Launcher (Learning
+/// The Apple Developer team that signs every official suite App and Lantern (Learning
 /// Machines LLC): the macOS side of the Windows publisher check.
-pub const ARTCRAFT_TEAM_ID: &str = "DJ6XS33FX8";
+pub const SUITE_TEAM_ID: &str = "DJ6XS33FX8";
 
-/// The GitHub account every official Craft App's repository lives under. The release feed can
+/// The GitHub account every official suite App's repository lives under. The release feed can
 /// only move an app within it; a community app installs from its own repo, pinned in [`SUITE`].
 pub const GITHUB_OWNER: &str = "storytold";
 
-/// Lantern itself, described like a Craft App so the release check and the version list use
+/// Lantern itself, described like a suite App so the release check and the version list use
 /// the same machinery. Its release assets are named `lantern-<ver>-…`; the internal id stays
 /// `artcraft-launcher` so job and settings keys keep working. Not part of [`SUITE`].
 pub const LAUNCHER: LanternApp = LanternApp {
@@ -202,7 +202,7 @@ pub const LAUNCHER_ID: &str = "artcraft-launcher";
 
 include!(concat!(env!("OUT_DIR"), "/app_icons.rs"));
 
-/// A Craft App's 128 px icon (PNG), fetched from the signed hosted catalog (or build-time cache):
+/// A suite App's 128 px icon (PNG), fetched from the signed hosted catalog (or build-time cache):
 /// the UI draws it, and the Linux install puts it in the desktop menu.
 pub fn app_icon_png(id: &str) -> Option<&'static [u8]> {
     if let Some(icon) = crate::hosted_catalog::icon(id) {
@@ -262,7 +262,7 @@ mod tests {
         }
         let grid = LanternApp::by_id("gridcraft").unwrap();
         assert_eq!(grid.bundle_id(), "ai.storyteller.gridcraft");
-        assert_eq!(grid.mac_team, Some(ARTCRAFT_TEAM_ID));
+        assert_eq!(grid.mac_team, Some(SUITE_TEAM_ID));
     }
 
     #[test]

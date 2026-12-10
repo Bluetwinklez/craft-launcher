@@ -4,8 +4,8 @@
   extensions: `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`).
   Built by package.ps1:
 
-    wix build artcraft-launcher.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
-      -culture en-US -loc artcraft-launcher.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
+    wix build lantern.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
+      -culture en-US -loc lantern.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
       -d BinDir=... -d IconPath=... -d BannerBmp=... -d DialogBmp=... -o out.msi
 
   Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\Bluetwinklez\Lantern, so
@@ -140,7 +140,7 @@
     <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmp)" />
 
     <!-- The full version (Version is numeric, so it drops a pre-release tag), shown on the wizard's
-         pages through artcraft-launcher.en-us.wxl. -->
+         pages through lantern.en-us.wxl. -->
     <Property Id="ArtCraftLauncherVersion" Value="$(var.DisplayVersion)" />
 
     <!-- Finish page: say where to find the launcher, and offer to start it (ticked by default). -->

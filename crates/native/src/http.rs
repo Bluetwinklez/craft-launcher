@@ -40,7 +40,7 @@ pub enum Fetched {
 #[derive(Clone)]
 pub struct Http {
     small: ureq::Agent,
-    /// ArtCraft's release feed: a short timeout, so a slow server never holds up a check.
+    /// upstream's release feed: a short timeout, so a slow server never holds up a check.
     feed: ureq::Agent,
     no_redirect: ureq::Agent,
     download: ureq::Agent,
@@ -73,7 +73,7 @@ pub(crate) struct NightlyHttpError {
     pub over_budget: bool,
 }
 
-/// Why ArtCraft's release feed couldn't be read.
+/// Why upstream's release feed couldn't be read.
 #[derive(Debug)]
 pub struct FeedError {
     pub why: String,
@@ -219,7 +219,7 @@ impl Http {
             .new_agent();
         // An optional token raises GitHub's limit from 60 to 5000 requests an hour. Only ever sent
         // to api.github.com.
-        let token = std::env::var("ARTCRAFT_LAUNCHER_GITHUB_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+        let token = std::env::var("LANTERN_GITHUB_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
         let budget = std::sync::Arc::new(crate::github_budget::GitHubBudget::in_memory(crate::github_budget::STABLE));
         Ok(Self {
             small,
@@ -246,7 +246,7 @@ impl Http {
     /// This is used only by the immutable Nightly backend, never by stable requests.
     pub(crate) fn with_nightly_test_transport(mut self) -> Result<Self, String> {
         if cfg!(all(feature = "local-mirror", debug_assertions))
-            && let Ok(base) = std::env::var("ARTCRAFT_LAUNCHER_DOWNLOAD_BASE")
+            && let Ok(base) = std::env::var("LANTERN_DOWNLOAD_BASE")
         {
             self.nightly_mirror = Some(NightlyMirror::new(&base)?);
         }
@@ -287,7 +287,7 @@ impl Http {
     }
 
     /// This client without the user's GitHub token, for tests that must not depend on the
-    /// environment's `ARTCRAFT_LAUNCHER_GITHUB_TOKEN`.
+    /// environment's `LANTERN_GITHUB_TOKEN`.
     #[cfg(test)]
     pub(crate) fn without_token(mut self) -> Self {
         self.token = None;
@@ -353,7 +353,7 @@ impl Http {
         }
     }
 
-    /// ArtCraft's release feed, or why it couldn't be read. Never takes more than ~10 seconds.
+    /// upstream's release feed, or why it couldn't be read. Never takes more than ~10 seconds.
     pub fn get_feed(&self, url: &str) -> Result<String, FeedError> {
         let failed = |why: String| FeedError { why, throttled: false, retry_after: None };
         self.intercept_test_request(url).map_err(failed)?;
@@ -1902,7 +1902,7 @@ pub(crate) mod tests {
         enc.finish().unwrap()
     }
 
-    /// Live: a real Craft App release asset (`cargo test -p lantern-native -- --ignored`).
+    /// Live: a real suite App release asset (`cargo test -p lantern-native -- --ignored`).
     #[test]
     #[ignore = "needs network access"]
     fn downloads_a_real_release_asset() {

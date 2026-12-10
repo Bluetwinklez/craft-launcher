@@ -16,7 +16,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 
-PKG=artcraft-launcher
+PKG=lantern
 APP_NAME="ArtCraft Launcher"
 
 ARCH=universal

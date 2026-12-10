@@ -3,7 +3,7 @@
 //! [`super::windows::run_batched`] gathers the members of an "update all" into one call of the
 //! installer queue; the one whose call it is writes what the session is to do into a manifest
 //! beside the checked packages and starts the launcher's own exe elevated (`ShellExecuteEx`,
-//! verb `runas`). No PowerShell, nothing encoded, nothing hidden: the one prompt names ArtCraft
+//! verb `runas`). No PowerShell, nothing encoded, nothing hidden: the one prompt names upstream
 //! Launcher and its signed publisher, and each package still shows its own installer progress
 //! window. A hidden, elevated, encoded PowerShell route did this before and was withdrawn after
 //! behavioural antivirus flagged it (see `docs/incident-2026-10-windows-antivirus.md`).

@@ -1,8 +1,8 @@
-//! Bundled images: each Craft App's icon and the launcher's own.
+//! Bundled images: each suite App's icon and the launcher's own.
 
 use egui::ImageSource;
 
-/// The 128 px icon of a Craft App ([`catalog::app_icon_png`](lantern_core::catalog::app_icon_png)).
+/// The 128 px icon of a suite App ([`catalog::app_icon_png`](lantern_core::catalog::app_icon_png)).
 pub fn app(id: &str) -> Option<ImageSource<'static>> {
     let png = lantern_core::catalog::app_icon_png(id)?;
     let revision = icon_revision(id);
@@ -27,7 +27,7 @@ pub(crate) fn set_custom(ctx: &egui::Context, id: &str, image: Option<egui::Colo
     }
 }
 
-/// A Craft App's icon: in colour, or in greys for an app that is not installed. The grey copy is
+/// A suite App's icon: in colour, or in greys for an app that is not installed. The grey copy is
 /// made once per app from the same bundled picture and kept in the context.
 pub fn app_image(ctx: &egui::Context, id: &str, in_colour: bool) -> Option<egui::Image<'static>> {
     if let Some(custom) = custom(ctx, id) {
@@ -66,8 +66,8 @@ fn desaturate(pixels: &mut [u8]) {
     }
 }
 
-/// The ArtCraft wordmark, as supplied: dark ink for light backgrounds, white for dark ones.
-/// An ArtCraft trademark, not covered by the MIT/Apache license (`docs/brand/LICENSE-brand.txt`).
+/// The upstream wordmark, as supplied: dark ink for light backgrounds, white for dark ones.
+/// An upstream trademark, not covered by the MIT/Apache license (`docs/brand/LICENSE-brand.txt`).
 pub fn artcraft_logo(dark_background: bool) -> ImageSource<'static> {
     if dark_background {
         egui::include_image!("../../../docs/brand/artcraft-logo-white.svg")
@@ -76,7 +76,7 @@ pub fn artcraft_logo(dark_background: bool) -> ImageSource<'static> {
     }
 }
 
-/// The ArtCraft wordmark's width / height (its SVG view box: 1038.05 × 108).
+/// The upstream wordmark's width / height (its SVG view box: 1038.05 × 108).
 pub const ARTCRAFT_LOGO_ASPECT: f32 = 1038.05 / 108.0;
 
 /// A social service's logo (Simple Icons, white, for tinting).

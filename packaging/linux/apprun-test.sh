@@ -29,7 +29,7 @@ export APPIMAGE
 export HOME="$TMP/home"
 export XDG_DATA_HOME="$HOME/.local/share"
 mkdir -p "$HOME"
-unset DESKTOPINTEGRATION ARTCRAFT_LAUNCHER_NO_DESKTOP_INTEGRATION
+unset DESKTOPINTEGRATION LANTERN_NO_DESKTOP_INTEGRATION
 
 # Record cache refreshes without needing a desktop or GTK installation.
 export REAL_CACHE_UPDATER
@@ -96,7 +96,7 @@ cp "$DESKTOP" "$TMP/generated-entry"
 
 # 6. Opt-out installs nothing.
 rm -rf "$XDG_DATA_HOME"
-ARTCRAFT_LAUNCHER_NO_DESKTOP_INTEGRATION=1 "$APPDIR/AppRun" >/dev/null || fail "opt-out launch exited non-zero"
+LANTERN_NO_DESKTOP_INTEGRATION=1 "$APPDIR/AppRun" >/dev/null || fail "opt-out launch exited non-zero"
 [[ ! -e "$XDG_DATA_HOME" ]] || fail "opt-out still integrated"
 
 # 7. An unwritable data dir never blocks the launch.

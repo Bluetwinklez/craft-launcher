@@ -85,10 +85,10 @@ pub trait Host {
 /// The launcher's pages, switched by the toggle at the start of the toolbar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Page {
-    /// The Craft App Suite.
+    /// The app suite.
     #[default]
     Apps,
-    /// Craft Font Manager (desktop only).
+    /// suite Font Manager (desktop only).
     Fonts,
     Extensions,
 }
@@ -1290,7 +1290,7 @@ impl LauncherUi {
         }
     }
 
-    /// The Craft App Suite as cards or a table, below the toolbar.
+    /// The app suite as cards or a table, below the toolbar.
     fn apps_page(&mut self, ui: &mut egui::Ui) {
         let tokens = Tokens::get(ui.ctx());
         let ids = self.visible_ids();
@@ -1498,15 +1498,15 @@ impl LauncherUi {
         for e in &self.entries {
             if matches!(e.latest, Some(LatestRelease::Found(_) | LatestRelease::None)) {
                 match e.origin {
-                    Some(Origin::ArtCraftApi) => api = true,
+                    Some(Origin::UpstreamApi) => api = true,
                     Some(Origin::GitHub) => github = true,
                     None => {}
                 }
             }
         }
         match (api, github) {
-            (true, true) => Some(crate::i18n::fmt(tl!("{a} and {b}"), &[("a", Origin::ArtCraftApi.label()), ("b", Origin::GitHub.label())])),
-            (true, false) => Some(Origin::ArtCraftApi.label().to_string()),
+            (true, true) => Some(crate::i18n::fmt(tl!("{a} and {b}"), &[("a", Origin::UpstreamApi.label()), ("b", Origin::GitHub.label())])),
+            (true, false) => Some(Origin::UpstreamApi.label().to_string()),
             (false, true) => Some(Origin::GitHub.label().to_string()),
             (false, false) => None,
         }
@@ -2075,7 +2075,7 @@ mod tests {
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::None,
-            from: lantern_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::UpstreamApi,
         });
         assert!(!ui.settings.nightly_enabled);
         assert!(!ui.visible_ids().contains(&"soundcraft"), "nightly-only app should be hidden while Developer Builds are off");
@@ -2126,7 +2126,7 @@ mod tests {
         ui.handle(Event::Latest {
             app: "soundcraft".into(),
             latest: LatestRelease::None,
-            from: lantern_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::UpstreamApi,
         });
         assert!(ui.visible_ids().contains(&"soundcraft"));
 
@@ -2138,7 +2138,7 @@ mod tests {
         ui.handle(Event::Latest {
             app: "solidcraft".into(),
             latest: LatestRelease::None,
-            from: lantern_core::protocol::Origin::ArtCraftApi,
+            from: lantern_core::protocol::Origin::UpstreamApi,
         });
         assert!(ui.visible_ids().contains(&"solidcraft"));
     }

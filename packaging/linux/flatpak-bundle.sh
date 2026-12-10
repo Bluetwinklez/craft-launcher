@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Repackage an ArtCraft Launcher Linux tarball as a single-file Flatpak bundle:
+# Repackage an Lantern Linux tarball as a single-file Flatpak bundle:
 #
 #   $DIST/artcraft-launcher-<version>-linux-<arch>.flatpak
 #
@@ -17,7 +17,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
 APP_ID=ai.storyteller.artcraft-launcher
-PKG=artcraft-launcher
+PKG=lantern
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 TEST=1

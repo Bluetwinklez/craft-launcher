@@ -166,7 +166,7 @@ impl PreviewBackend {
                 ..Default::default()
             };
             self.releases.insert(row.id.clone(), release.clone());
-            self.events.push(Event::Latest { app: row.id.clone(), latest: LatestRelease::Found(release), from: Origin::ArtCraftApi });
+            self.events.push(Event::Latest { app: row.id.clone(), latest: LatestRelease::Found(release), from: Origin::UpstreamApi });
         }
         let fraction = |percent: u8| -> Result<u64, String> {
             if percent > 100 {

@@ -56,13 +56,13 @@ pub(crate) fn lookup_prefer_catalog<'a>(
     let mut catalog_failure = None;
     if let Some(release) = policy.candidate {
         if let Err(error) = (policy.before_lookup)() {
-            return Some((Outcome::Indeterminate(error), Origin::ArtCraftApi));
+            return Some((Outcome::Indeterminate(error), Origin::UpstreamApi));
         }
         started = true;
         match verify_catalog_candidate(app, platform, (release, policy.previous), &mut budget) {
-            Ok(Some(verified)) => return Some((Outcome::Verified(Box::new(verified)), Origin::ArtCraftApi)),
+            Ok(Some(verified)) => return Some((Outcome::Verified(Box::new(verified)), Origin::UpstreamApi)),
             Ok(None) => {}
-            Err(error) if error.over_budget || error.retry_at.is_some() => return Some((Outcome::Indeterminate(error), Origin::ArtCraftApi)),
+            Err(error) if error.over_budget || error.retry_at.is_some() => return Some((Outcome::Indeterminate(error), Origin::UpstreamApi)),
             Err(error) => {
                 log::info!("{}: catalog Nightly could not be verified; falling back: {}", app.id, error.why);
                 if budget.requests > 0 {
@@ -73,7 +73,7 @@ pub(crate) fn lookup_prefer_catalog<'a>(
     }
     if policy.github_blocked || !reserve_fallback(policy.manual, policy.installed, policy.fallback_used) {
         // A failed descriptor request is a real attempt, even if enumeration is withheld.
-        return catalog_failure.map(|error| (Outcome::Indeterminate(error), Origin::ArtCraftApi));
+        return catalog_failure.map(|error| (Outcome::Indeterminate(error), Origin::UpstreamApi));
     }
     if !started && let Err(error) = (policy.before_lookup)() {
         return Some((Outcome::Indeterminate(error), Origin::GitHub));

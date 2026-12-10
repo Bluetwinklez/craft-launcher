@@ -625,7 +625,7 @@ impl LauncherUi {
         });
     }
 
-    /// The font store's download consent, preview settings and font sources, which every Craft app
+    /// The font store's download consent, preview settings and font sources, which every suite app
     /// shares.
     #[cfg(not(target_arch = "wasm32"))]
     fn settings_fonts(&mut self, ui: &mut Ui) {
@@ -801,7 +801,7 @@ impl LauncherUi {
         self.settings.theme = theme_choice;
     }
 
-    /// AI agents: one switch that lets MCP clients reach every installed Craft app through the
+    /// AI agents: one switch that lets MCP clients reach every installed suite app through the
     /// `craft-ai-mcp` gateway (it is the person's consent: off, no agent reaches any app), then
     /// quick install (Add/Remove per MCP client found here) and the configuration to copy for any
     /// other client.

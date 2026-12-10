@@ -1,11 +1,11 @@
-//! Reading system package lists (dpkg, rpm, pacman, Flatpak) and matching them to Craft Apps.
+//! Reading system package lists (dpkg, rpm, pacman, Flatpak) and matching them to suite apps.
 //!
 //! Pure functions over the tools' text output, so they're tested on every platform; only Linux
 //! runs the tools (`detect::linux`).
 
 use lantern_core::{LanternApp, InstallSource, version};
 
-/// One installed package that belongs to a Craft App.
+/// One installed package that belongs to a suite App.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     pub manager: InstallSource,
@@ -125,7 +125,7 @@ pub fn parse_flatpak_info(text: &str) -> Option<String> {
     text.lines().find_map(|l| l.trim().strip_prefix("Version:").map(|v| v.trim().to_string())).filter(|v| !v.is_empty())
 }
 
-/// The package names a Craft App may be installed under with `manager`. On Arch the AUR carries
+/// The package names a suite App may be installed under with `manager`. On Arch the AUR carries
 /// each app three ways: built from source (`photocraft`), the release binary (`photocraft-bin`)
 /// and the latest commit (`photocraft-git`). Debian and RPM packages may use either the short stem
 /// (`photocraft`) or the reverse-DNS bundle id (`ai.storyteller.photocraft`).
@@ -316,11 +316,11 @@ pub fn is_artcraft_remote(origin: &str, remotes: &str) -> bool {
     })
 }
 
-/// Where Flatpak finds the ArtCraft OCI images' signatures (artcraft-oci.flatpakrepo's
+/// Where Flatpak finds the upstream OCI images' signatures (artcraft-oci.flatpakrepo's
 /// `SignatureLookaside`), redirected to each release's `.oci.sig` asset.
-pub const ARTCRAFT_SIGNATURE_LOOKASIDE: &str = "https://getartcraft.com/signatures";
+pub const LANTERN_SIGNATURE_LOOKASIDE: &str = "https://getartcraft.com/signatures";
 
-/// Did an update fail only because `origin`, an ArtCraft OCI remote, has no signature lookaside
+/// Did an update fail only because `origin`, an upstream OCI remote, has no signature lookaside
 /// (a signed bundle's origin, which `flatpak build-bundle` can't give one)?
 pub fn needs_signature_lookaside(stderr: &str, origin: &str, remotes: &str) -> bool {
     stderr.contains(&format!("{origin}: no valid signatures for ")) && is_artcraft_remote(origin, remotes)
@@ -360,7 +360,7 @@ mod remote_url_tests {
     }
 }
 
-/// A bundle origin permits replacement when its URL is empty or points at ArtCraft OCI.
+/// A bundle origin permits replacement when its URL is empty or points at upstream OCI.
 /// Missing rows are unknown, so preserve remote ownership conservatively.
 pub fn remote_manages_flatpak(origin: &str, remotes: &str) -> bool {
     if origin.ends_with("-origin") && is_artcraft_remote(origin, remotes) {

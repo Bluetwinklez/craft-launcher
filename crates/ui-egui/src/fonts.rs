@@ -1,4 +1,4 @@
-//! The Fonts page: Craft Font Manager's panel, and the download consent and
+//! The Fonts page: suite Font Manager's panel, and the download consent and
 //! preview settings the Settings dialog shows. Desktop only: the web build has no font store.
 
 use std::sync::Arc;
@@ -40,11 +40,11 @@ fn from_panel(panel: &FontsPanelSettings, previous: &FontSettings) -> FontSettin
     }
 }
 
-/// How often the consent is read again from the font store's settings file, which every Craft
+/// How often the consent is read again from the font store's settings file, which every suite
 /// app shares.
 const CONSENT_RECHECK_SECS: f64 = 3.0;
 
-/// How often the catalog looks for fonts another Craft app installed or removed, so the page
+/// How often the catalog looks for fonts another suite app installed or removed, so the page
 /// shows them without input.
 const CATALOG_WATCH: Duration = Duration::from_secs(2);
 
@@ -183,7 +183,7 @@ impl FontsTab {
         }
     }
 
-    /// Saves the typed preview server in the font store, which every Craft app shares; empty
+    /// Saves the typed preview server in the font store, which every suite app shares; empty
     /// clears it. The store checks the address.
     fn apply_preview_server(&mut self, now: f64) {
         let Some(field) = self.preview.as_ref() else { return };

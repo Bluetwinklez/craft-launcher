@@ -12,7 +12,7 @@ version_schema: semver
 release: 1
 section: utils
 priority: optional
-maintainer: ${ARTCRAFT_LAUNCHER_MAINTAINER}
+maintainer: ${LANTERN_MAINTAINER}
 vendor: Learning Machines LLC
 homepage: https://github.com/storytold/craft-launcher
 license: MIT OR Apache-2.0
@@ -25,7 +25,7 @@ description: |-
 
 # The binary links only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
 # GPU (Vulkan, EGL/GL) are loaded at runtime with dlopen, so they aren't ELF NEEDED entries and
-# the package tools can't find them: list them here (the same set as the other Craft apps).
+# the package tools can't find them: list them here (the same set as the other suite apps).
 # The tray (StatusNotifierItem) and notifications talk to the session bus in pure Rust (zbus),
 # so there is no libdbus, GTK or appindicator dependency; a desktop without a
 # StatusNotifierWatcher (plain GNOME needs the AppIndicator extension) simply shows no tray icon.

@@ -3,7 +3,7 @@
 //! [`GitHubSource`] asks the GitHub REST API (one request per app, revalidated with ETags) and,
 //! whenever that produces no answer, falls back to github.com's release pages: the
 //! `releases/latest` redirect names the tag and `SHA256SUMS.txt` lists every file with its
-//! checksum, which costs no API quota at all. A later [`ReleaseSource`] will ask the ArtCraft
+//! checksum, which costs no API quota at all. A later [`ReleaseSource`] will ask the upstream
 //! catalog API for every app in one request.
 //!
 //! The fallback is not only for the API's quota. `api.github.com` is a different host from

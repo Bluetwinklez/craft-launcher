@@ -1,6 +1,6 @@
 //! Platforms, package formats, and choosing the right release asset.
 //!
-//! Every Craft App release names its files `<app>-<version>-<os>-<arch>[-portable].<ext>`, for
+//! Every suite App release names its files `<app>-<version>-<os>-<arch>[-portable].<ext>`, for
 //! example `photocraft-0.5.0-windows-x64.msi` or `photocraft-0.5.0-linux-aarch64.AppImage`.
 //!
 //! Labels are English. The UI translates [`PackageKind::label`]; OS and architecture names are
@@ -331,7 +331,7 @@ mod tests {
         }
     }
 
-    /// ArtCraft Studio's release fixture resolves the right asset across macOS, Windows, and Linux.
+    /// upstream Studio's release fixture resolves the right asset across macOS, Windows, and Linux.
     #[test]
     fn artcraft_studio_selects_published_desktop_assets() {
         let release = crate::release::parse_github_release(include_str!("../tests/fixtures/artcraft-release.json"), "storytold/artcraft").unwrap();

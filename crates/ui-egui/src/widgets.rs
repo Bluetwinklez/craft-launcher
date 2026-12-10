@@ -1123,12 +1123,12 @@ fn icon_link(ui: &mut Ui, size: f32, link: &IconLink<'_>) {
     }
 }
 
-/// An app name with its Craft suffix in the app colour.
+/// An app name with its suite suffix in the app colour.
 pub fn wordmark(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32) -> Response {
     wordmark_in(ui, app, size, true)
 }
 
-/// [`wordmark`], with "Craft" in the app's colour or, when `in_colour` is false, in grey.
+/// [`wordmark`], with "suite" in the app's colour or, when `in_colour` is false, in grey.
 pub fn wordmark_in(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> Response {
     ui.add(egui::Label::new(wordmark_text(ui, app, size, in_colour)).selectable(false))
 }

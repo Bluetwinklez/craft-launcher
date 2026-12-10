@@ -169,7 +169,7 @@ struct Shared {
     /// Set while a check the user pressed reuses the last forced check's answers: it still looks
     /// past a feed that is behind GitHub, so it can't swap GitHub's newer answer for the feed's.
     reusing_forced: AtomicBool,
-    /// The newer ArtCraft Launcher release, once a check has found one, with the repo that check
+    /// The newer Lantern release, once a check has found one, with the repo that check
     /// read it from (the feed's rename, if any): its download links must be that repo's.
     launcher_release: Mutex<Option<(Release, String)>>,
     /// How this launcher is installed, when it can replace itself. Worked out on the check thread
@@ -189,7 +189,7 @@ struct Shared {
     feed_failures: Mutex<u32>,
     /// When the feed last answered (Unix seconds).
     feed_ok_at: Mutex<Option<i64>>,
-    /// How often ArtCraft's API may be called.
+    /// How often upstream's API may be called.
     feed_throttle: Mutex<FeedThrottle>,
     /// Apps whose details pictures are on their way (a second request meanwhile does nothing).
     pictures_busy: Mutex<std::collections::HashSet<&'static str>>,
@@ -722,8 +722,8 @@ impl NativeBackend {
         let now = crate::now();
         for app in lantern_core::hosted_catalog::apps().iter().filter(|a| self.platform.is_none_or(|p| a.runs_on(p.os))) {
             let answer = match feed.as_ref().map(|f| if pre { f.answer_prerelease(app, now) } else { f.answer(app, now) }) {
-                Some(FeedAnswer::Fresh(Some(r))) => Some((LatestRelease::Found(r), Origin::ArtCraftApi)),
-                Some(FeedAnswer::Fresh(None)) => Some((LatestRelease::None, Origin::ArtCraftApi)),
+                Some(FeedAnswer::Fresh(Some(r))) => Some((LatestRelease::Found(r), Origin::UpstreamApi)),
+                Some(FeedAnswer::Fresh(None)) => Some((LatestRelease::None, Origin::UpstreamApi)),
                 _ => self.source.as_ref().and_then(|s| s.cached(&release_query(feed.as_ref(), app), pre)).map(|l| (l, Origin::GitHub)),
             };
             if let Some((latest, from)) = answer {
@@ -768,7 +768,7 @@ impl NativeBackend {
             );
             self.shared.emit_all([
                 Event::Installable { app: app.id.into(), installable },
-                Event::Latest { app: app.id.into(), latest, from: Origin::ArtCraftApi },
+                Event::Latest { app: app.id.into(), latest, from: Origin::UpstreamApi },
                 Event::NightlyStatus {
                     app: app.id.into(),
                     status: nightly_status_with_state(&app, &self.shared, platform, &state, options.nightly_enabled, now),
@@ -794,7 +794,7 @@ impl NativeBackend {
         self.shared.options.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Scans for installed Craft Apps and paused downloads on a background thread.
+    /// Scans for installed suite apps and paused downloads on a background thread.
     fn detect_all(&self) {
         if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly {
             self.detect_nightly_records();
@@ -831,7 +831,7 @@ impl NativeBackend {
         });
     }
 
-    /// Looks up the latest releases: ArtCraft's release feed first (one request for every app),
+    /// Looks up the latest releases: upstream's release feed first (one request for every app),
     /// GitHub for anything the feed can't vouch for (apps it doesn't list, entries more than a
     /// day old, or no answer at all), at most once an hour per app unless `force`.
     fn nightly_apps(&self) -> Vec<LanternApp> {
@@ -860,7 +860,7 @@ impl NativeBackend {
                 .then(|| {
                     [
                         Event::Installable { app: app.id.into(), installable: false },
-                        Event::Latest { app: app.id.into(), latest: LatestRelease::None, from: Origin::ArtCraftApi },
+                        Event::Latest { app: app.id.into(), latest: LatestRelease::None, from: Origin::UpstreamApi },
                     ]
                 })
                 .into_iter()
@@ -873,7 +873,7 @@ impl NativeBackend {
         self.check_nightly_at(manual, crate::now());
     }
 
-    // Background discovery only lists signed ArtCraft metadata. GitHub is used on install, never as a fallback.
+    // Background discovery only lists signed upstream metadata. GitHub is used on install, never as a fallback.
     fn check_nightly_at(&self, manual: bool, now: i64) {
         let Some(platform) = self.platform else { return };
         let apps = self.nightly_apps();
@@ -990,7 +990,7 @@ impl NativeBackend {
             };
             {
                 let mut state = shared.nightly_state.lock().unwrap_or_else(PoisonError::into_inner);
-                // A request the ArtCraft throttle held was never sent: its cached answer is shown,
+                // A request the upstream throttle held was never sent: its cached answer is shown,
                 // but it is not this process's catalog revalidation.
                 if let Some(until) = retry {
                     state.hold_catalog(until);
@@ -1035,7 +1035,7 @@ impl NativeBackend {
                 match start_nightly_lookup(&shared, &key, generation, now, held, &outcome) {
                     None => break,
                     Some(false) => deferred = true,
-                    Some(true) => finish_nightly_result(app, platform, generation, outcome, Origin::ArtCraftApi, &shared, &paths),
+                    Some(true) => finish_nightly_result(app, platform, generation, outcome, Origin::UpstreamApi, &shared, &paths),
                 }
             }
             if (http.is_none() || deferred) && enabled() {
@@ -1076,7 +1076,7 @@ impl NativeBackend {
                 }
             }
             drop(lease);
-            // A catalog server backoff or the ArtCraft throttle's hold: both mean "ask again at this
+            // A catalog server backoff or the upstream throttle's hold: both mean "ask again at this
             // time". A build's descriptor wait is not a catalog hold and stays in its status.
             let retry = {
                 let state = shared.nightly_state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1973,7 +1973,7 @@ fn run_nightly_install(
                 && !publish_nightly_result(
                     app,
                     platform,
-                    (candidate.generation, crate::nightly_lookup::Outcome::Indeterminate(error), Origin::ArtCraftApi),
+                    (candidate.generation, crate::nightly_lookup::Outcome::Indeterminate(error), Origin::UpstreamApi),
                     Some((&candidate, job.stop)),
                     shared,
                     paths,
@@ -2967,7 +2967,7 @@ fn latest_for(
             Some(FeedAnswer::Fresh(found))
                 if !((force || shared.reusing_forced.load(Ordering::SeqCst)) && feed_is_behind(source, &repo, found.as_ref())) =>
             {
-                return (Some(found.map_or(LatestRelease::None, LatestRelease::Found)), Origin::ArtCraftApi, Some(Source::Feed));
+                return (Some(found.map_or(LatestRelease::None, LatestRelease::Found)), Origin::UpstreamApi, Some(Source::Feed));
             }
             Some(FeedAnswer::Fresh(_) | FeedAnswer::AskGitHub) | None => {}
         }
@@ -2988,7 +2988,7 @@ fn latest_for(
         // to a saved release older than the feed's: the feed's stable release stands.
         let live = answer.source == Source::GitHubApi && !matches!(answer.latest, LatestRelease::Failed(_));
         if !live && let Some(stable) = feed_if_newer(feed, app, pre, now, Some(&answer.latest)) {
-            return (Some(LatestRelease::Found(stable)), Origin::ArtCraftApi, Some(Source::Feed));
+            return (Some(LatestRelease::Found(stable)), Origin::UpstreamApi, Some(Source::Feed));
         }
         (Some(answer.latest), Origin::GitHub, Some(answer.source))
     } else {
@@ -2998,7 +2998,7 @@ fn latest_for(
         // saved from GitHub for this track yet (pre-releases just turned on). A check reusing a
         // forced one's answers keeps whichever of the two is newer.
         match feed_if_newer(feed, app, pre, now, cached.as_ref()) {
-            Some(stable) => (Some(LatestRelease::Found(stable)), Origin::ArtCraftApi, Some(Source::Feed)),
+            Some(stable) => (Some(LatestRelease::Found(stable)), Origin::UpstreamApi, Some(Source::Feed)),
             None => (cached, Origin::GitHub, None),
         }
     }
@@ -3053,7 +3053,7 @@ fn track_answer(
     let query = release_query(feed, app).with_priority(github_priority(app, track, shared, force));
     if *track == VersionTrack::Nightly {
         if !force && let Some(FeedAnswer::Fresh(Some(nightly))) = feed.map(|f| f.answer_nightly(app, now)) {
-            return (Some(LatestRelease::Found(nightly)), Origin::ArtCraftApi, Some(Source::Feed));
+            return (Some(LatestRelease::Found(nightly)), Origin::UpstreamApi, Some(Source::Feed));
         }
         // Its own record, apart from the stable track's: asking about one doesn't stand in for
         // the other when the app switches tracks.
@@ -3156,7 +3156,7 @@ fn signed_feed(url: &str, get: impl Fn(&str, usize) -> Result<Option<Vec<u8>>, F
     Ok((feed, saved))
 }
 
-/// Asks ArtCraft's signed catalog (or a local-mirror JSON feed) up to `attempts` times, as often
+/// Asks upstream's signed catalog (or a local-mirror JSON feed) up to `attempts` times, as often
 /// as `throttle` allows (waiting at most [`MAX_THROTTLE_WAIT`] for it), saving a good answer.
 fn fetch_feed(http: &Http, paths: &Paths, url: &str, throttle: &Mutex<FeedThrottle>, attempts: usize) -> FeedFetch {
     fetch_feed_with_catalog(http, paths, url, throttle, attempts, |url, max| http.get_catalog_feed_bytes(url, max))
@@ -3248,7 +3248,7 @@ fn fetch_feed_with_catalog(
 
 /// Nightly uses the pinned signed endpoint only. A failed/bad/stale catalog never proves absence.
 /// Cached bytes are reverified; legacy JSON is not a Nightly source. The second value is set when
-/// the ArtCraft throttle held the request: nothing was asked; the third is its retry deadline.
+/// the upstream throttle held the request: nothing was asked; the third is its retry deadline.
 fn nightly_catalog(http: &Http, paths: &Paths, shared: &Shared, enabled: &impl Fn() -> bool) -> (Option<Feed>, bool, Option<i64>) {
     // Existing backend fixtures and the opt-in local mirror must stay deterministic.
     if !enabled() || local_mirror().is_some() {
@@ -3316,10 +3316,10 @@ fn load_signed_nightly_feed(paths: &Paths) -> Option<Feed> {
     Feed::parse_signed_catalog(saved.catalog.as_bytes(), saved.signature.as_bytes()).ok()
 }
 
-/// The feed's address. `ARTCRAFT_LAUNCHER_FEED_URL` points at a staging server or a local copy
+/// The feed's address. `LANTERN_FEED_URL` points at a staging server or a local copy
 /// (only `https://`, or plain `http://` on localhost).
 fn feed_url() -> String {
-    std::env::var("ARTCRAFT_LAUNCHER_FEED_URL")
+    std::env::var("LANTERN_FEED_URL")
         .ok()
         .filter(|u| feed_url_override_allowed(u, cfg!(feature = "local-mirror")))
         .unwrap_or_else(|| lantern_core::feed::FEED_URL.to_string())
@@ -3333,30 +3333,30 @@ fn feed_url_override_allowed(url: &str, local_mirror: bool) -> bool {
 
 use crate::http::is_loopback;
 
-/// `ARTCRAFT_LAUNCHER_DOWNLOAD_BASE`: a mirror on this machine (`cargo xtask local serve`) that
+/// `LANTERN_DOWNLOAD_BASE`: a mirror on this machine (`cargo xtask local serve`) that
 /// serves `release_info.json` and the builds it lists. While it's set, releases come only from
-/// there (never GitHub or ArtCraft's API), and its download links are trusted. Loopback only, so
+/// there (never GitHub or upstream's API), and its download links are trusted. Loopback only, so
 /// nothing but the developer's own builds can be installed this way, and only in builds with the
 /// `local-mirror` feature: release builds ignore the variable.
 fn local_mirror() -> Option<String> {
     if !cfg!(feature = "local-mirror") {
         return None;
     }
-    let base = std::env::var("ARTCRAFT_LAUNCHER_DOWNLOAD_BASE").ok()?;
+    let base = std::env::var("LANTERN_DOWNLOAD_BASE").ok()?;
     let base = base.trim();
     if !is_loopback(base) || base.contains(['?', '#', '\\']) {
         log::warn!(
-            "ignoring ARTCRAFT_LAUNCHER_DOWNLOAD_BASE={base}: only http://127.0.0.1:<port>/, http://localhost:<port>/ or http://[::1]:<port>/"
+            "ignoring LANTERN_DOWNLOAD_BASE={base}: only http://127.0.0.1:<port>/, http://localhost:<port>/ or http://[::1]:<port>/"
         );
         return None;
     }
     Some(if base.ends_with('/') { base.to_string() } else { format!("{base}/") })
 }
 
-/// The local mirror's feed: `ARTCRAFT_LAUNCHER_FEED_URL` if set, else `release_info.json` beside
-/// the builds. Asked every check (it's on this machine), and never saved over ArtCraft's.
+/// The local mirror's feed: `LANTERN_FEED_URL` if set, else `release_info.json` beside
+/// the builds. Asked every check (it's on this machine), and never saved over upstream's.
 fn local_feed(http: &Http, base: &str) -> Option<Feed> {
-    let url = std::env::var("ARTCRAFT_LAUNCHER_FEED_URL").ok().filter(|u| is_loopback(u)).unwrap_or_else(|| format!("{base}release_info.json"));
+    let url = std::env::var("LANTERN_FEED_URL").ok().filter(|u| is_loopback(u)).unwrap_or_else(|| format!("{base}release_info.json"));
     match http.get_feed(&url) {
         Ok(body) => {
             let feed = Feed::parse(&body).map(|f| f.with_mirror(base));
@@ -3379,7 +3379,7 @@ fn mirror_latest(app: &LanternApp, feed: Option<&Feed>, now: i64) -> (Option<Lat
         Some(FeedAnswer::Fresh(None) | FeedAnswer::AskGitHub) => LatestRelease::None,
         None => LatestRelease::Failed("the local mirror didn't answer".into()),
     };
-    (Some(latest), Origin::ArtCraftApi, Some(Source::Feed))
+    (Some(latest), Origin::UpstreamApi, Some(Source::Feed))
 }
 
 /// A selected track never silently falls back to the mirror's stable release.
@@ -4340,7 +4340,7 @@ mod tests {
         });
         let (latest, origin, used) = track_answer(photo, &VersionTrack::Nightly, Some(&feed), &github, &shared, false, NOW);
         assert!(matches!(latest, Some(LatestRelease::Found(r)) if r.tag == tag));
-        assert_eq!(origin, Origin::ArtCraftApi);
+        assert_eq!(origin, Origin::UpstreamApi);
         assert_eq!(used, Some(Source::Feed));
         assert_eq!(github.0.load(Ordering::SeqCst), 0);
     }
@@ -6025,7 +6025,7 @@ prerelease = true
         };
         let dir = tempfile::tempdir().unwrap();
         let mut backend = backend(dir.path(), platform, Some(Arc::new(Newer)));
-        // A check needs a client; with pre-releases on it asks only `Newer`, never ArtCraft's API.
+        // A check needs a client; with pre-releases on it asks only `Newer`, never upstream's API.
         backend.http = Some(Http::new().unwrap());
         backend.shared.options.lock().unwrap().prereleases = true;
         keep_file(&backend);
@@ -6156,7 +6156,7 @@ prerelease = true
     #[test]
     fn a_launcher_release_without_a_file_for_this_copy_is_offered_as_a_download() {
         use crate::self_update::Install;
-        // ArtCraft Launcher v0.17.0's macOS file: the disk image only.
+        // Lantern v0.17.0's macOS file: the disk image only.
         let name = "artcraft-launcher-0.17.0-macos-universal.dmg";
         let release = Release {
             assets: vec![Asset { name: name.into(), size: 1, url: format!("https://example.invalid/{name}"), sha256: None }],
