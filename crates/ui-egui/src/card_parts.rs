@@ -67,7 +67,7 @@ mod tests {
     use super::*;
 
     fn entry(installed: &str, latest: &str) -> AppEntry {
-        let mut e = AppEntry::new(LanternApp::by_id("photocraft").unwrap());
+        let mut e = AppEntry::new(LanternApp::by_id("photoshelf").unwrap());
         e.installed = Some(Installed {
             version: version::parse(installed),
             source: InstallSource::Msi,

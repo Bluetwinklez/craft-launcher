@@ -66,11 +66,11 @@ mod tests {
         assert_eq!(Manifest::load(&path), Manifest::default());
         let mut m = Manifest::default();
         m.apps.insert(
-            "photocraft".into(),
+            "photoshelf".into(),
             Record { version: "0.5.0".into(), kind: PackageKind::AppImage, path: "/x/y".into(), installed_at: 1, files: vec![], needs_root: false },
         );
         m.releases.insert(
-            "photocraft".into(),
+            "photoshelf".into(),
             InstalledRelease { tag: "v0.6.0-rc.1".into(), version: "0.6.0-rc.1".into(), package: "{00000000-0000-0000-0000-000000000001}".into() },
         );
         m.save(&path).unwrap();

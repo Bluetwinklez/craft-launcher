@@ -190,7 +190,7 @@ pub fn is_paused(error: &str) -> bool {
 pub enum Origin {
     /// upstream's release feed (storyteller-web), which polls GitHub for everyone.
     // The name earlier versions wrote to their caches.
-    #[serde(alias = "ArtCraftApi")]
+    #[serde(alias = "ArtShelfApi")]
     UpstreamApi,
     /// GitHub directly: the fallback.
     GitHub,

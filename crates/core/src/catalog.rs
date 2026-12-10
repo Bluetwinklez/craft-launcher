@@ -14,13 +14,13 @@ pub enum AppKind {
 /// One app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LanternApp {
-    /// Machine name: repo, binary, package and asset stem (`photocraft`).
+    /// Machine name: repo, binary, package and asset stem (`photoshelf`).
     pub id: &'static str,
-    /// Display name (`PhotoCraft`).
+    /// Display name (`PhotoShelf`).
     pub name: &'static str,
     /// What it's for, in a few words (English; the UI translates it by app id).
     pub tagline: &'static str,
-    /// Brand colour (sRGB), for surfaces: getartcraft.com's `--app`.
+    /// Brand colour (sRGB), for surfaces: getartshelf.com's `--app`.
     pub color: [u8; 3],
     /// The brand colour for text on a light background (the site's light `--app-ink`).
     pub ink_light: [u8; 3],
@@ -29,25 +29,25 @@ pub struct LanternApp {
     /// GitHub `owner/repo`.
     pub repo: &'static str,
     /// The repo's `owner/repo` before its owner was renamed, asked whenever `repo` has no release, so
-    /// the launcher works on either side of the rename (MailCraft: `UCS-Care-Group` became `UCSLabs`).
-    // lean: one former name; drop it once the old name stops redirecting (storytold/craft-launcher#1593).
+    /// the launcher works on either side of the rename (MailShelf: `UCS-Care-Group` became `UCSLabs`).
+    // lean: one former name; drop it once the old name stops redirecting (storytold/shelf-launcher#1593).
     pub former_repo: Option<&'static str>,
-    /// Older names its release assets may carry (`PdfCraft` shipped as `PrintCraft` until 0.2.1).
+    /// Older names its release assets may carry (`PdfShelf` shipped as `PrintShelf` until 0.2.1).
     pub former_ids: &'static [&'static str],
-    /// Older display names its installers registered (`PdfCraft`'s MSI said `PrintCraft` until 0.2.1).
+    /// Older display names its installers registered (`PdfShelf`'s MSI said `PrintShelf` until 0.2.1).
     pub former_names: &'static [&'static str],
-    /// The `.app` bundle stem on macOS when it differs from `name` (`ArtCraft` for `ArtCraft Studio`).
+    /// The `.app` bundle stem on macOS when it differs from `name` (`ArtShelf` for `ArtShelf Studio`).
     pub mac_bundle_name: Option<&'static str>,
     pub kind: AppKind,
-    /// Who publishes it, as the card's byline shows it (`ArtCraft`, `Tangency Labs`).
+    /// Who publishes it, as the card's byline shows it (`ArtShelf`, `Tangency Labs`).
     pub publisher: &'static str,
     /// The publisher its Windows installer names, when it isn't upstream's (`Learning Machines LLC`).
     pub msi_publisher: Option<&'static str>,
     /// The bundle id when it isn't `ai.storyteller.<id>` (a community app brings its own).
     pub bundle: Option<&'static str>,
-    /// Older bundle ids its Flatpak shipped under (`SolidCraft` was `ai.storyteller.solidcraft`).
+    /// Older bundle ids its Flatpak shipped under (`SolidShelf` was `ai.storyteller.solidshelf`).
     pub former_bundles: &'static [&'static str],
-    /// Its website, when it isn't a page on getartcraft.com (a community app has its own).
+    /// Its website, when it isn't a page on getartshelf.com (a community app has its own).
     pub site: Option<&'static str>,
     /// The Apple Developer team whose Developer ID signature its macOS build must carry. `None`
     /// while those builds carry no signature the launcher can check: it then opens a copy that's
@@ -69,7 +69,7 @@ impl LanternApp {
         format!("https://github.com/{}", self.repo)
     }
 
-    /// The app's website: its page on getartcraft.com, or a community app's own site.
+    /// The app's website: its page on getartshelf.com, or a community app's own site.
     pub fn website(&self) -> String {
         self.site.map_or_else(|| self.repo_url(), str::to_string)
     }
@@ -105,12 +105,12 @@ impl LanternApp {
         std::iter::once(self.name).chain(self.former_names.iter().copied())
     }
 
-    /// The primary `.app` bundle stem on macOS (`ArtCraft` or `PhotoCraft`).
+    /// The primary `.app` bundle stem on macOS (`ArtShelf` or `PhotoShelf`).
     pub fn mac_bundle_name(&self) -> &'static str {
         self.mac_bundle_name.unwrap_or(self.name)
     }
 
-    /// Bundle stems a macOS `.app` may carry (`ArtCraft` and `ArtCraft Studio`), release name first.
+    /// Bundle stems a macOS `.app` may carry (`ArtShelf` and `ArtShelf Studio`), release name first.
     pub fn mac_bundle_names(&self) -> impl Iterator<Item = &'static str> + '_ {
         let primary = self.mac_bundle_name();
         std::iter::once(primary)

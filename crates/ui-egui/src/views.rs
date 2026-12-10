@@ -1,5 +1,5 @@
 //! The header, toolbar, footer, the grid of cards and the table, laid out like the apps page on
-//! getartcraft.com: hairline cells, mono labels and square controls.
+//! getartshelf.com: hairline cells, mono labels and square controls.
 
 use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, vec2};
 use lantern_core::platform::pick_asset;
@@ -2280,9 +2280,9 @@ mod tests {
         Release {
             tag: "v0.4.1".into(),
             version: None,
-            name: "ArtCraft Launcher v0.4.1".into(),
+            name: "ArtShelf Launcher v0.4.1".into(),
             published_at: None,
-            html_url: "https://github.com/storytold/craft-launcher/releases/tag/v0.4.1".into(),
+            html_url: "https://github.com/storytold/shelf-launcher/releases/tag/v0.4.1".into(),
             notes: String::new(),
             prerelease: false,
             assets: vec![

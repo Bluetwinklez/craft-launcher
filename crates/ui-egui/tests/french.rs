@@ -72,8 +72,8 @@ fn events() -> Vec<Event> {
     for (i, app) in SUITE.iter().enumerate() {
         let latest = LatestRelease::Found(release(app.id, "0.5.0", NOW - 40 * 86_400 - i as i64 * 600));
         ev.push(Event::Latest { app: app.id.into(), latest, from: Origin::UpstreamApi });
-        let installed = matches!(app.id, "photocraft" | "lightcraft").then(|| Installed {
-            version: version::parse(if app.id == "photocraft" { "0.4.1" } else { "0.5.0" }),
+        let installed = matches!(app.id, "photoshelf" | "lightshelf").then(|| Installed {
+            version: version::parse(if app.id == "photoshelf" { "0.4.1" } else { "0.5.0" }),
             source: InstallSource::MacApp,
             location: format!("/Applications/{}.app", app.name),
             package: None,
@@ -83,10 +83,10 @@ fn events() -> Vec<Event> {
         });
         ev.push(Event::Detected { app: app.id.into(), installed });
     }
-    ev.push(Event::Progress { app: "filmcraft".into(), phase: JobPhase::Verifying });
+    ev.push(Event::Progress { app: "filmshelf".into(), phase: JobPhase::Verifying });
     ev.push(Event::CheckFinished { at: NOW - 180, source: Source::Feed, rate_limited_until: None });
     // A backend message, translated through its `@msg` template where it's shown.
-    ev.push(Event::JobFinished { app: "lightcraft".into(), result: Ok("LightCraft updated to 0.5.0".into()) });
+    ev.push(Event::JobFinished { app: "lightshelf".into(), result: Ok("LightShelf updated to 0.5.0".into()) });
     ev
 }
 
@@ -124,12 +124,12 @@ fn french_ui_translates_labels_dates_and_messages() {
     snapshot(&mut h, "grid-fr-dark");
     // Product names stay in English.
     assert!(h.query_by_label("Launcher").is_none());
-    h.get_by_label("Craft App Suite");
+    h.get_by_label("Shelf App Suite");
     h.get_by_label("Retouche d'images");
     h.get_by_label("Mettre à jour vers 0.5.0");
     h.get_by_label_contains("Vérification de la somme de contrôle…");
     h.get_by_label_contains("Vérifié il y a 3 min · via Lantern catalog");
-    h.get_by_label("LightCraft mis à jour vers 0.5.0");
+    h.get_by_label("LightShelf mis à jour vers 0.5.0");
 
     let mut table = harness(ViewMode::Table);
     table.run_steps(8);

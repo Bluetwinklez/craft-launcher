@@ -75,17 +75,17 @@ fn release(id: &str, v: &str, at: i64) -> Release {
 fn events() -> Vec<Event> {
     let mut ev = Vec::new();
     let versions = [
-        ("photocraft", "0.5.0"),
-        ("vectorcraft", "0.7.0"),
-        ("filmcraft", "0.4.0"),
-        ("lightcraft", "0.4.0"),
-        ("pdfcraft", "0.4.0"),
-        ("effectcraft", "0.6.0"),
-        ("designcraft", "0.4.0"),
-        ("wordcraft", "0.3.0"),
-        ("deckcraft", "0.3.0"),
-        ("gridcraft", "0.3.0"),
-        ("cadcraft", "0.3.0"),
+        ("photoshelf", "0.5.0"),
+        ("vectorshelf", "0.7.0"),
+        ("filmshelf", "0.4.0"),
+        ("lightshelf", "0.4.0"),
+        ("pdfshelf", "0.4.0"),
+        ("effectshelf", "0.6.0"),
+        ("designshelf", "0.4.0"),
+        ("wordshelf", "0.3.0"),
+        ("deckshelf", "0.3.0"),
+        ("gridshelf", "0.3.0"),
+        ("cadshelf", "0.3.0"),
     ];
     for (i, (id, v)) in versions.iter().enumerate() {
         ev.push(Event::Latest {
@@ -94,8 +94,8 @@ fn events() -> Vec<Event> {
             from: Origin::UpstreamApi,
         });
     }
-    ev.push(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
-    let installed = [("photocraft", "0.4.1"), ("lightcraft", "0.4.0"), ("wordcraft", "0.3.0"), ("effectcraft", "0.5.0")];
+    ev.push(Event::Latest { app: "soundshelf".into(), latest: LatestRelease::None, from: Origin::UpstreamApi });
+    let installed = [("photoshelf", "0.4.1"), ("lightshelf", "0.4.0"), ("wordshelf", "0.3.0"), ("effectshelf", "0.5.0")];
     for app in &SUITE {
         let inst = installed.iter().find(|(id, _)| *id == app.id).map(|(_, v)| Installed {
             version: version::parse(v),
@@ -108,9 +108,9 @@ fn events() -> Vec<Event> {
         });
         ev.push(Event::Detected { app: app.id.into(), installed: inst });
     }
-    ev.push(Event::Progress { app: "filmcraft".into(), phase: JobPhase::Downloading { done: 48 << 20, total: 131 << 20 } });
-    ev.push(Event::Paused { app: "deckcraft".into(), download: Some(PausedDownload { done: 30 << 20, total: 120 << 20 }) });
-    ev.push(Event::Progress { app: "gridcraft".into(), phase: JobPhase::Reconnecting { done: 10 << 20, total: 90 << 20 } });
+    ev.push(Event::Progress { app: "filmshelf".into(), phase: JobPhase::Downloading { done: 48 << 20, total: 131 << 20 } });
+    ev.push(Event::Paused { app: "deckshelf".into(), download: Some(PausedDownload { done: 30 << 20, total: 120 << 20 }) });
+    ev.push(Event::Progress { app: "gridshelf".into(), phase: JobPhase::Reconnecting { done: 10 << 20, total: 90 << 20 } });
     ev.push(Event::CheckFinished { at: NOW - 180, source: Source::GitHubApi, rate_limited_until: None });
     ev
 }
@@ -194,7 +194,7 @@ fn german_switches_persists_and_keeps_install_actions() {
             _ => vec![],
         })
         .collect();
-    assert_eq!(installs, ["photocraft", "effectcraft"]);
+    assert_eq!(installs, ["photoshelf", "effectshelf"]);
 
     let (mut table, _) = harness_language(ViewMode::Table, egui::Theme::Light, true, &restored.language, Vec::new());
     table.run_steps(6);
@@ -202,11 +202,11 @@ fn german_switches_persists_and_keeps_install_actions() {
     assert!(table.query_all_by_label_contains(". Okt. 2026").count() >= 1);
     snapshot(&mut table, "table-de-light");
     // Kept downloads: German retry labels are long, but a button never outgrows its slot (#956).
-    let kept = ["photocraft", "vectorcraft"].map(|app| Event::ReadyToInstall { app: app.into(), ready: true });
+    let kept = ["photoshelf", "vectorshelf"].map(|app| Event::ReadyToInstall { app: app.into(), ready: true });
     let (mut retry, _) = harness_language(ViewMode::Table, egui::Theme::Light, true, &restored.language, kept.into());
     retry.run_steps(6);
     let slot = retry.query_all_by_label("Installieren").next().unwrap().rect().width();
-    for app in ["PhotoCraft", "VectorCraft"] {
+    for app in ["PhotoShelf", "VectorShelf"] {
         let menu = retry.get_by_label(&format!("Weitere Aktionen für {app}")).rect();
         let main = main_button_in_line(&retry, menu, app);
         assert!(main.right() > menu.left() - 20.0, "{app}: {main:?} isn't beside the menu {menu:?}");
@@ -221,8 +221,8 @@ fn german_switches_persists_and_keeps_install_actions() {
         for label in ["Show apps as cards", "Show apps as a table", "Settings", "Check for updates"] {
             let rect = web.get_by_label(lantern_ui_egui::i18n::t(label)).rect();
             assert!(rect.left() >= 0.0 && rect.right() <= width, "{width}: {label} {rect:?}");
-            if let Some(text) = web.query_by_label("Craft App Suite") {
-                assert!(!rect.intersects(text.rect()), "{width}: Craft App Suite overlaps {label} {rect:?}");
+            if let Some(text) = web.query_by_label("Shelf App Suite") {
+                assert!(!rect.intersects(text.rect()), "{width}: Shelf App Suite overlaps {label} {rect:?}");
             }
         }
     }
@@ -233,7 +233,7 @@ fn german_switches_persists_and_keeps_install_actions() {
 }
 
 /// German's "ÖFFNEN | AKTUALISIEREN" doesn't fit side by side in the table's action slot, so
-/// PhotoCraft's row stacks them: Open, naming its version, above Update, both clear of the `⋯`
+/// PhotoShelf's row stacks them: Open, naming its version, above Update, both clear of the `⋯`
 /// menu, in a row tall enough for both. Open only opens. Called from the one test above: the UI
 /// language is process-wide, so the German checks share a test.
 fn a_table_update_too_narrow_to_sit_side_by_side_stacks() {
@@ -242,27 +242,27 @@ fn a_table_update_too_narrow_to_sit_side_by_side_stacks() {
     let keep = "0.4.1 ohne Aktualisierung öffnen. 0.5.0 bleibt verfügbar.";
     let open = h.get_by_label(keep).rect();
     let update = h.get_by_label("Auf 0.5.0 aktualisieren").rect();
-    let menu = h.get_by_label("Weitere Aktionen für PhotoCraft").rect();
+    let menu = h.get_by_label("Weitere Aktionen für PhotoShelf").rect();
     assert!(open.bottom() <= update.top() && (open.left() - update.left()).abs() < 0.5, "Open above Update: {open:?} {update:?}");
     assert!(open.right() <= menu.left() && update.right() <= menu.left(), "both clear of the menu {menu:?}: {open:?} {update:?}");
     assert!(open.top() < menu.center().y && update.bottom() > menu.center().y, "the menu sits beside the pair: {menu:?}");
-    // Up-to-date LightCraft keeps a one-line row.
-    let light = h.get_by_label("Weitere Aktionen für LightCraft").rect();
-    assert!(update.bottom() - open.top() > light.height() * 1.5, "PhotoCraft's row grew for two buttons");
+    // Up-to-date LightShelf keeps a one-line row.
+    let light = h.get_by_label("Weitere Aktionen für LightShelf").rect();
+    assert!(update.bottom() - open.top() > light.height() * 1.5, "PhotoShelf's row grew for two buttons");
     // The pair stays inside its own row: the next row's controls start below it.
     let next = h
         .query_all_by_label_contains("Weitere Aktionen für")
         .map(|n| n.rect())
         .filter(|r| r.top() > menu.top())
         .min_by(|a, b| a.top().total_cmp(&b.top()))
-        .expect("a row below PhotoCraft's");
+        .expect("a row below PhotoShelf's");
     assert!(update.bottom() < next.top(), "Update {update:?} runs into the next row {next:?}");
 
     sent.borrow_mut().clear();
     h.get_by_label(keep).click();
     h.run_steps(2);
     let sent = sent.borrow();
-    assert!(sent.iter().any(|c| matches!(c, Command::Launch { app, .. } if app == "photocraft")), "{sent:?}");
+    assert!(sent.iter().any(|c| matches!(c, Command::Launch { app, .. } if app == "photoshelf")), "{sent:?}");
     assert!(!sent.iter().any(|c| matches!(c, Command::Install { .. })), "{sent:?}");
 }
 
@@ -293,12 +293,12 @@ fn main_button_in_line(h: &Harness<'static, Option<LauncherUi>>, menu: egui::Rec
 fn main_buttons_fit_the_narrowest_window(language: &str) {
     use lantern_ui_egui::i18n::{fmt, t};
     for view in [ViewMode::Table, ViewMode::Grid] {
-        let kept = ["photocraft", "vectorcraft"].map(|app| Event::ReadyToInstall { app: app.into(), ready: true });
+        let kept = ["photoshelf", "vectorshelf"].map(|app| Event::ReadyToInstall { app: app.into(), ready: true });
         let (mut h, _) = harness_language(view, egui::Theme::Dark, true, language, kept.into());
         h.set_size(egui::vec2(720.0, 1600.0));
         h.run_steps(8);
         let slot = h.query_all_by_label(t("Install")).next().unwrap().rect().width();
-        for app in ["PhotoCraft", "VectorCraft", "EffectCraft"] {
+        for app in ["PhotoShelf", "VectorShelf", "EffectShelf"] {
             let menu = h.get_by_label(&fmt(t("More actions for {name}"), &[("name", app)])).rect();
             let main = main_button_in_line(&h, menu, &format!("{language} {view:?} {app}"));
             assert!(main.width() <= slot + 0.5, "{language} {view:?} {app}: {main:?} wider than Install ({slot})");

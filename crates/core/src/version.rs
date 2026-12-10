@@ -10,7 +10,7 @@ pub use semver::Version;
 /// some platforms report. Build metadata is kept but never affects ordering.
 pub fn parse(text: &str) -> Option<Version> {
     let t = text.trim();
-    let t = t.strip_prefix("artcraft-v").unwrap_or(t);
+    let t = t.strip_prefix("artshelf-v").unwrap_or(t);
     let t = t.strip_prefix(['v', 'V']).unwrap_or(t);
     if t.is_empty() || t.len() > 64 {
         return None;
@@ -58,7 +58,7 @@ pub fn parse_package(text: &str) -> Option<Version> {
     match parts.as_slice() {
         [a, b, c] => Version::parse(&format!("{a}.{b}.{c}")).ok(),
         [a, b] => Version::parse(&format!("{a}.{b}.0")).ok(),
-        // Text around the version, as in `--version` output (`PhotoCraft 0.5.0 (abc, 2026)`):
+        // Text around the version, as in `--version` output (`PhotoShelf 0.5.0 (abc, 2026)`):
         // the first `X.Y.Z` run anywhere.
         _ => first_xyz(&t),
     }
@@ -137,7 +137,7 @@ mod tests {
     #[test]
     fn reads_tags_and_platform_spellings() {
         assert_eq!(v("v0.5.0"), Version::new(0, 5, 0));
-        assert_eq!(v("artcraft-v0.42.0"), Version::new(0, 42, 0));
+        assert_eq!(v("artshelf-v0.42.0"), Version::new(0, 42, 0));
         assert_eq!(v(" 1.2.3\n"), Version::new(1, 2, 3));
         assert_eq!(v("0.5"), Version::new(0, 5, 0));
         assert_eq!(v("0.2.0~rc.1-1").to_string(), "0.2.0-rc.1");
@@ -162,7 +162,7 @@ mod tests {
         assert_eq!(p("0.4.0").as_deref(), Some("0.4.0"));
         assert_eq!(p("0.5").as_deref(), Some("0.5.0"));
         // A version inside text, as `--version` prints it.
-        assert_eq!(p("PhotoCraft 0.5.0 (abc, 2026)").as_deref(), Some("0.5.0"));
+        assert_eq!(p("PhotoShelf 0.5.0 (abc, 2026)").as_deref(), Some("0.5.0"));
         assert_eq!(p("junk"), None);
         assert_eq!(p("garbage"), None);
         // The bug this guards: 0.5.0-1 used to read as a pre-release, so an installed .deb of the

@@ -111,8 +111,8 @@ pub(crate) fn record_describes(found: Option<&Installed>, recorded: Option<&crat
 
 /// Whether a file name is an AppImage of the app with asset stems `stems`, and the version its
 /// name gives. Matches only the names a release AppImage ends up with: the release's own
-/// (`photocraft-0.6.0-linux-x86_64.AppImage`) and the bare app name Gear Lever renames it to
-/// (`photocraft.appimage`, version unknown). The extension's case doesn't matter.
+/// (`photoshelf-0.6.0-linux-x86_64.AppImage`) and the bare app name Gear Lever renames it to
+/// (`photoshelf.appimage`, version unknown). The extension's case doesn't matter.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn appimage_version(name: &str, stems: &[&str]) -> Option<Option<String>> {
     let split = name.len().checked_sub(".appimage".len())?;
@@ -140,7 +140,7 @@ fn is_installer_entry(app: &LanternApp, display_name: &str, publisher: &str) -> 
 }
 
 /// Where a Windows install of `app` may keep its exe, in the order to try: the entry's
-/// `InstallLocation`, then `<App>` under each install root (the `ArtCraft` suite folder first, then the
+/// `InstallLocation`, then `<App>` under each install root (the `ArtShelf` suite folder first, then the
 /// root itself, for Program Files and the per-user Programs folder) for each name the app has had,
 /// and in each folder `<stem>.exe` for each stem, current first. Doesn't touch the disk.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -171,8 +171,8 @@ fn install_dir_keys(app: &LanternApp) -> Vec<String> {
     vec![format!(r"SOFTWARE\{}", app.name)]
 }
 
-/// Version from `<app> --version` output. Binaries print the machine id (`photocraft 0.7.0`),
-/// the display name (`SoundCraft 0.5.0`), or a former id (`printcraft 0.2.1` for PdfCraft).
+/// Version from `<app> --version` output. Binaries print the machine id (`photoshelf 0.7.0`),
+/// the display name (`SoundShelf 0.5.0`), or a former id (`printshelf 0.2.1` for PdfShelf).
 #[cfg_attr(not(any(target_os = "linux", target_os = "freebsd")), allow(dead_code))]
 fn parse_cli_version(line: &str, app: &LanternApp) -> Option<version::Version> {
     let line = line.trim();
@@ -228,7 +228,7 @@ pub mod macos {
     pub fn read_bundle(app: &LanternApp, path: &Path) -> Option<Installed> {
         let plist = plist::Value::from_file(path.join("Contents/Info.plist")).ok()?;
         let dict = plist.as_dictionary()?;
-        // Its current bundle id or an older one (SolidCraft was ai.storyteller.solidcraft).
+        // Its current bundle id or an older one (SolidShelf was ai.storyteller.solidshelf).
         let id = dict.get("CFBundleIdentifier")?.as_string()?;
         if !app.bundle_ids().any(|b| b == id) {
             return None;
@@ -395,7 +395,7 @@ pub mod windows {
 
     /// The app's exe for one uninstall record, found only in that record's own scope: the recorded
     /// folder first, then `App Paths` in the record's hive and registry view, then the usual folders
-    /// for that scope (`ArtCraft` suite folder first, then the bare root, for older installs). A
+    /// for that scope (`ArtShelf` suite folder first, then the bare root, for older installs). A
     /// per-machine entry therefore never stands in for a per-user record, or the other way round.
     fn exe_path(app: &LanternApp, location: Option<PathBuf>, hive: HKEY, flags: u32) -> Option<PathBuf> {
         if let Some(found) = exe_candidates(app, location.as_deref(), &[]).into_iter().find(|p| p.exists()) {
@@ -430,11 +430,11 @@ pub mod windows {
     }
 
     /// Where the exe may be under the given install roots, best first: the launcher's own folder, then
-    /// the `ArtCraft` suite folder of each root, then the bare roots (older installs). Not checked on
+    /// the `ArtShelf` suite folder of each root, then the bare roots (older installs). Not checked on
     /// disk.
     fn candidates_in_roots(app: &LanternApp, roots: &[PathBuf]) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = suite_folders(app, roots).iter().flat_map(|dir| exe_candidates(app, Some(dir), &[])).collect();
-        let mut dirs: Vec<PathBuf> = roots.iter().map(|root| root.join("ArtCraft")).collect();
+        let mut dirs: Vec<PathBuf> = roots.iter().map(|root| root.join("ArtShelf")).collect();
         dirs.extend(roots.iter().cloned());
         out.extend(exe_candidates(app, None, &dirs));
         out
@@ -728,7 +728,7 @@ pub mod linux {
     }
 
     /// A package the launcher knows no name for may still own the app's binary: a release may
-    /// name its deb `art-craft` while the app's own names are `artcraft` and its bundle id. When
+    /// name its deb `art-shelf` while the app's own names are `artshelf` and its bundle id. When
     /// that happens the binary is never run to learn a version — `--version` starts apps that
     /// don't support the flag (#1298) — so the package database is asked which package owns the
     /// file, and the install is reported under that manager with the package's own version.
@@ -839,9 +839,9 @@ mod linux_tests {
     #[test]
     fn renamed_appimage_reports_its_cli_version_and_offers_the_update() {
         use lantern_core::status::{AppStatus, Latest, status};
-        let app = LanternApp::by_id("photocraft").unwrap();
-        let installed = linux::appimage_install(app, PathBuf::from("/tmp/My Apps/photocraft.appimage"), None, |_, app| {
-            parse_cli_version("photocraft 0.7.0 (792616159, 2026-10-11)", app)
+        let app = LanternApp::by_id("photoshelf").unwrap();
+        let installed = linux::appimage_install(app, PathBuf::from("/tmp/My Apps/photoshelf.appimage"), None, |_, app| {
+            parse_cli_version("photoshelf 0.7.0 (792616159, 2026-10-11)", app)
         });
         let latest = version::parse("0.9.0").unwrap();
         assert_eq!(installed.version.as_ref().unwrap().to_string(), "0.7.0");
@@ -850,19 +850,19 @@ mod linux_tests {
 
     #[test]
     fn known_appimage_versions_skip_the_probe_and_failed_probes_stay_unknown() {
-        let app = LanternApp::by_id("photocraft").unwrap();
-        let known = linux::appimage_install(app, PathBuf::from("photocraft-0.7.0-linux-x86_64.AppImage"), version::parse("0.7.0"), |_, _| {
+        let app = LanternApp::by_id("photoshelf").unwrap();
+        let known = linux::appimage_install(app, PathBuf::from("photoshelf-0.7.0-linux-x86_64.AppImage"), version::parse("0.7.0"), |_, _| {
             panic!("release filename already gives the version")
         });
         assert_eq!(known.version.unwrap().to_string(), "0.7.0");
-        let unknown = linux::appimage_install(app, PathBuf::from("photocraft.appimage"), None, |_, _| None);
+        let unknown = linux::appimage_install(app, PathBuf::from("photoshelf.appimage"), None, |_, _| None);
         assert!(unknown.version.is_none());
         assert_eq!(unknown.source, InstallSource::AppImage);
     }
 
     #[test]
     fn appimage_version_probe_uses_host_arguments_in_flatpak() {
-        let path = Path::new("/home/user/My Apps/photo;craft.appimage");
+        let path = Path::new("/home/user/My Apps/photo;shelf.appimage");
         assert_eq!(linux::appimage_probe_command(path, false), Some((path.display().to_string(), vec!["--version".into()])));
         assert_eq!(
             linux::appimage_probe_command(path, true),
@@ -879,11 +879,11 @@ mod linux_tests {
                     .any(|m| crate::packages::candidate_names(a, *m).iter().any(|n| n == name))
             })
         };
-        assert!(ours("photocraft"));
-        assert!(ours("ai.storyteller.photocraft"));
-        assert!(ours("io.tangencylabs.solidcraft"));
-        assert!(ours("ai.storyteller.solidcraft"));
-        assert!(ours("ai.storyteller.solvecraft"));
+        assert!(ours("photoshelf"));
+        assert!(ours("ai.storyteller.photoshelf"));
+        assert!(ours("io.tangencylabs.solidshelf"));
+        assert!(ours("ai.storyteller.solidshelf"));
+        assert!(ours("ai.storyteller.solveshelf"));
         assert!(!ours("unrelated-package"));
     }
 
@@ -910,10 +910,10 @@ mod linux_tests {
 
     #[test]
     fn reads_binary_version_from_cli() {
-        let photo = LanternApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photoshelf").unwrap();
         let temp_dir = tempfile::tempdir().unwrap();
-        let bin = temp_dir.path().join("photocraft");
-        std::fs::write(&bin, "#!/bin/sh\necho 'photocraft 0.6.0 (0c72d9542, 2026-10-10)'\n").unwrap();
+        let bin = temp_dir.path().join("photoshelf");
+        std::fs::write(&bin, "#!/bin/sh\necho 'photoshelf 0.6.0 (0c72d9542, 2026-10-10)'\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         let ver = binary_version_of_new_script(&bin, photo);
@@ -930,10 +930,10 @@ mod linux_tests {
             std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
             bin
         };
-        let sound = write("soundcraft", "#!/bin/sh\necho 'SoundCraft 0.5.0'\n");
-        assert_eq!(binary_version_of_new_script(&sound, LanternApp::by_id("soundcraft").unwrap()).unwrap().to_string(), "0.5.0");
-        let pdf = write("pdfcraft", "#!/bin/sh\necho 'printcraft 0.2.1'\n");
-        assert_eq!(binary_version_of_new_script(&pdf, LanternApp::by_id("pdfcraft").unwrap()).unwrap().to_string(), "0.2.1");
+        let sound = write("soundshelf", "#!/bin/sh\necho 'SoundShelf 0.5.0'\n");
+        assert_eq!(binary_version_of_new_script(&sound, LanternApp::by_id("soundshelf").unwrap()).unwrap().to_string(), "0.5.0");
+        let pdf = write("pdfshelf", "#!/bin/sh\necho 'printshelf 0.2.1'\n");
+        assert_eq!(binary_version_of_new_script(&pdf, LanternApp::by_id("pdfshelf").unwrap()).unwrap().to_string(), "0.2.1");
     }
 }
 
@@ -1020,7 +1020,7 @@ mod tests {
     #[test]
     fn a_file_without_version_info_has_no_version() {
         let dir = tempfile::tempdir().unwrap();
-        let text = dir.path().join("photocraft.exe");
+        let text = dir.path().join("photoshelf.exe");
         std::fs::write(&text, "not a program").unwrap();
         assert_eq!(windows::executable_version(&text), None);
         assert_eq!(windows::executable_version(&dir.path().join("missing.exe")), None);
@@ -1045,7 +1045,7 @@ mod tests {
     #[test]
     fn a_version_without_a_translation_entry_is_found() {
         let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("photocraft.exe");
+        let exe = dir.path().join("photoshelf.exe");
         std::fs::write(&exe, resource_only_program("1.2.3")).unwrap();
         assert_eq!(windows::executable_version(&exe), version::parse("1.2.3"));
     }
@@ -1141,22 +1141,22 @@ mod tests {
 
     #[test]
     fn recognises_appimage_names_conservatively() {
-        let pdf = ["pdfcraft", "printcraft"];
+        let pdf = ["pdfshelf", "printshelf"];
         let v = |n: &str| appimage_version(n, &pdf);
-        assert_eq!(v("pdfcraft-0.3.0-linux-x86_64.AppImage"), Some(Some("0.3.0".into())));
-        assert_eq!(v("printcraft-0.2.1-linux-aarch64.appimage"), Some(Some("0.2.1".into())));
-        assert_eq!(v("pdfcraft-0.3.0-rc.1-linux-x86_64.AppImage"), Some(Some("0.3.0-rc.1".into())));
+        assert_eq!(v("pdfshelf-0.3.0-linux-x86_64.AppImage"), Some(Some("0.3.0".into())));
+        assert_eq!(v("printshelf-0.2.1-linux-aarch64.appimage"), Some(Some("0.2.1".into())));
+        assert_eq!(v("pdfshelf-0.3.0-rc.1-linux-x86_64.AppImage"), Some(Some("0.3.0-rc.1".into())));
         // Gear Lever's rename, and a plain rename by hand.
-        assert_eq!(v("pdfcraft.appimage"), Some(None));
-        assert_eq!(v("PdfCraft.AppImage"), Some(None));
+        assert_eq!(v("pdfshelf.appimage"), Some(None));
+        assert_eq!(v("PdfShelf.AppImage"), Some(None));
         for other in [
-            "pdfcraft-0.3.0-linux-x86_64.AppImage.zsync",
-            "pdfcraft-0.3.0-linux-x86_64.deb",
-            "pdfcraft-0.3.0-windows-x64.AppImage",
-            "pdfcraft-cli-0.3.0-linux-x86_64.AppImage",
-            "photocraft-0.6.0-linux-x86_64.AppImage",
-            "mypdfcraft.AppImage",
-            "pdfcraft-latest.AppImage",
+            "pdfshelf-0.3.0-linux-x86_64.AppImage.zsync",
+            "pdfshelf-0.3.0-linux-x86_64.deb",
+            "pdfshelf-0.3.0-windows-x64.AppImage",
+            "pdfshelf-cli-0.3.0-linux-x86_64.AppImage",
+            "photoshelf-0.6.0-linux-x86_64.AppImage",
+            "mypdfshelf.AppImage",
+            "pdfshelf-latest.AppImage",
             ".appimage",
             "x",
         ] {
@@ -1166,37 +1166,37 @@ mod tests {
 
     #[test]
     fn parse_cli_version_accepts_id_display_name_and_former_id() {
-        let photo = LanternApp::by_id("photocraft").unwrap();
-        let pdf = LanternApp::by_id("pdfcraft").unwrap();
-        assert_eq!(parse_cli_version("photocraft 0.7.0 (dev build)", photo).unwrap().to_string(), "0.7.0");
-        assert_eq!(parse_cli_version("PhotoCraft 0.5.0", photo).unwrap().to_string(), "0.5.0");
-        assert_eq!(parse_cli_version("printcraft 0.2.1", pdf).unwrap().to_string(), "0.2.1");
-        assert_eq!(parse_cli_version("PdfCraft 0.6.0", pdf).unwrap().to_string(), "0.6.0");
-        assert!(strip_cli_prefix("photocraft-cli 1.0.0", "photocraft").is_none());
+        let photo = LanternApp::by_id("photoshelf").unwrap();
+        let pdf = LanternApp::by_id("pdfshelf").unwrap();
+        assert_eq!(parse_cli_version("photoshelf 0.7.0 (dev build)", photo).unwrap().to_string(), "0.7.0");
+        assert_eq!(parse_cli_version("PhotoShelf 0.5.0", photo).unwrap().to_string(), "0.5.0");
+        assert_eq!(parse_cli_version("printshelf 0.2.1", pdf).unwrap().to_string(), "0.2.1");
+        assert_eq!(parse_cli_version("PdfShelf 0.6.0", pdf).unwrap().to_string(), "0.6.0");
+        assert!(strip_cli_prefix("photoshelf-cli 1.0.0", "photoshelf").is_none());
     }
 
     #[cfg(target_os = "linux")]
     #[test]
     fn finds_appimages_in_every_folder_newest_first() {
-        let app = LanternApp::by_id("photocraft").unwrap();
+        let app = LanternApp::by_id("photoshelf").unwrap();
         let root = tempfile::tempdir().unwrap();
         let (apps, gear, bin) = (root.path().join("Applications"), root.path().join("AppImages"), root.path().join("bin"));
         for d in [&apps, &gear, &bin] {
             std::fs::create_dir_all(d).unwrap();
         }
-        std::fs::write(apps.join("photocraft-0.5.0-linux-x86_64.AppImage"), b"").unwrap();
-        std::fs::write(apps.join("wordcraft-0.3.0-linux-x86_64.AppImage"), b"").unwrap();
-        std::fs::write(gear.join("photocraft.appimage"), b"").unwrap();
-        std::fs::write(bin.join("photocraft-0.6.0-linux-x86_64.AppImage"), b"").unwrap();
-        std::fs::create_dir(bin.join("photocraft.AppImage")).unwrap();
+        std::fs::write(apps.join("photoshelf-0.5.0-linux-x86_64.AppImage"), b"").unwrap();
+        std::fs::write(apps.join("wordshelf-0.3.0-linux-x86_64.AppImage"), b"").unwrap();
+        std::fs::write(gear.join("photoshelf.appimage"), b"").unwrap();
+        std::fs::write(bin.join("photoshelf-0.6.0-linux-x86_64.AppImage"), b"").unwrap();
+        std::fs::create_dir(bin.join("photoshelf.AppImage")).unwrap();
         let found = linux::appimages_in(app, &[apps.clone(), gear.clone(), bin.clone(), root.path().join("missing")]);
         let names: Vec<_> = found.iter().map(|(p, v)| (p.clone(), v.as_ref().map(ToString::to_string))).collect();
         assert_eq!(
             names,
             [
-                (bin.join("photocraft-0.6.0-linux-x86_64.AppImage"), Some("0.6.0".to_string())),
-                (apps.join("photocraft-0.5.0-linux-x86_64.AppImage"), Some("0.5.0".to_string())),
-                (gear.join("photocraft.appimage"), None),
+                (bin.join("photoshelf-0.6.0-linux-x86_64.AppImage"), Some("0.6.0".to_string())),
+                (apps.join("photoshelf-0.5.0-linux-x86_64.AppImage"), Some("0.5.0".to_string())),
+                (gear.join("photoshelf.appimage"), None),
             ]
         );
     }
@@ -1208,46 +1208,46 @@ mod tests {
     }
 
     #[test]
-    fn pdfcraft_matches_its_former_printcraft_installer_name() {
-        let pdf = LanternApp::by_id("pdfcraft").unwrap();
-        assert!(is_installer_entry(pdf, "PrintCraft", LEARNING_MACHINES), "a PrintCraft entry from {LEARNING_MACHINES} should be PdfCraft's");
+    fn pdfshelf_matches_its_former_printshelf_installer_name() {
+        let pdf = LanternApp::by_id("pdfshelf").unwrap();
+        assert!(is_installer_entry(pdf, "PrintShelf", LEARNING_MACHINES), "a PrintShelf entry from {LEARNING_MACHINES} should be PdfShelf's");
     }
 
     #[test]
-    fn pdfcraft_still_matches_its_own_installer_name() {
-        let pdf = LanternApp::by_id("pdfcraft").unwrap();
-        assert!(is_installer_entry(pdf, "PdfCraft", LEARNING_MACHINES));
+    fn pdfshelf_still_matches_its_own_installer_name() {
+        let pdf = LanternApp::by_id("pdfshelf").unwrap();
+        assert!(is_installer_entry(pdf, "PdfShelf", LEARNING_MACHINES));
     }
 
     #[test]
-    fn printcraft_entries_match_nothing_else() {
-        let pdf = LanternApp::by_id("pdfcraft").unwrap();
-        assert!(!is_installer_entry(pdf, "PrintCraft", "Some Other Publisher"));
-        assert!(!is_installer_entry(pdf, "PhotoCraft", LEARNING_MACHINES));
-        for a in SUITE.iter().filter(|a| a.id != "pdfcraft") {
-            assert!(!is_installer_entry(a, "PrintCraft", LEARNING_MACHINES), "PrintCraft matched {}", a.name);
+    fn printshelf_entries_match_nothing_else() {
+        let pdf = LanternApp::by_id("pdfshelf").unwrap();
+        assert!(!is_installer_entry(pdf, "PrintShelf", "Some Other Publisher"));
+        assert!(!is_installer_entry(pdf, "PhotoShelf", LEARNING_MACHINES));
+        for a in SUITE.iter().filter(|a| a.id != "pdfshelf") {
+            assert!(!is_installer_entry(a, "PrintShelf", LEARNING_MACHINES), "PrintShelf matched {}", a.name);
         }
     }
 
     #[test]
     fn community_msi_matches_its_catalog_publisher_only() {
-        let official = LanternApp::by_id("pdfcraft").unwrap();
-        let app = LanternApp { name: "ExampleCraft", msi_publisher: Some("Example Publisher"), former_names: &[], ..*official };
-        assert!(is_installer_entry(&app, "ExampleCraft", "Example Publisher"));
-        assert!(!is_installer_entry(&app, "ExampleCraft", LEARNING_MACHINES));
+        let official = LanternApp::by_id("pdfshelf").unwrap();
+        let app = LanternApp { name: "ExampleShelf", msi_publisher: Some("Example Publisher"), former_names: &[], ..*official };
+        assert!(is_installer_entry(&app, "ExampleShelf", "Example Publisher"));
+        assert!(!is_installer_entry(&app, "ExampleShelf", LEARNING_MACHINES));
         assert!(!is_installer_entry(official, official.name, "Example Publisher"));
     }
 
     #[test]
-    fn pdfcraft_exe_is_sought_under_every_name_it_has_shipped_as() {
-        let pdf = LanternApp::by_id("pdfcraft").unwrap();
-        let location = PathBuf::from(r"D:\Apps\PrintCraft");
+    fn pdfshelf_exe_is_sought_under_every_name_it_has_shipped_as() {
+        let pdf = LanternApp::by_id("pdfshelf").unwrap();
+        let location = PathBuf::from(r"D:\Apps\PrintShelf");
         let roots = roots();
-        let mut want = vec![location.join("pdfcraft.exe"), location.join("printcraft.exe")];
+        let mut want = vec![location.join("pdfshelf.exe"), location.join("printshelf.exe")];
         for root in &roots {
-            for dir in ["PdfCraft", "PrintCraft"] {
-                want.push(root.join(dir).join("pdfcraft.exe"));
-                want.push(root.join(dir).join("printcraft.exe"));
+            for dir in ["PdfShelf", "PrintShelf"] {
+                want.push(root.join(dir).join("pdfshelf.exe"));
+                want.push(root.join(dir).join("printshelf.exe"));
             }
         }
         assert_eq!(exe_candidates(pdf, Some(&location), &roots), want);
@@ -1276,11 +1276,11 @@ mod tests {
     #[test]
     fn an_exe_in_the_suite_folder_of_any_root_is_found() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = LanternApp::by_id("deckcraft").unwrap();
-        let folder = dir.path().join("ArtCraft").join("DeckCraft");
+        let deck = LanternApp::by_id("deckshelf").unwrap();
+        let folder = dir.path().join("ArtShelf").join("DeckShelf");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("deckcraft.exe"), "x").unwrap();
-        assert_eq!(windows::exe_in_roots(deck, vec![dir.path().to_path_buf()]), Some(folder.join("deckcraft.exe")));
+        std::fs::write(folder.join("deckshelf.exe"), "x").unwrap();
+        assert_eq!(windows::exe_in_roots(deck, vec![dir.path().to_path_buf()]), Some(folder.join("deckshelf.exe")));
         assert_eq!(windows::exe_in_roots(deck, vec![dir.path().join("elsewhere")]), None);
     }
 
@@ -1290,12 +1290,12 @@ mod tests {
     #[test]
     fn an_exe_in_a_custom_recorded_folder_is_found() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = LanternApp::by_id("deckcraft").unwrap();
+        let deck = LanternApp::by_id("deckshelf").unwrap();
         let custom = dir.path().join("My Slides");
         std::fs::create_dir_all(&custom).unwrap();
         assert_eq!(windows::exe_in_folder(deck, &custom), None);
-        std::fs::write(custom.join("deckcraft.exe"), "x").unwrap();
-        assert_eq!(windows::exe_in_folder(deck, &custom), Some(custom.join("deckcraft.exe")));
+        std::fs::write(custom.join("deckshelf.exe"), "x").unwrap();
+        assert_eq!(windows::exe_in_folder(deck, &custom), Some(custom.join("deckshelf.exe")));
     }
 
     /// With two copies in different scopes, the one that is the record's version is chosen, wherever it
@@ -1304,8 +1304,8 @@ mod tests {
     #[test]
     fn the_copy_with_the_records_version_is_the_one_opened() {
         let v = |s: &str| version::parse(s);
-        let old = PathBuf::from(r"D:\Old\deckcraft.exe");
-        let new = PathBuf::from(r"C:\Users\a\AppData\Local\Programs\ArtCraft\DeckCraft\deckcraft.exe");
+        let old = PathBuf::from(r"D:\Old\deckshelf.exe");
+        let new = PathBuf::from(r"C:\Users\a\AppData\Local\Programs\ArtShelf\DeckShelf\deckshelf.exe");
         let version_of = |p: &std::path::Path| if p == old { v("0.11.1") } else { v("0.12.0") };
         let both = vec![old.clone(), new.clone()];
         assert_eq!(windows::pick_candidate(both.clone(), v("0.12.0").as_ref(), version_of), Some(new.clone()));
@@ -1321,9 +1321,9 @@ mod tests {
     #[test]
     fn every_root_is_searched_for_a_version_match() {
         let dir = tempfile::tempdir().unwrap();
-        let deck = LanternApp::by_id("deckcraft").unwrap();
+        let deck = LanternApp::by_id("deckshelf").unwrap();
         let (a, b) = (dir.path().join("a"), dir.path().join("b"));
-        let exes: Vec<PathBuf> = [&a, &b].iter().map(|r| r.join("ArtCraft").join("DeckCraft").join("deckcraft.exe")).collect();
+        let exes: Vec<PathBuf> = [&a, &b].iter().map(|r| r.join("ArtShelf").join("DeckShelf").join("deckshelf.exe")).collect();
         for exe in &exes {
             std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
             std::fs::write(exe, "x").unwrap();
@@ -1338,7 +1338,7 @@ mod tests {
         let roots = roots();
         let want: Vec<PathBuf> = roots.iter().map(|root| root.join("Bluetwinklez").join("Lantern")).collect();
         assert_eq!(suite_folders(&lantern_core::catalog::LAUNCHER, &roots), want);
-        let photo = LanternApp::by_id("photocraft").unwrap();
+        let photo = LanternApp::by_id("photoshelf").unwrap();
         assert!(suite_folders(photo, &roots).is_empty());
     }
 
@@ -1348,7 +1348,7 @@ mod tests {
             install_dir_keys(&lantern_core::catalog::LAUNCHER),
             [r"SOFTWARE\Lantern".to_string(), r"SOFTWARE\Bluetwinklez\Lantern".to_string()]
         );
-        let photo = LanternApp::by_id("photocraft").unwrap();
-        assert_eq!(install_dir_keys(photo), [r"SOFTWARE\PhotoCraft".to_string()]);
+        let photo = LanternApp::by_id("photoshelf").unwrap();
+        assert_eq!(install_dir_keys(photo), [r"SOFTWARE\PhotoShelf".to_string()]);
     }
 }

@@ -312,7 +312,7 @@ fn ask_once(dir: &Path, manifest: &Path, apps: usize) -> Prompt {
     use winsafe::ShellExecuteEx;
     use winsafe::co;
 
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("artcraft-launcher.exe"));
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("artshelf-launcher.exe"));
     let (Some(exe), Some(manifest), Some(dir)) = (super::msi_batch::text(&exe).ok(), super::msi_batch::text(manifest).ok(), dir.to_str()) else {
         return Prompt::Failed("unusual characters in a path".into());
     };
@@ -565,14 +565,14 @@ mod tests {
             app: app.to_string(),
             msi: msi.to_path_buf(),
             sha256: "abc123".into(),
-            destination: Some(Path::new(r"C:\Program Files\Photocraft").to_path_buf()),
+            destination: Some(Path::new(r"C:\Program Files\Photoshelf").to_path_buf()),
             scope: Some(MsiScope::PerMachine),
         }
     }
 
     #[test]
     fn an_entry_survives_the_queue_as_json() {
-        let entry = entry("photocraft", Path::new(r"C:\Downloads\photocraft.msi"));
+        let entry = entry("photoshelf", Path::new(r"C:\Downloads\photoshelf.msi"));
         let target = serde_json::to_string(&entry).unwrap();
         // An entry carries where and in which context to install, never a command line: the
         // elevated side builds the installer's arguments from the held package itself.
@@ -592,10 +592,10 @@ mod tests {
         let results = dir.path().join("batch.results");
         let token = "0123456789abcdef";
         let codes = vec![
-            (String::from("photocraft"), 0),
-            (String::from("lightcraft"), 1603),
-            (String::from("filmcraft"), 3010),
-            (String::from("wordcraft"), -1),
+            (String::from("photoshelf"), 0),
+            (String::from("lightshelf"), 1603),
+            (String::from("filmshelf"), 3010),
+            (String::from("wordshelf"), -1),
         ];
         write_results(&results, token, &codes).unwrap();
         assert_eq!(parse_results(&std::fs::read_to_string(&results).unwrap(), token), codes);
@@ -603,15 +603,15 @@ mod tests {
         // refuses rather than report for it.
         assert!(write_results(&results, token, &codes).is_err());
         assert_eq!(
-            parse_results("photocraft\t0\n\njunk\nlightcraft\t3010\n", token),
+            parse_results("photoshelf\t0\n\njunk\nlightshelf\t3010\n", token),
             Vec::<(String, i32)>::new(),
             "a report without this session's token is not this session's"
         );
         // A leftover from another session (a different token) is never read as this one's.
         assert_eq!(parse_results(&std::fs::read_to_string(&results).unwrap(), "ffffffffffffffff"), Vec::<(String, i32)>::new());
         assert_eq!(
-            parse_results(&format!("{token}\nphotocraft\t0\n\njunk\nlightcraft\t3010\n"), token),
-            vec![(String::from("photocraft"), 0), (String::from("lightcraft"), 3010)]
+            parse_results(&format!("{token}\nphotoshelf\t0\n\njunk\nlightshelf\t3010\n"), token),
+            vec![(String::from("photoshelf"), 0), (String::from("lightshelf"), 3010)]
         );
     }
 
@@ -632,7 +632,7 @@ mod tests {
         fn a_session_that_cannot_be_watched_keeps_the_queue_until_it_reports() {
             let dir = tempfile::tempdir().unwrap();
             let (pid_file, results) = session_files(dir.path());
-            let codes = vec![(String::from("photocraft"), 0)];
+            let codes = vec![(String::from("photoshelf"), 0)];
             let mut pauses = 0;
             let mut pause = || {
                 pauses += 1;
@@ -652,7 +652,7 @@ mod tests {
         fn results_are_not_read_while_the_process_id_is_there() {
             let dir = tempfile::tempdir().unwrap();
             let (pid_file, results) = session_files(dir.path());
-            write_results(&results, TOKEN, &[(String::from("photocraft"), 0)]).unwrap();
+            write_results(&results, TOKEN, &[(String::from("photoshelf"), 0)]).unwrap();
             let end = watch(&mut || Seen::Unwatched, &pid_file, &results, TOKEN, &mut || false);
             assert!(matches!(end, SessionEnd::Unknown));
         }

@@ -1,4 +1,4 @@
-//! Small building blocks in getartcraft.com's style: mono labels, square buttons, badges and
+//! Small building blocks in getartshelf.com's style: mono labels, square buttons, badges and
 //! hairline cell groups.
 //!
 //! Upper-case text is drawn upper case but announced to screen readers as written.
@@ -31,16 +31,19 @@ pub(crate) fn set_georgian_caps(on: bool) {
     GEORGIAN_CAPS.store(on, Ordering::Relaxed);
 }
 
-/// `text` in upper case. Georgian goes to Mtavruli only when the face draws it.
+/// `text` in upper case, by the rules of the language on screen: Turkish keeps its dot (i to İ).
+/// Georgian goes to Mtavruli only when the face draws it.
 fn upper(text: &str) -> String {
-    upper_with(text, GEORGIAN_CAPS.load(Ordering::Relaxed))
+    upper_with(text, GEORGIAN_CAPS.load(Ordering::Relaxed), crate::i18n::current() == crate::i18n::Lang::TR)
 }
 
 /// [`upper`] with the face's Georgian capitals given rather than read from [`GEORGIAN_CAPS`].
-fn upper_with(text: &str, georgian_caps: bool) -> String {
+fn upper_with(text: &str, georgian_caps: bool, turkish: bool) -> String {
     text.chars().fold(String::with_capacity(text.len()), |mut out, c| {
         if !georgian_caps && ('\u{10d0}'..='\u{10ff}').contains(&c) {
             out.push(c);
+        } else if turkish && c == 'i' {
+            out.push('İ');
         } else {
             out.extend(c.to_uppercase());
         }
@@ -1045,7 +1048,7 @@ pub fn wordmark_in(ui: &mut Ui, app: &lantern_core::LanternApp, size: f32, in_co
 
 pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, in_colour: bool) -> egui::text::LayoutJob {
     let t = Tokens::get(ui.ctx());
-    let (prefix, craft) = app.name.strip_suffix("Craft").map_or((app.name, ""), |p| (p, "Craft"));
+    let (prefix, shelf) = app.name.strip_suffix("Shelf").map_or((app.name, ""), |p| (p, "Shelf"));
     let mut job = egui::text::LayoutJob::default();
     let format = |color| egui::TextFormat {
         font_id: egui::FontId::new(size, if size >= 17.0 { theme::bold() } else { theme::semibold() }),
@@ -1054,7 +1057,7 @@ pub(crate) fn wordmark_text(ui: &Ui, app: &lantern_core::LanternApp, size: f32, 
         ..Default::default()
     };
     job.append(prefix, 0.0, format(t.ink_strong));
-    job.append(craft, 0.0, format(if in_colour { t.app_ink(app) } else { t.muted }));
+    job.append(shelf, 0.0, format(if in_colour { t.app_ink(app) } else { t.muted }));
     job
 }
 
@@ -1407,22 +1410,22 @@ mod tests {
     #[test]
     fn external_openers_refuse_hostile_urls() {
         let ctx = egui::Context::default();
-        let release_asset = "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft-0.5.0-macos-universal.dmg";
+        let release_asset = "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf-0.5.0-macos-universal.dmg";
         open_external_link(&ctx, release_asset);
         assert_eq!(opened_urls(&ctx), vec![release_asset.to_string()]);
 
         ctx.output_mut(|out| out.commands.clear());
         for hostile in [
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg|calc.exe",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg&whoami",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg`id`",
-            "https://github.com/storytold/photocraft/releases/download/v0.5.0/photocraft.dmg\nnext",
-            "https://user@evil.example/photocraft.dmg",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg|calc.exe",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg&whoami",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg`id`",
+            "https://github.com/storytold/photoshelf/releases/download/v0.5.0/photoshelf.dmg\nnext",
+            "https://user@evil.example/photoshelf.dmg",
             "https:///path",
             "javascript:alert(1)",
             "file:///C:/Windows/System32/calc.exe",
             "ms-msdt:/id",
-            "discord://-/invite/not-artcraft",
+            "discord://-/invite/not-artshelf",
         ] {
             open_external_link(&ctx, hostile);
         }
@@ -1455,10 +1458,20 @@ mod tests {
     }
 
     #[test]
+    fn upper_keeps_the_turkish_dot() {
+        let upper = |text| super::upper_with(text, false, true);
+        assert_eq!(upper("Tarih"), "TARİH");
+        assert_eq!(upper("Geliştirici"), "GELİŞTİRİCİ");
+        assert_eq!(upper("Yüklenebilir"), "YÜKLENEBİLİR");
+        assert_eq!(upper("Işık"), "IŞIK");
+        assert_eq!(super::upper_with("Tarih", false, false), "TARIH");
+    }
+
+    #[test]
     fn upper_keeps_georgian_unless_the_face_has_capitals() {
         // The capability is passed in: `GEORGIAN_CAPS` is shared with tests that load a face.
-        assert_eq!(super::upper_with("Update all (2)", false), "UPDATE ALL (2)");
-        assert_eq!(super::upper_with("ყველას განახლება (2) · ArtCraft", false), "ყველას განახლება (2) · ARTCRAFT");
-        assert_eq!(super::upper_with("ყველას განახლება · ArtCraft", true), "ᲧᲕᲔᲚᲐᲡ ᲒᲐᲜᲐᲮᲚᲔᲑᲐ · ARTCRAFT");
+        assert_eq!(super::upper_with("Update all (2)", false, false), "UPDATE ALL (2)");
+        assert_eq!(super::upper_with("ყველას განახლება (2) · ArtShelf", false, false), "ყველას განახლება (2) · ARTSHELF");
+        assert_eq!(super::upper_with("ყველას განახლება · ArtShelf", true, false), "ᲧᲕᲔᲚᲐᲡ ᲒᲐᲜᲐᲮᲚᲔᲑᲐ · ARTSHELF");
     }
 }

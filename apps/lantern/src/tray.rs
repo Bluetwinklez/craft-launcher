@@ -45,7 +45,7 @@ fn load_icon() -> Result<tray_icon::Icon, String> {
 /// Windows and macOS keep tray-icon's defaults: there the title is drawn next to the icon (macOS)
 /// or unsupported (Windows), and the id never reaches the user.
 fn identity(builder: TrayIconBuilder) -> TrayIconBuilder {
-    if cfg!(any(target_os = "macos", target_os = "windows")) { builder } else { builder.with_id("artcraft-launcher").with_title("Lantern") }
+    if cfg!(any(target_os = "macos", target_os = "windows")) { builder } else { builder.with_id("artshelf-launcher").with_title("Lantern") }
 }
 
 impl Tray {
@@ -150,7 +150,7 @@ mod tests {
             // Left as tray-icon picks it there: "<pid>-<n>".
             assert!(id.as_ref().starts_with(&pid), "{id:?}");
         } else {
-            assert_eq!(id.as_ref(), "artcraft-launcher");
+            assert_eq!(id.as_ref(), "artshelf-launcher");
         }
     }
 }

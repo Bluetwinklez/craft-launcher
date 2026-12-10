@@ -233,7 +233,7 @@ impl LauncherUi {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if self.settings_category == Appearance {
                         context_card(ui, tl!("Preview"), 329.0, |ui| {
-                            let sample = lantern_core::LanternApp::by_id("photocraft").or_else(|| lantern_core::hosted_catalog::apps().first());
+                            let sample = lantern_core::LanternApp::by_id("photoshelf").or_else(|| lantern_core::hosted_catalog::apps().first());
                             if let Some(app) = sample {
                                 let t = Tokens::get(ui.ctx());
                                 let icon_size = match self.settings.icon_size {

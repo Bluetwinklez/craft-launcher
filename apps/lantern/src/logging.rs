@@ -38,9 +38,9 @@ fn numbered(dir: &Path, n: usize) -> PathBuf {
 /// and create a fresh, empty log file in `dir` (created if missing).
 pub fn rotate(dir: &Path) -> std::io::Result<(PathBuf, File)> {
     std::fs::create_dir_all(dir)?;
-    // Logs from before the rename to Lantern (`artcraft-launcher.log`, `.1.log`, …) go.
+    // Logs from before the rename to Lantern (`artshelf-launcher.log`, `.1.log`, …) go.
     for n in 0..=KEEP {
-        let old = if n == 0 { "artcraft-launcher.log".to_string() } else { format!("artcraft-launcher.{n}.log") };
+        let old = if n == 0 { "artshelf-launcher.log".to_string() } else { format!("artshelf-launcher.{n}.log") };
         let _ = std::fs::remove_file(dir.join(old));
     }
     for n in (1..=KEEP).rev() {
@@ -265,7 +265,7 @@ pub fn install_panic_hook() {
         if log::log_enabled!(log::Level::Error) {
             log::error!("{report}");
         } else {
-            let _ = writeln!(std::io::stderr(), "artcraft-launcher: {report}");
+            let _ = writeln!(std::io::stderr(), "artshelf-launcher: {report}");
         }
     }));
 }
@@ -278,7 +278,7 @@ mod tests {
 
     fn temp_dir(tag: &str) -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("artcraft-launcher-logging-{tag}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!("artshelf-launcher-logging-{tag}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

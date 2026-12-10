@@ -510,9 +510,9 @@ mod desktop_shortcut_tests {
     fn refuses_to_overwrite_existing_shortcut() {
         let desktop = tempfile::tempdir().unwrap();
         let target = write_fake_exe(desktop.path(), "app.exe");
-        let lnk = desktop.path().join("PhotoCraft.lnk");
+        let lnk = desktop.path().join("PhotoShelf.lnk");
         fs::write(&lnk, b"existing-user-shortcut").unwrap();
-        let err = create_desktop_shortcut_in(desktop.path(), "PhotoCraft", &target).unwrap_err();
+        let err = create_desktop_shortcut_in(desktop.path(), "PhotoShelf", &target).unwrap_err();
         assert!(err.contains("already exists"), "{err}");
         assert_eq!(fs::read(&lnk).unwrap(), b"existing-user-shortcut");
     }
@@ -629,9 +629,9 @@ mod env_tests {
 
     #[test]
     fn each_variable_becomes_one_env_argument_with_its_value_intact() {
-        let path = std::ffi::OsStr::new("/home/ana/.local/share/artcraft-launcher/versions with space.json");
-        let args = env_args(&[("CRAFT_VERSIONS_FILE", path)]);
-        assert_eq!(args, [std::ffi::OsString::from("--env=CRAFT_VERSIONS_FILE=/home/ana/.local/share/artcraft-launcher/versions with space.json")]);
+        let path = std::ffi::OsStr::new("/home/ana/.local/share/artshelf-launcher/versions with space.json");
+        let args = env_args(&[("SHELF_VERSIONS_FILE", path)]);
+        assert_eq!(args, [std::ffi::OsString::from("--env=SHELF_VERSIONS_FILE=/home/ana/.local/share/artshelf-launcher/versions with space.json")]);
         assert!(env_args(&[]).is_empty());
     }
 }
@@ -650,15 +650,15 @@ mod tests {
     fn which_makes_a_relative_path_entry_absolute() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("bin")).unwrap();
-        std::fs::write(dir.path().join("bin").join("wordcraft"), b"").unwrap();
+        std::fs::write(dir.path().join("bin").join("wordshelf"), b"").unwrap();
         let path = std::env::join_paths([Path::new("bin"), Path::new("other")]).unwrap();
-        let found = which_in(&path, Some(dir.path()), "wordcraft").unwrap();
+        let found = which_in(&path, Some(dir.path()), "wordshelf").unwrap();
         assert!(found.is_absolute() && found.is_file(), "{found:?}");
-        assert_eq!(found, dir.path().join("bin").join("wordcraft"));
+        assert_eq!(found, dir.path().join("bin").join("wordshelf"));
         // An absolute entry is used as it is; without a working folder a relative one is skipped.
         let abs = std::env::join_paths([dir.path().join("bin")]).unwrap();
-        assert_eq!(which_in(&abs, None, "wordcraft"), Some(dir.path().join("bin").join("wordcraft")));
-        assert_eq!(which_in(&path, None, "wordcraft"), None);
+        assert_eq!(which_in(&abs, None, "wordshelf"), Some(dir.path().join("bin").join("wordshelf")));
+        assert_eq!(which_in(&path, None, "wordshelf"), None);
         assert_eq!(which_in(&path, Some(dir.path()), "missing"), None);
     }
 
@@ -690,12 +690,12 @@ mod tests {
 
     #[test]
     fn running_paths_are_matched_literally() {
-        let root = format!("/tmp/artcraft-launcher-process-{}", std::process::id());
+        let root = format!("/tmp/artshelf-launcher-process-{}", std::process::id());
         for (actual, requested, expected) in [
-            ("plain/PhotoCraft.app", "plain/PhotoCraft.app", true),
-            ("Apps (work)/PhotoCraft.app", "Apps (work)/PhotoCraft.app", true),
-            ("Apps [work]/PhotoCraft.app", "Apps [work]/PhotoCraft.app", true),
-            ("other/PhotoCraftXapp", "other/PhotoCraft.app", false),
+            ("plain/PhotoShelf.app", "plain/PhotoShelf.app", true),
+            ("Apps (work)/PhotoShelf.app", "Apps (work)/PhotoShelf.app", true),
+            ("Apps [work]/PhotoShelf.app", "Apps [work]/PhotoShelf.app", true),
+            ("other/PhotoShelfXapp", "other/PhotoShelf.app", false),
             ("symbols/应用.^$*+?()[]{}|\\.app", "symbols/应用.^$*+?()[]{}|\\.app", true),
         ] {
             let actual = format!("{root}/{actual}");
@@ -761,7 +761,7 @@ mod run_tests {
         let mut slow = command("sleep");
         slow.arg("5");
         assert!(matches!(run_command_bounded(slow, "sleep", Duration::from_millis(100)), Err(RunError::TimedOut(_))));
-        let missing = command("/nonexistent/craft-helper");
+        let missing = command("/nonexistent/shelf-helper");
         assert!(matches!(run_command_bounded(missing, "helper", Duration::from_secs(5)), Err(RunError::Failed(_))));
     }
 
@@ -801,21 +801,21 @@ mod explorer_tests {
 
     #[test]
     fn explorer_select_quotes_only_the_path() {
-        let arg = explorer_select_arg(Path::new(r"C:\Program Files\PhotoCraft\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\PhotoCraft\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Program Files\PhotoShelf\photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Program Files\PhotoShelf\photoshelf.exe""#);
     }
 
     #[test]
     fn explorer_select_without_spaces() {
-        let arg = explorer_select_arg(Path::new(r"C:\Apps\photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new(r"C:\Apps\photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Apps\photoshelf.exe""#);
         assert_eq!(explorer_select_arg(Path::new(r#"C:\Apps" /root,C:\x.exe"#)), None);
     }
 
     #[test]
     fn explorer_select_uses_backslashes() {
-        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/ArtCraft Launcher/apps/photocraft.exe"));
-        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\ArtCraft Launcher\apps\photocraft.exe""#);
+        let arg = explorer_select_arg(Path::new("C:/Users/A B/AppData/Local/ArtShelf Launcher/apps/photoshelf.exe"));
+        assert_eq!(arg.unwrap(), r#"/select,"C:\Users\A B\AppData\Local\ArtShelf Launcher\apps\photoshelf.exe""#);
     }
 }
 

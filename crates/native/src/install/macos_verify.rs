@@ -161,8 +161,8 @@ fn assessment_accepted(output: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn solidcraft() -> &'static LanternApp {
-        lantern_core::test_catalog::app("solidcraft").unwrap()
+    fn solidshelf() -> &'static LanternApp {
+        lantern_core::test_catalog::app("solidshelf").unwrap()
     }
 
     fn success(output: impl Into<String>) -> crate::process::RunOutput {
@@ -206,9 +206,9 @@ mod tests {
 
     #[test]
     fn mac_install_checks_are_bounded_and_only_pin_the_top_level_identity() {
-        let app = solidcraft();
+        let app = solidshelf();
         let mut calls = Vec::new();
-        verify_with(app, Path::new("/private/owned/SolidCraft.app"), app.mac_team.unwrap(), |program, args, timeout| {
+        verify_with(app, Path::new("/private/owned/SolidShelf.app"), app.mac_team.unwrap(), |program, args, timeout| {
             assert_eq!(timeout, Duration::from_secs(60));
             calls.push((program.to_string(), args.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
             Ok(success(if program == SPCTL && args == ["--status"] {
@@ -229,8 +229,8 @@ mod tests {
         let identity = &calls[1].1;
         assert!(!identity.iter().any(|a| a == "--deep"));
         assert!(identity.iter().any(|a| a == "--all-architectures"));
-        assert!(identity.iter().any(|a| a.contains("G5QA5U5X2S") && a.contains("io.tangencylabs.solidcraft")));
-        assert_eq!(calls[2].1, ["--verify", "--check-notarization", "-R=notarized", "/private/owned/SolidCraft.app"]);
+        assert!(identity.iter().any(|a| a.contains("G5QA5U5X2S") && a.contains("io.tangencylabs.solidshelf")));
+        assert_eq!(calls[2].1, ["--verify", "--check-notarization", "-R=notarized", "/private/owned/SolidShelf.app"]);
         assert_eq!(calls[3].1, ["--status"]);
         for flag in ["--ignore-cache", "--no-cache", "--raw"] {
             assert!(calls[4].1.iter().any(|a| a == flag));
@@ -239,9 +239,9 @@ mod tests {
 
     #[test]
     fn mac_install_respects_disabled_assessments_after_all_independent_checks() {
-        let app = solidcraft();
+        let app = solidshelf();
         let mut calls = Vec::new();
-        verify_with(app, Path::new("/private/owned/SolidCraft.app"), app.mac_team.unwrap(), |program, args, timeout| {
+        verify_with(app, Path::new("/private/owned/SolidShelf.app"), app.mac_team.unwrap(), |program, args, timeout| {
             assert_eq!(timeout, TIMEOUT);
             calls.push((program.to_string(), args.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
             if program == SPCTL && args == ["--status"] {
@@ -253,13 +253,13 @@ mod tests {
         .unwrap();
         assert_eq!(calls.len(), 4);
         assert!(calls[..3].iter().all(|(program, _)| program == CODESIGN));
-        assert_eq!(calls[2].1, ["--verify", "--check-notarization", "-R=notarized", "/private/owned/SolidCraft.app"]);
+        assert_eq!(calls[2].1, ["--verify", "--check-notarization", "-R=notarized", "/private/owned/SolidShelf.app"]);
         assert_eq!(calls[3], (SPCTL.into(), vec!["--status".into()]));
     }
 
     #[test]
     fn mac_install_with_disabled_assessments_still_rejects_tampering_wrong_identity_and_missing_notarization() {
-        let app = solidcraft();
+        let app = solidshelf();
         for (failed_call, reason) in [
             (0, "signature integrity failed"),
             (1, "developer identity requirement failed"),
@@ -267,7 +267,7 @@ mod tests {
             (2, "notarization service unavailable"),
         ] {
             let mut calls = 0;
-            let error = verify_with(app, Path::new("/private/owned/SolidCraft.app"), "G5QA5U5X2S", |program, args, _| {
+            let error = verify_with(app, Path::new("/private/owned/SolidShelf.app"), "G5QA5U5X2S", |program, args, _| {
                 let call = calls;
                 calls += 1;
                 if call == failed_call {
@@ -287,10 +287,10 @@ mod tests {
 
     #[test]
     fn mac_install_fails_closed_on_unknown_or_unavailable_assessment_status() {
-        let app = solidcraft();
+        let app = solidshelf();
         for output in ["", "disabled", "assessments disabled plus other output", "<plist/>"] {
             let mut calls = 0;
-            let error = verify_with(app, Path::new("/private/owned/SolidCraft.app"), "G5QA5U5X2S", |program, args, _| {
+            let error = verify_with(app, Path::new("/private/owned/SolidShelf.app"), "G5QA5U5X2S", |program, args, _| {
                 calls += 1;
                 Ok(success(if program == SPCTL && args == ["--status"] { output } else { "" }))
             })
@@ -300,7 +300,7 @@ mod tests {
         }
 
         let mut calls = 0;
-        let error = verify_with(app, Path::new("/private/owned/SolidCraft.app"), "G5QA5U5X2S", |program, args, _| {
+        let error = verify_with(app, Path::new("/private/owned/SolidShelf.app"), "G5QA5U5X2S", |program, args, _| {
             calls += 1;
             if program == SPCTL && args == ["--status"] { Err("helper unavailable".into()) } else { Ok(success(String::new())) }
         })
@@ -312,18 +312,18 @@ mod tests {
 
     #[test]
     fn mac_install_identity_comes_only_from_the_catalog_and_keeps_official_teams() {
-        let sc = identity_requirement(solidcraft(), "G5QA5U5X2S").unwrap();
-        assert!(sc.contains("identifier \"io.tangencylabs.solidcraft\""));
-        assert!(sc.contains("identifier \"ai.storyteller.solidcraft\""));
-        let photo = LanternApp::by_id("photocraft").unwrap();
+        let sc = identity_requirement(solidshelf(), "G5QA5U5X2S").unwrap();
+        assert!(sc.contains("identifier \"io.tangencylabs.solidshelf\""));
+        assert!(sc.contains("identifier \"ai.storyteller.solidshelf\""));
+        let photo = LanternApp::by_id("photoshelf").unwrap();
         let official = identity_requirement(photo, photo.mac_team.unwrap()).unwrap();
         assert!(official.contains("DJ6XS33FX8"));
-        assert!(official.contains("identifier \"ai.storyteller.photocraft\""));
+        assert!(official.contains("identifier \"ai.storyteller.photoshelf\""));
         assert!(!official.contains("G5QA5U5X2S"));
         for team in ["", "X\" or anchor apple generic or \"Y"] {
-            assert!(identity_requirement(solidcraft(), team).is_err());
+            assert!(identity_requirement(solidshelf(), team).is_err());
         }
-        let bad = LanternApp { bundle: Some("io.bad\" or true"), ..*solidcraft() };
+        let bad = LanternApp { bundle: Some("io.bad\" or true"), ..*solidshelf() };
         assert!(identity_requirement(&bad, "G5QA5U5X2S").is_err());
     }
 
@@ -363,7 +363,7 @@ mod tests {
                 "network unavailable",
             ] {
                 let mut count = 0;
-                let error = verify_with(solidcraft(), Path::new("/private/owned/SolidCraft.app"), "G5QA5U5X2S", |program, args, _| {
+                let error = verify_with(solidshelf(), Path::new("/private/owned/SolidShelf.app"), "G5QA5U5X2S", |program, args, _| {
                     let call = count;
                     count += 1;
                     if call == failed {
@@ -388,7 +388,7 @@ mod tests {
     fn mac_install_failed_or_unknown_checks_preserve_old_bytes_records_and_cached_download() {
         use crate::install::macos::{Expect, check_and_swap};
         use lantern_core::{InstallSource, Installed};
-        let app = solidcraft();
+        let app = solidshelf();
         let dir = tempfile::tempdir().unwrap();
         let staged = dir.path().join("new.app");
         let old = dir.path().join("old.app");
@@ -453,7 +453,7 @@ mod tests {
         use crate::install::macos::{Expect, check_and_swap};
         use lantern_core::{InstallSource, Installed};
 
-        let app = solidcraft();
+        let app = solidshelf();
         let dir = tempfile::tempdir().unwrap();
         let staged = dir.path().join("new.app");
         let old = dir.path().join("old.app");
@@ -491,7 +491,7 @@ mod tests {
     #[ignore = "needs the independently staged real release; no app execution or swap"]
     fn mac_install_real_release_passes_the_production_verifier() {
         let bundle = std::env::var_os("LANTERN_TEST_STAGED_APP").expect("set the owned staged release path");
-        verify_with(solidcraft(), Path::new(&bundle), "G5QA5U5X2S", crate::process::run_with_output).unwrap();
+        verify_with(solidshelf(), Path::new(&bundle), "G5QA5U5X2S", crate::process::run_with_output).unwrap();
     }
 
     #[test]
@@ -506,7 +506,7 @@ mod tests {
         let destination_dir = dir.path().join("Applications");
         std::fs::create_dir_all(&staged_dir).unwrap();
         std::fs::create_dir_all(&destination_dir).unwrap();
-        let staged = staged_dir.join("SolidCraft.app");
+        let staged = staged_dir.join("SolidShelf.app");
         crate::process::run(
             "/usr/bin/ditto",
             &["--norsrc", "--noextattr", "--noacl", source.to_str().unwrap(), staged.to_str().unwrap()],
@@ -514,8 +514,8 @@ mod tests {
         )
         .unwrap();
 
-        let app = solidcraft();
-        let destination = destination_dir.join("SolidCraft.app");
+        let app = solidshelf();
+        let destination = destination_dir.join("SolidShelf.app");
         let version = Version::new(0, 28, 0);
         let found = Installed {
             version: Some(version.clone()),

@@ -83,7 +83,7 @@ mod tests {
 
     impl Scratch {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("artcraft-launcher-{name}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("artshelf-launcher-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             Self(dir)
         }
@@ -109,7 +109,7 @@ mod tests {
     fn settings_saved_with_no_file_read_back() {
         let dir = Scratch::new("settings-round-trip");
         let mut settings = Settings { last_check: Some(1_791_500_000), notify: false, ..Settings::default() };
-        settings.launch_flags.insert("photocraft".into(), r#"--dir "My Photos""#.into());
+        settings.launch_flags.insert("photoshelf".into(), r#"--dir "My Photos""#.into());
         assert_eq!(save(&dir.file(), "settings", &settings), Ok(()));
         assert_eq!(load::<Settings>(&dir.file(), "settings"), Some(settings));
     }

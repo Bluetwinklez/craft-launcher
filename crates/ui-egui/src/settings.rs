@@ -144,7 +144,7 @@ pub struct Settings {
     pub notified: BTreeMap<String, String>,
     /// Unix seconds of the last finished check.
     pub last_check: Option<i64>,
-    /// Catalog ids of apps hidden from the main lists (`photocraft`, …).
+    /// Catalog ids of apps hidden from the main lists (`photoshelf`, …).
     pub hidden: std::collections::BTreeSet<String>,
     /// The one-time notice that closing the window keeps the launcher in the tray has been shown.
     pub tray_hint_shown: bool,
@@ -363,14 +363,14 @@ mod tests {
     #[test]
     fn pin_appends_once_and_unpin_removes() {
         let mut s = Settings::default();
-        s.pin_app("photocraft");
-        s.pin_app("photocraft");
-        s.pin_app("filmcraft");
-        assert_eq!(s.pinned, vec!["photocraft", "filmcraft"]);
-        s.unpin_app("photocraft");
-        assert_eq!(s.pinned, vec!["filmcraft"]);
+        s.pin_app("photoshelf");
+        s.pin_app("photoshelf");
+        s.pin_app("filmshelf");
+        assert_eq!(s.pinned, vec!["photoshelf", "filmshelf"]);
+        s.unpin_app("photoshelf");
+        assert_eq!(s.pinned, vec!["filmshelf"]);
         s.unpin_app("missing");
-        assert_eq!(s.pinned, vec!["filmcraft"]);
+        assert_eq!(s.pinned, vec!["filmshelf"]);
     }
 
     #[test]

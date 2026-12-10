@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn valid_signature_with_unexpected_subject_is_rejected() {
-        let app = LanternApp::by_id("pdfcraft").unwrap();
+        let app = LanternApp::by_id("pdfshelf").unwrap();
         let identity = CommunityInstall {
             authenticode_subject: Some("CN=Expected".into()),
             upgrade_code: "E8E7E334-D5EE-40F7-98D3-0438B81E53C7".into(),

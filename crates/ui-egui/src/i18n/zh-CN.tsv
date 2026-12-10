@@ -1,14 +1,11 @@
 # Simplified Chinese (zh-CN) catalog for ArtCraft Launcher.
 # Format: context<TAB>English source<TAB>translation.
 # Original translations from the English UI. Product and app names (ArtCraft Launcher and its
-# "Launcher" tag, Craft App Suite, PhotoCraft…) and third-party names stay unchanged.
 # Shown with the system's Chinese font (PingFang, Microsoft YaHei, Noto Sans CJK…): see cjk_font.rs.
 # Chinese has one plural form. Placeholders and trailing ellipses are preserved.
 
 	Launcher	Launcher
-	Craft App Suite	Craft App Suite
 	by {name}	由 {name} 提供
-	Open Source Tools for Creatives, Makers, and Builders	为创作者和开发者打造的开源工具
 	Settings	设置
 	Check for updates	检查更新
 	Grid	网格
@@ -25,11 +22,9 @@
 	Status	状态
 	Installed version	已安装版本
 	Latest version	最新版本
-	Newest release	发布日期
 	Discord	Discord
 	GitHub	GitHub
 	Website	网站
-	Classic apps	经典应用
 	New apps	新应用
 	NEW	新
 	Install	安装
@@ -88,7 +83,6 @@
 	Installing on Linux	Linux 安装设置
 	Installing on Windows	Windows 安装设置
 	Install new apps as	新应用安装格式
-	System package (recommended)	系统软件包（推荐）
 	Updates always use the format an app was installed with.	更新时始终使用应用原来的安装格式。
 	Running in the background	后台运行
 	Keep running in the tray when the window is closed	关闭窗口后继续在系统托盘中运行
@@ -128,9 +122,6 @@ month	Dec	12月
 	Not checked yet	尚未检查
 	Next GitHub check at {time}	下次检查 GitHub：{time}
 	Next check at {time}	下次检查：{time}
-	Installing for {platform}	安装平台：{platform}
-	Downloads for {platform}	下载平台：{platform}
-	No downloads for this system	此系统暂无可用下载
 	Available to install	可安装
 	Available	可用
 	Installed · up to date	已安装 · 已是最新
@@ -153,8 +144,6 @@ month	Dec	12月
 	Released	发布日期
 	Auto	跟随系统
 	Language	语言
-	Ascending	升序
-	Descending	降序
 	Click to reverse the order	点击切换排序方向
 	Click to sort by this column	点击按此列排序
 	{done} of {total}	{done} / {total}
@@ -169,10 +158,6 @@ month	Dec	12月
 	GitHub repository	GitHub 仓库
 	Update 1 app	更新 1 个应用
 	Update all ({count})	全部更新（{count}）
-	⊞  Grid	⊞  网格
-	☰  Table	☰  表格
-	🔍  Search apps	🔍  搜索应用
-	{name} {version}	{name} {version}
 	Match system	跟随系统
 	Dark	深色
 	Light	浅色
@@ -237,8 +222,6 @@ filter	Installed	已安装
 @id	appearance.theme	外观
 	Update	更新
 	New	新
-	Classic	经典
-	Join the Discord	加入 Discord
 	Minimize	最小化
 	Maximize	最大化
 	Restore	还原
@@ -249,28 +232,8 @@ filter	Installed	已安装
 	Visit Lantern on GitHub	在 GitHub 上访问 Lantern
 @plural	Lantern · {n} update available|Lantern · {n} updates available	Lantern · 有 {n} 个可用更新
 @plural	{n} app|{n} apps	{n} 个应用
-artcraft	AI image and video creation	AI 图像与视频创作
-photocraft	Image editing	图像编辑
-vectorcraft	Vector illustration	矢量插画
-filmcraft	Video editing, color and sound	视频剪辑、调色和声音处理
-lightcraft	Photo library and raw development	照片管理与 RAW 处理
-pdfcraft	Reading, organizing and protecting PDFs	PDF 阅读、整理和保护
-effectcraft	Motion graphics and visual effects	动态图形与视觉特效
-designcraft	Page layout and publishing	页面排版与出版
-wordcraft	Writing and document design	写作与文档设计
-deckcraft	Presentations and slide shows	演示文稿与幻灯片
-gridcraft	Spreadsheets and data	电子表格与数据处理
-craft-anything	Find out how any software works, then craft your own	了解任何软件的工作原理，然后打造你自己的版本
-solidcraft	Parametric 3D CAD	参数化三维 CAD
-mailcraft	Mail, calendar and contacts	邮件、日历和联系人
-notecraft	Notes, notebooks and canvas pages	笔记、笔记本与画布页面
-cadcraft	Computer-aided design and drafting	计算机辅助设计与制图
-soundcraft	Recording, editing and mixing audio	音频录制、编辑与混音
-loopcraft	Pattern-based music workstation	基于乐段编排的音乐工作站
-figcraft	Interface design and prototyping	界面设计与原型制作
 
 	Show in Files	在文件管理器中显示
-	Loading Lantern…	正在加载 Lantern…
 	Download cancelled	下载已取消
 	Automatically	自动
 	Checked {ago} · using {sources}	上次检查：{ago} · 来源：{sources}
@@ -280,10 +243,6 @@ figcraft	Interface design and prototyping	界面设计与原型制作
 	Open link	打开链接
 	{name} icon	{name} 图标
 	installed	已安装
-	Every Craft app	所有 Craft 应用
-	Apps on this computer	此电脑上的应用
-	Installed apps with a newer version	有新版本的已安装应用
-	Apps you can install	可安装的应用
 	Pin to top	置顶
 	Unpin	取消置顶
 	Pinned	已置顶
@@ -332,12 +291,6 @@ figcraft	Interface design and prototyping	界面设计与原型制作
 	Version	版本
 	Platforms	平台
 	Releases	版本发布
-	Enlarge picture	放大图片
-	Click to enlarge	点击放大
-	Previous picture (←)	上一张（←）
-	Next picture (→)	下一张（→）
-	Loading pictures…	正在加载图片…
-	Pictures couldn't be loaded. Reopen this page to try again.	无法加载图片。重新打开此页面可重试。
 
 # Message templates (@msg): toasts from the backend. {placeholders} match any text.
 @msg	Couldn't open {name}: {e}	无法打开 {name}：{e}
@@ -350,7 +303,6 @@ figcraft	Interface design and prototyping	界面设计与原型制作
 @msg	{name} was removed	{name} 已卸载
 @msg	{name} is running. Quit it, then try again.	{name} 正在运行。请先退出，然后重试。
 
-	Download size: {size}	下载大小：{size}
 @msg	{name} was installed from the {repo} repository or the AUR ({pkg}). Update it with {cmd} or sudo pacman -Syu	{name} 是从 {repo} 软件仓库或 AUR 安装的（{pkg}）。请使用 {cmd} 或 sudo pacman -Syu 更新。
 @msg	{name} was installed from the {repo} repository or the AUR ({pkg}). Update it with your AUR helper (for example: yay -S {pkg}) or sudo pacman -Syu	{name} 是从 {repo} 软件仓库或 AUR 安装的（{pkg}）。请使用您的 AUR 助手（例如：yay -S {pkg}）或 sudo pacman -Syu 更新。
 @msg	{name} was installed from the AUR ({pkg}). Update it with {cmd}	{name} 是从 AUR 安装的（{pkg}）。请使用 {cmd} 更新。
@@ -397,31 +349,6 @@ column	Version	版本
 	Older launcher versions require a manual reinstall.	旧版启动器需要手动重新安装。
 	Your files may not open in older versions.	旧版可能无法打开你的文件。
 	Enable automatic installs in Settings to follow new nightly builds.	在设置中启用自动安装，即可跟进新的每日构建版。
-texturecraft	3D texture painting	3D 纹理绘制
-texturecraft	Paint materials on 3D models and export textures.	在 3D 模型上绘制材质并导出纹理。
-texturecraft	Materials	材质
-texturecraft	Mesh maps	网格贴图
-texturecraft	Bake mesh maps and use smart materials.	烘焙网格贴图并使用智能材质。
-texturecraft	Paint textures on 3D models.	在 3D 模型上绘制纹理。
-	Hide community apps	隐藏社区应用
-materialcraft	Procedural material design	程序化材质设计
-materialcraft	Build materials with node graphs.	使用节点图构建材质。
-materialcraft	Create tileable PBR materials and export texture maps.	创建可无缝平铺的 PBR 材质并导出纹理贴图。
-materialcraft	Node graphs	节点图
-materialcraft	Combine noises, patterns and filters.	组合噪声、图案和滤镜。
-materialcraft	Live previews	实时预览
-materialcraft	Preview materials in 2D and on 3D models.	在二维视图和三维模型上预览材质。
-	Advanced	高级
-	Migrate Flatpak bundles to Lantern OCI (experimental)	将 Flatpak 软件包迁移到 Lantern OCI（实验性）
-	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	更新时，如果有对应的软件包，则迁移 Craft 官方应用；否则继续使用独立软件包。
-	The OCI repository is a preview with GPG verification disabled.	OCI 仓库目前处于预览阶段，GPG 验证已禁用。
-anicraft	2D vector animation	二维矢量动画
-anicraft	Vector animation on a timeline you know.	在你熟悉的时间线上制作矢量动画。
-anicraft	Open-source 2D vector animation, built in pure Rust.	纯 Rust 构建的开源二维矢量动画。
-anicraft	Familiar by design	布局熟悉自然
-anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	舞台、工具、时间线、图层、关键帧、“属性”和“库”均位于动画师熟悉的直观位置，并配有洋葱皮功能。
-anicraft	Tweens that ease	流畅补间缓动
-anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	经典补间具备八种缓动预设与自定义曲线，外加将一种矢量轮廓变换为另一种的形状补间。
 	Version pinned to {version}. Click to unlock.	版本已固定为 {version}。点击解锁。
 	Unlock version?	解锁版本？
 	{app} is pinned to {version}. Follow the latest release instead?	{app} 已固定为 {version}。是否改为跟随最新版本？
@@ -429,78 +356,27 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	字体
-	Allow font downloads	允许下载字体
-	Couldn't change the font download setting: {e}	无法更改字体下载设置：{e}
-	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	仅在您安装字体时，才会从其来源下载字体。字体预览在下方有单独的设置。所有 Craft 应用共用此设置。
-	Sources	来源
 	Apps	应用
-	Fonts for every Craft app	适用于所有 Craft 应用的字体
 # The font preview settings in Settings' Fonts box.
-	Show font previews	显示字体预览
-	Font preview server	字体预览服务器
-	Couldn't use this server: {e}	无法使用此服务器：{e}
-	Couldn't change the font previews setting: {e}	无法更改字体预览设置：{e}
-	Set by {name} in the environment.	由环境变量 {name} 设置。
-	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	未安装的字体从此服务器显示预览，安装时也会先尝试此服务器。留空则使用默认服务器。
 
 # New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
-	Enable developer builds	Enable developer builds
-	Enable developer builds?	Enable developer builds?
-	Install developer build	Install developer build
-	New builds as the apps evolve. Stable copies stay separate.	New builds as the apps evolve. Stable copies stay separate.
-	No developer build is available yet.	No developer build is available yet.
-	Only this developer build will be removed. Stable copies and user data are kept.	Only this developer build will be removed. Stable copies and user data are kept.
-	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.
-	Open stable	Open stable
-	Developer Builds	Developer Builds
-	Developer Build	Developer Build
-	Developer builds are off. Installed copies and their data are kept.	Developer builds are off. Installed copies and their data are kept.
-	Developer build installation is unavailable on this platform.	Developer build installation is unavailable on this platform.
-	Show installed copy	Show installed copy
 	Stable	Stable
-	These are developer builds. They will have issues and may lose work.	These are developer builds. They will have issues and may lose work.
-	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.
-	Try nightly builds	Try nightly builds
-	Turn off developer builds	Turn off developer builds
-	Uninstall developer build	Uninstall developer build
-	Uninstall developer build?	Uninstall developer build?
-	Uninstall developer build…	Uninstall developer build…
 
 # Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
-	Developer builds are off.	Developer builds are off.
-	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.
-	Installed developer build	Installed developer build
-	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Nightly builds use a separate install and settings. Stable updates stay unchanged.
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
 # its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
-	Could not check for developer builds.	Could not check for developer builds.
-	No developer builds are available yet.	No developer builds are available yet.
-	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	预发布渠道每晚会使用最新代码自动更新，可能存在错误、性能和稳定性问题，以及尚未完成的功能。重要工作请使用稳定版渠道。
-	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.
-	It may have bugs, performance and stability issues, and unfinished work.	It may have bugs, performance and stability issues, and unfinished work.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
 # and are kept unchanged until storytold/craft-i18n updates their wording.
-	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	预发布版本让你提前体验新功能，但其中会有缺陷，并且可能导致未保存的工作丢失。
-	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	预发布版本会与稳定版应用并行安装，使用各自独立的设置和数据，不会改动你的稳定版环境。在预发布版本中打开重要文件之前，请务必备份，因为用较新版本保存的文件可能无法在稳定版中打开。
-	You can turn this off at any time without deleting your installed developer builds or their data.	你可以随时关闭此选项，而不会删除已安装的预发布版应用或其数据。
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
-	{month}/{day}/{year}	{year}/{month}/{day}
 
 # Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
 	Nightly builds	每夜构建
-	Discover nightly builds (Developer Builds page)	发现每夜构建（Developer Builds 页面）
-	Separate installs, settings and data. Turning this off keeps installed copies and their data.	安装、设置和数据均独立。关闭后仍会保留已安装的副本及其数据。
-	Developer builds aren't available on this platform yet.	Developer builds aren't available on this platform yet.
 	Betas and release candidates can replace your stable installation.	测试版和候选发布版可能会替换您的稳定版安装。
 
 # Nightly status (English fallback; localization is maintained upstream).
-	Previous verified result is stale. Check again before installing.	Previous verified result is stale. Check again before installing.
-	Last verified: {ago}	Last verified: {ago}
-	Last attempt: {ago}	Last attempt: {ago}
-	Retry available in {minutes} min	Retry available in {minutes} min
 	Announcements	公告
 	No announcements	暂无公告
 @plural	Announcements, {n} unread|Announcements, {n} unread	公告，{n} 条未读
@@ -513,77 +389,26 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 @msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.
 
 # Developer Builds card and operation feedback
-	Available · {date}	Available · {date}
-	Available: {version}	Available: {version}
-	Build details	Build details
-	Build info is outdated.	Build info is outdated.
-	Check for updates.	Check for updates.
-	Couldn’t check {app} for updates: {reason}	Couldn’t check {app} for updates: {reason}
-	Couldn’t finish installing the {app} developer build: {reason}	Couldn’t finish installing the {app} developer build: {reason}
-	Couldn’t finish uninstalling the {app} developer build: {reason}	Couldn’t finish uninstalling the {app} developer build: {reason}
-	Couldn’t open the {app} developer build: {reason}	Couldn’t open the {app} developer build: {reason}
-	Couldn’t show the {app} developer build: {reason}	Couldn’t show the {app} developer build: {reason}
-	Couldn’t verify the latest build.	Couldn’t verify the latest build.
-	Installed · {date}	Installed · {date}
-	Installed: {version}	Installed: {version}
-	Last seen	Last seen
-	Last seen · {date}	Last seen · {date}
-	Last seen: {version}	Last seen: {version}
-	No verified build information.	No verified build information.
-	Not checked yet.	Not checked yet.
-	This build can’t be installed.	This build can’t be installed.
-	Update available · {date}	Update available · {date}
-	Wait for the next check.	Wait for the next check.
-	{app} developer build: {reason}	{app} developer build: {reason}
-	Check for updates to install.	Check for updates to install.
 	Show in folder	Show in folder
-	Check details	Check details
-	Couldn’t check for developer builds.	Couldn’t check for developer builds.
-	Developer builds need attention.	Developer builds need attention.
-	No developer builds available · checked {ago}	No developer builds available · checked {ago}
-	Some apps couldn’t be checked.	Some apps couldn’t be checked.
-	Some apps still need to be checked.	Some apps still need to be checked.
-	Try checking again.	Try checking again.
-	Nightly only	仅限每日构建版
-	Available in Developer Builds	可在 Developer Builds 中获取
-stencilcraft	Vinyl, stencil and laser cut studio	贴纸、镂空模板与激光切割工作室
 	Icon size	图标大小
 	Small	小
 	Medium	中
 	Large	大
-	All apps	所有应用
-	Extensions	扩展
-	Filter extensions	筛选扩展
-	No matching extensions	没有匹配的扩展
 	Retry	重试
-	Connection lost	连接已断开
-	Installed for the Craft apps only: the copy into the system font folder was refused	已安装，仅供 Craft 应用使用：复制到系统字体文件夹的操作被拒绝
-	The font is no longer installed, so it was not shared	该字体已不再安装，因此未共享
 	Previous	上一页
 	Next	下一页
 	General	通用
 	Storage	存储
 	Overview	概览
 	Manage	管理
-	Discover	发现
 	View	视图
-	All fonts	全部字体
-	Favourites	收藏
 	Filters	筛选
-	Search fonts	搜索字体
 	Preview	预览
-	Make every pixel yours	赋予每个像素独特风格
-	Variable fonts	可变字体
-	No fonts found	未找到字体
 	Description	描述
 	Publisher	发布者
 	Actions	操作
-	Search apps, fonts, extensions	搜索应用、字体和扩展
 	About this app	关于此应用
 	Installation	安装
-	Top rated	评分最高
-	Browse by Craft app	按 Craft 应用浏览
-	New on craft.ing	craft.ing 上的新内容
 	Theme	主题
 	Density	密度
 	Compact	紧凑
@@ -592,44 +417,23 @@ stencilcraft	Vinyl, stencil and laser cut studio	贴纸、镂空模板与激光�
 	Unread	未读
 	Mark all read	全部标为已读
 	View announcement	查看公告
-	Add a community app	添加社区应用
-	Browse community projects on craft.ing.	在 craft.ing 浏览社区项目。
-	Open Extensions	打开扩展
 	Custom app icons	自定义应用图标
 	Change icon	更改图标
 	Set icon	设置图标
 	Reset icon	重置图标
 	{count} downloads · {size}	{count} 次下载 · {size}
-	All categories	所有类别
 	Close matches for “{query}”	与“{query}”相近的结果
 	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ 移动   Enter 打开   Esc 关闭
-	Works with	Works with
 	Mode	Mode
-	Themes and presets	Themes and presets
-	Show less	Show less
-	View all	View all
 	Update all	全部更新
 	Sort available: {order}	Sort available: {order}
-	No stable release	No stable release
-	Featured	Featured
 	Follow the system or choose a mode.	Follow the system or choose a mode.
 	Launcher color palette.	Launcher color palette.
 	Comfortable gives controls more room.	Comfortable gives controls more room.
 	Scales interface text.	Scales interface text.
 	Sets the app icon size on catalog cards.	Sets the app icon size on catalog cards.
-	{count} styles	{count} styles
-	View details	View details
-	Catalog source	Catalog source
-	Reset filters	Reset filters
 	Script	Script
-	Any script	Any script
-	Any language	Any language
 	Source	Source
-	All sources	All sources
-	Catalog order	Catalog order
-	Styles	Styles
 	Category	Category
-	All types	All types
-	{count} extensions	{count} extensions
 	By {name}	由 {name} 提供
 	Current Version	已安装版本

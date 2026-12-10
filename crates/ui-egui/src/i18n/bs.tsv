@@ -6,9 +6,7 @@
 # Product and app names, shortcuts, units, file formats, placeholders and trailing ellipses are kept.
 
 	Launcher	Launcher
-	Craft App Suite	Craft App Suite
 	by {name}	od {name}
-	Open Source Tools for Creatives, Makers, and Builders	Alati otvorenog koda za kreativce, majstore i graditelje
 	Settings	Postavke
 	Check for updates	Provjeri ažuriranja
 	Grid	Mreža
@@ -26,12 +24,9 @@
 	Status	Status
 	Installed version	Instalirana verzija
 	Latest version	Najnovija verzija
-	Newest release	Najnovije izdanje
 	Discord	Discord
 	GitHub	GitHub
 	Website	Web stranica
-	Classic apps	Klasične aplikacije
-	Classic	Klasično
 	New apps	Nove aplikacije
 	NEW	NOVO
 	Install	Instaliraj
@@ -80,7 +75,6 @@
 	Installing on Linux	Instalacija na Linuxu
 	Installing on Windows	Instalacija na Windowsu
 	Install new apps as	Instaliraj nove aplikacije kao
-	System package (recommended)	Sistemski paket (preporučeno)
 	Updates always use the format an app was installed with.	Ažuriranja uvijek koriste format s kojim je aplikacija instalirana.
 	Running in the background	Radi u pozadini
 	Keep running in the tray when the window is closed	Nastavi raditi u sistemskoj traci kad se prozor zatvori
@@ -105,10 +99,6 @@
 	yesterday	jučer
 	{month} {day}, {year}	{day}. {month} {year}.
 	Automatically	Automatski
-	Every Craft app	Sve Craft aplikacije
-	Apps on this computer	Aplikacije na ovom računaru
-	Installed apps with a newer version	Instalirane aplikacije s novijom verzijom
-	Apps you can install	Aplikacije koje možete instalirati
 	Pin to top	Prikači na vrh
 	Unpin	Otkači
 	Pinned	Prikačeno
@@ -121,7 +111,6 @@
 	Apps you hid	Aplikacije koje ste sakrili
 	Checked {ago} · using {sources}	Provjereno {ago} · koristeći {sources}
 	{a} and {b}	{a} i {b}
-	Join the Discord	Pridružite se Discordu
 	Learn more	Saznajte više
 	Minimize	Minimiziraj
 	Maximize	Maksimiziraj
@@ -131,7 +120,6 @@
 	Open link	Otvori vezu
 	Update	Ažuriraj
 	{name} icon	Ikona: {name}
-	Loading Lantern…	Učitavanje Lantern…
 	Cancel update	Otkaži ažuriranje
 	Stop waiting; the update can be started again later	Prestani čekati; ažuriranje se može ponovo pokrenuti kasnije
 	Download again	Preuzmi ponovo
@@ -153,22 +141,6 @@
 	Arch package (.pkg.tar.zst)	Arch paket (.pkg.tar.zst)
 	Flatpak bundle	Flatpak paket
 	Tarball (.tar.gz)	Tarball (.tar.gz)
-photocraft	Image editing	Uređivanje slika
-vectorcraft	Vector illustration	Vektorska ilustracija
-filmcraft	Video editing, color and sound	Uređivanje videa, boja i zvuka
-lightcraft	Photo library and raw development	Biblioteka fotografija i razvijanje RAW snimaka
-pdfcraft	Reading, organizing and protecting PDFs	Čitanje, organizovanje i zaštita PDF-ova
-effectcraft	Motion graphics and visual effects	Animirana grafika i vizuelni efekti
-designcraft	Page layout and publishing	Prijelom stranica i izdavaštvo
-wordcraft	Writing and document design	Pisanje i dizajn dokumenata
-deckcraft	Presentations and slide shows	Prezentacije i projekcije slajdova
-gridcraft	Spreadsheets and data	Tabele i podaci
-craft-anything	Find out how any software works, then craft your own	Saznajte kako radi bilo koji softver, a zatim napravite svoj
-solidcraft	Parametric 3D CAD	Parametarsko 3D projektovanje
-cadcraft	Computer-aided design and drafting	Računarski potpomognuto projektovanje i crtanje
-soundcraft	Recording, editing and mixing audio	Snimanje, uređivanje i miješanje zvuka
-loopcraft	Pattern-based music workstation	Radna stanica za stvaranje muzike pomoću obrazaca
-figcraft	Interface design and prototyping	Dizajn interfejsa i prototipiranje
 month	Jan	jan
 month	Feb	feb
 month	Mar	mar
@@ -184,9 +156,6 @@ month	Dec	dec
 	Not checked yet	Još nije provjereno
 	Next GitHub check at {time}	Sljedeća provjera GitHuba u {time}
 	Next check at {time}	Sljedeća provjera u {time}
-	Installing for {platform}	Instalacija za {platform}
-	Downloads for {platform}	Preuzimanja za {platform}
-	No downloads for this system	Nema preuzimanja za ovaj sistem
 	Couldn't open {name}: {e}	Nije moguće otvoriti {name}: {e}
 	Download cancelled	Preuzimanje otkazano
 	Available to install	Dostupno za instalaciju
@@ -212,11 +181,8 @@ month	Dec	dec
 	Released	Objavljeno
 	Auto	Automatski
 	Language	Jezik
-	Ascending	Uzlazno
-	Descending	Silazno
 	Click to reverse the order	Kliknite da obrnete redoslijed
 	Click to sort by this column	Kliknite da sortirate po ovoj koloni
-	Like {name}	Kao {name}
 	{done} of {total}	{done} od {total}
 	Downloading	Preuzimanje
 	Verifying checksum…	Provjera kontrolnog zbira…
@@ -226,14 +192,9 @@ month	Dec	dec
 	Checking for updates…	Provjera ažuriranja…
 	Downloads the new version, replaces this one and opens it again	Preuzima novu verziju, zamjenjuje ovu i ponovo je otvara
 	Couldn't check for updates: {f}	Nije moguće provjeriti ažuriranja: {f}
-	Website (coming soon)	Web stranica (uskoro)
 	GitHub repository	GitHub repozitorij
 	Update 1 app	Ažuriraj 1 aplikaciju
 	Update all ({count})	Ažuriraj sve ({count})
-	⊞  Grid	⊞  Mreža
-	☰  Table	☰  Tabela
-	🔍  Search apps	🔍  Pretraži aplikacije
-	{name} {version}	{name} {version}
 	Match system	Prati sistem
 	Dark	Tamno
 	Light	Svijetlo
@@ -260,12 +221,6 @@ filter	Installed	Instalirano
 	Version	Verzija
 	Platforms	Platforme
 	Releases	Izdanja
-	Enlarge picture	Uvećaj sliku
-	Click to enlarge	Kliknite za uvećanje
-	Previous picture (←)	Prethodna slika (←)
-	Next picture (→)	Sljedeća slika (→)
-	Loading pictures…	Učitavanje slika…
-	Pictures couldn't be loaded. Reopen this page to try again.	Slike nije moguće učitati. Ponovo otvorite ovu stranicu da pokušate opet.
 	{name} details	Detalji: {name}
 @plural	{n} app|{n} apps	{n} aplikacija|{n} aplikacije|{n} aplikacija
 @plural	{n} min ago|{n} min ago	prije {n} min|prije {n} min|prije {n} min
@@ -368,29 +323,10 @@ column	Author	Autor
 	Older launcher versions require a manual reinstall.	Starije verzije Launchera zahtijevaju ručnu ponovnu instalaciju.
 	Your files may not open in older versions.	Vaše datoteke se možda neće otvoriti u starijim verzijama.
 	Enable automatic installs in Settings to follow new nightly builds.	Omogućite automatske instalacije u Postavkama da pratite nove noćne verzije.
-texturecraft	3D texture painting	3D slikanje tekstura
-texturecraft	Paint materials on 3D models and export textures.	Slikajte materijale na 3D modelima i izvezite teksture.
-texturecraft	Materials	Materijali
-texturecraft	Mesh maps	Mape mreže
-texturecraft	Bake mesh maps and use smart materials.	Pecite mape mreže i koristite pametne materijale.
-texturecraft	Paint textures on 3D models.	Slikajte teksture na 3D modelima.
-	Hide community apps	Sakrij aplikacije zajednice
-materialcraft	Procedural material design	Proceduralni dizajn materijala
-materialcraft	Build materials with node graphs.	Pravite materijale pomoću grafova čvorova.
-materialcraft	Create tileable PBR materials and export texture maps.	Kreirajte PBR materijale koji se mogu popločavati i izvezite mape tekstura.
-materialcraft	Node graphs	Grafovi čvorova
-materialcraft	Combine noises, patterns and filters.	Kombinujte šumove, uzorke i filtere.
-materialcraft	Live previews	Pregledi uživo
-materialcraft	Preview materials in 2D and on 3D models.	Pregledajte materijale u 2D i na 3D modelima.
-	Advanced	Napredno
-	Migrate Flatpak bundles to Lantern OCI (experimental)	Premjesti Flatpak pakete u Lantern OCI (eksperimentalno)
-	On update, switch first party apps when the matching package is available. Otherwise, keep using bundles.	Pri ažuriranju prebaci vlastite aplikacije kada je odgovarajući paket dostupan. U suprotnom nastavi koristiti pakete.
-	The OCI repository is a preview with GPG verification disabled.	OCI repozitorij je pretpregled s isključenom GPG provjerom.
 
 # Agent integration, launch options and download scheduling.
 	A quote isn't closed.	Navodnik nije zatvoren.
 	Ask for permission once when updating all apps	Traži dozvolu jednom pri ažuriranju svih aplikacija
-	Download size: {size}	Veličina preuzimanja: {size}
 	Downloads running together share your connection, so each one is slower.	Istovremena preuzimanja dijele vašu vezu, pa je svako od njih sporije.
 	Flags added each time the app is opened	Opcije koje se dodaju pri svakom otvaranju aplikacije
 	Launch options…	Opcije pokretanja…
@@ -406,15 +342,6 @@ materialcraft	Preview materials in 2D and on 3D models.	Pregledajte materijale u
 	{name} wasn't opened: a quote in its launch options isn't closed.	{name} nije otvoren: navodnik u opcijama pokretanja nije zatvoren.
 
 # Taglines for apps added on main.
-anicraft	2D vector animation	2D vektorska animacija
-anicraft	Classic tweens with eight easing presets and custom ease curves, plus shape tweens that morph one vector contour into another.	Klasični tweenovi s osam unaprijed zadanih ublažavanja i vlastitim krivuljama, te tweenovi oblika koji jednu vektorsku konturu pretvaraju u drugu.
-anicraft	Familiar by design	Poznato po dizajnu
-anicraft	Open-source 2D vector animation, built in pure Rust.	2D vektorska animacija otvorenog koda, napisana u čistom Rustu.
-anicraft	Stage, tools, timeline, layers, keyframes, Properties and Library sit where animators expect them, with onion skinning for in-betweening.	Scena, alati, vremenska linija, slojevi, ključni kadrovi, Svojstva i Biblioteka su tamo gdje ih animatori očekuju, uz onion skinning za međufaze.
-anicraft	Tweens that ease	Tweenovi s ublažavanjem
-anicraft	Vector animation on a timeline you know.	Vektorska animacija na vremenskoj liniji koju poznajete.
-mailcraft	Mail, calendar and contacts	Pošta, kalendar i kontakti
-notecraft	Notes, notebooks and canvas pages	Bilješke, bilježnice i stranice platna
 
 # Version pinning, desktop shortcuts and the MCP setting.
 	Lantern can't install version {version} over this copy.	Lantern ne može instalirati verziju {version} preko ove kopije.
@@ -423,7 +350,6 @@ notecraft	Notes, notebooks and canvas pages	Bilješke, bilježnice i stranice pl
 	Unlock version?	Otključati verziju?
 	{app} is pinned to {version}. Follow the latest release instead?	Aplikacija {app} je zaključana na verziji {version}. Pratiti najnovije izdanje?
 	Unlock	Otključaj
-artcraft	AI image and video creation	Kreiranje slika i videa pomoću AI
 @msg	Lantern couldn't start its window on {backend}: {e}	Lantern nije mogao otvoriti svoj prozor na {backend}: {e}
 @msg	Desktop shortcut created for {name}	Prečica na radnoj površini je kreirana za {name}
 @msg	Couldn't create the desktop shortcut: {e}	Nije moguće kreirati prečicu na radnoj površini: {e}
@@ -435,78 +361,27 @@ artcraft	AI image and video creation	Kreiranje slika i videa pomoću AI
 	Hide Lantern from the Dock while in the background	Sakrij Lantern iz Docka dok radi u pozadini
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	Fontovi
-	Allow font downloads	Dozvoli preuzimanje fontova
-	Couldn't change the font download setting: {e}	Nije moguće promijeniti postavku preuzimanja fontova: {e}
-	Fonts download from their sources only when you install one. Font previews have their own setting below. Every Craft app shares this setting.	Fontovi se preuzimaju iz svojih izvora samo kada instalirate font. Pregledi fontova imaju vlastitu postavku u nastavku. Ovu postavku dijele sve Craft aplikacije.
-	Sources	Izvori
 	Apps	Aplikacije
-	Fonts for every Craft app	Fontovi za sve Craft aplikacije
 # The font preview settings in Settings' Fonts box.
-	Show font previews	Prikaži preglede fontova
-	Font preview server	Server za preglede fontova
-	Couldn't use this server: {e}	Ovaj server nije moguće koristiti: {e}
-	Couldn't change the font previews setting: {e}	Nije moguće promijeniti postavku pregleda fontova: {e}
-	Set by {name} in the environment.	Postavljeno varijablom {name} u okruženju.
-	Fonts you haven't installed show their previews from this server, and installs try it first. Empty uses the default server.	Fontovi koje niste instalirali prikazuju pregled s ovog servera, a instalacije ga prvo pokušavaju. Prazno znači zadani server.
 
 # New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
-	Enable developer builds	Enable developer builds
-	Enable developer builds?	Enable developer builds?
-	Install developer build	Install developer build
-	New builds as the apps evolve. Stable copies stay separate.	New builds as the apps evolve. Stable copies stay separate.
-	No developer build is available yet.	No developer build is available yet.
-	Only this developer build will be removed. Stable copies and user data are kept.	Only this developer build will be removed. Stable copies and user data are kept.
-	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.	Only verified, isolated builds are installable. Turning this off never deletes installed copies or their data.
-	Open stable	Open stable
-	Developer Builds	Developer Builds
-	Developer Build	Developer Build
-	Developer builds are off. Installed copies and their data are kept.	Developer builds are off. Installed copies and their data are kept.
-	Developer build installation is unavailable on this platform.	Developer build installation is unavailable on this platform.
-	Show installed copy	Show installed copy
 	Stable	Stable
-	These are developer builds. They will have issues and may lose work.	These are developer builds. They will have issues and may lose work.
-	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.	They install separately with separate settings. Keep backups: files saved by a newer build may not open in stable versions.
-	Try nightly builds	Try nightly builds
-	Turn off developer builds	Turn off developer builds
-	Uninstall developer build	Uninstall developer build
-	Uninstall developer build?	Uninstall developer build?
-	Uninstall developer build…	Uninstall developer build…
 
 # Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
-	Developer builds are off.	Developer builds are off.
-	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.	Installed copies and their data are kept. To discover new builds, enable developer builds in Settings.
-	Installed developer build	Installed developer build
-	Nightly builds use a separate install and settings. Stable updates stay unchanged.	Nightly builds use a separate install and settings. Stable updates stay unchanged.
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
 # its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
-	Could not check for developer builds.	Could not check for developer builds.
-	No developer builds are available yet.	No developer builds are available yet.
-	The developer channel is updated automatically every night with the latest code. It may have bugs, performance and stability issues, and unfinished work. Please use the stable channel for important work.	Kanal predizdanja se automatski ažurira svake noći najnovijim kodom. Može imati greške, probleme s performansama i stabilnošću te nedovršen rad. Za važan posao koristite stabilni kanal.
-	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.	The developer channel is updated automatically every night with the latest code. {warning} Please use the stable channel for important work.
-	It may have bugs, performance and stability issues, and unfinished work.	It may have bugs, performance and stability issues, and unfinished work.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
 # and are kept unchanged until storytold/craft-i18n updates their wording.
-	Developer builds let you try new work early, but they will have bugs and may lose unsaved work.	Predizdanja vam omogućavaju da ranije isprobate novosti, ali će sadržavati greške i mogu izgubiti nesačuvani rad.
-	They install alongside your stable apps with their own settings and data, leaving your stable setup untouched. Always back up important files before opening them in a developer build, as newer saves may not open in stable versions.	Instaliraju se uz vaše stabilne aplikacije s vlastitim postavkama i podacima, bez promjena u vašem stabilnom okruženju. Uvijek napravite sigurnosnu kopiju važnih datoteka prije nego što ih otvorite u predizdanju jer se datoteke sačuvane u novijim verzijama možda neće moći otvoriti u stabilnim verzijama.
-	You can turn this off at any time without deleting your installed developer builds or their data.	Ovo možete isključiti u bilo kojem trenutku bez brisanja instaliranih predizdanja aplikacija ili njihovih podataka.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
-	{month}/{day}/{year}	{day}.{month}.{year}.
 
 # Distinct nightly discovery; ordinary beta/RC filtering remains unchanged.
 	Nightly builds	Noćne verzije
-	Discover nightly builds (Developer Builds page)	Otkrij noćne verzije (stranica Developer Builds)
-	Separate installs, settings and data. Turning this off keeps installed copies and their data.	Odvojene instalacije, postavke i podaci. Isključivanje zadržava instalirane kopije i njihove podatke.
-	Developer builds aren't available on this platform yet.	Developer builds aren't available on this platform yet.
 	Betas and release candidates can replace your stable installation.	Bete i kandidati za izdanje mogu zamijeniti vašu stabilnu instalaciju.
 
 # Nightly status (English fallback; localization is maintained upstream).
-	Previous verified result is stale. Check again before installing.	Previous verified result is stale. Check again before installing.
-	Last verified: {ago}	Last verified: {ago}
-	Last attempt: {ago}	Last attempt: {ago}
-	Retry available in {minutes} min	Retry available in {minutes} min
 	Announcements	Obavještenja
 	No announcements	Nema obavještenja
 @plural	Announcements, {n} unread|Announcements, {n} unread	Obavještenja, {n} nepročitano|Obavještenja, {n} nepročitana|Obavještenja, {n} nepročitanih
@@ -519,77 +394,26 @@ artcraft	AI image and video creation	Kreiranje slika i videa pomoću AI
 @msg	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.	Verification of this Developer Build is waiting for the server’s retry deadline. Refreshing the catalog does not bypass that wait.
 
 # Developer Builds card and operation feedback
-	Available · {date}	Available · {date}
-	Available: {version}	Available: {version}
-	Build details	Build details
-	Build info is outdated.	Build info is outdated.
-	Check for updates.	Check for updates.
-	Couldn’t check {app} for updates: {reason}	Couldn’t check {app} for updates: {reason}
-	Couldn’t finish installing the {app} developer build: {reason}	Couldn’t finish installing the {app} developer build: {reason}
-	Couldn’t finish uninstalling the {app} developer build: {reason}	Couldn’t finish uninstalling the {app} developer build: {reason}
-	Couldn’t open the {app} developer build: {reason}	Couldn’t open the {app} developer build: {reason}
-	Couldn’t show the {app} developer build: {reason}	Couldn’t show the {app} developer build: {reason}
-	Couldn’t verify the latest build.	Couldn’t verify the latest build.
-	Installed · {date}	Installed · {date}
-	Installed: {version}	Installed: {version}
-	Last seen	Last seen
-	Last seen · {date}	Last seen · {date}
-	Last seen: {version}	Last seen: {version}
-	No verified build information.	No verified build information.
-	Not checked yet.	Not checked yet.
-	This build can’t be installed.	This build can’t be installed.
-	Update available · {date}	Update available · {date}
-	Wait for the next check.	Wait for the next check.
-	{app} developer build: {reason}	{app} developer build: {reason}
-	Check for updates to install.	Check for updates to install.
 	Show in folder	Show in folder
-	Check details	Check details
-	Couldn’t check for developer builds.	Couldn’t check for developer builds.
-	Developer builds need attention.	Developer builds need attention.
-	No developer builds available · checked {ago}	No developer builds available · checked {ago}
-	Some apps couldn’t be checked.	Some apps couldn’t be checked.
-	Some apps still need to be checked.	Some apps still need to be checked.
-	Try checking again.	Try checking again.
-	Nightly only	Samo noćna verzija
-	Available in Developer Builds	Dostupno u Developer Builds
-stencilcraft	Vinyl, stencil and laser cut studio	Studio za vinil, šablone i lasersko rezanje
 	Icon size	Veličina ikona
 	Small	Mala
 	Medium	Srednja
 	Large	Velika
-	All apps	Sve aplikacije
-	Extensions	Proširenja
-	Filter extensions	Filtriraj proširenja
-	No matching extensions	Nema odgovarajućih proširenja
 	Retry	Pokušaj ponovo
-	Connection lost	Veza je prekinuta
-	Installed for the Craft apps only: the copy into the system font folder was refused	Instalirano samo za Craft aplikacije: kopiranje u sistemsku mapu fontova je odbijeno
-	The font is no longer installed, so it was not shared	Font više nije instaliran, pa nije podijeljen
 	Previous	Prethodno
 	Next	Sljedeće
 	General	Opće
 	Storage	Pohrana
 	Overview	Pregled
 	Manage	Upravljanje
-	Discover	Istraži
 	View	Prikaz
-	All fonts	Svi fontovi
-	Favourites	Omiljeni
 	Filters	Filteri
-	Search fonts	Pretraži fontove
 	Preview	Pregled
-	Make every pixel yours	Oblikuj svaki piksel po svom
-	Variable fonts	Varijabilni fontovi
-	No fonts found	Nema pronađenih fontova
 	Description	Opis
 	Publisher	Izdavač
 	Actions	Radnje
-	Search apps, fonts, extensions	Pretraži aplikacije, fontove i proširenja
 	About this app	O ovoj aplikaciji
 	Installation	Instalacija
-	Top rated	Najbolje ocijenjeno
-	Browse by Craft app	Pregledaj po Craft aplikaciji
-	New on craft.ing	Novo na craft.ing
 	Theme	Tema
 	Density	Gustoća
 	Compact	Zbijeno
@@ -598,44 +422,23 @@ stencilcraft	Vinyl, stencil and laser cut studio	Studio za vinil, šablone i las
 	Unread	Nepročitano
 	Mark all read	Označi sve kao pročitano
 	View announcement	Prikaži objavu
-	Add a community app	Dodaj aplikaciju zajednice
-	Browse community projects on craft.ing.	Pregledaj projekte zajednice na craft.ing.
-	Open Extensions	Otvori proširenja
 	Custom app icons	Prilagođene ikone aplikacija
 	Change icon	Promijeni ikonu
 	Set icon	Postavi ikonu
 	Reset icon	Vrati izvornu ikonu
 	{count} downloads · {size}	{count} preuzimanja · {size}
-	All categories	Sve kategorije
 	Close matches for “{query}”	Slični rezultati za „{query}“
 	↑ ↓ Move   Enter Open   Esc Close	↑ ↓ Kretanje   Enter Otvori   Esc Zatvori
-	Works with	Works with
 	Mode	Mode
-	Themes and presets	Themes and presets
-	Show less	Show less
-	View all	View all
 	Update all	Ažuriraj sve
 	Sort available: {order}	Sort available: {order}
-	No stable release	No stable release
-	Featured	Featured
 	Follow the system or choose a mode.	Follow the system or choose a mode.
 	Launcher color palette.	Launcher color palette.
 	Comfortable gives controls more room.	Comfortable gives controls more room.
 	Scales interface text.	Scales interface text.
 	Sets the app icon size on catalog cards.	Sets the app icon size on catalog cards.
-	{count} styles	{count} styles
-	View details	View details
-	Catalog source	Catalog source
-	Reset filters	Reset filters
 	Script	Script
-	Any script	Any script
-	Any language	Any language
 	Source	Source
-	All sources	All sources
-	Catalog order	Catalog order
-	Styles	Styles
 	Category	Category
-	All types	All types
-	{count} extensions	{count} extensions
 	By {name}	Od {name}
 	Current Version	Instalirana verzija

@@ -22,7 +22,7 @@ const MAX_BYTES: u64 = 16 << 20;
 
 /// Where the list for `app_id` sits, relative to the install prefix.
 pub(super) fn relative(app_id: &str) -> PathBuf {
-    Path::new("share/artcraft-launcher/installed").join(format!("{app_id}.files"))
+    Path::new("share/artshelf-launcher/installed").join(format!("{app_id}.files"))
 }
 
 /// The list for `app_id` under `prefix` and every folder below `prefix` that holds it: the paths
@@ -210,20 +210,20 @@ mod tests {
         let prefix = dir.path().join("local");
         let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
         std::fs::create_dir_all(&prefix).unwrap();
-        stage(&prefix, "wordcraft", &files).unwrap();
-        for d in [prefix.clone(), prefix.join("share"), prefix.join("share/artcraft-launcher"), prefix.join("share/artcraft-launcher/installed")] {
+        stage(&prefix, "wordshelf", &files).unwrap();
+        for d in [prefix.clone(), prefix.join("share"), prefix.join("share/artshelf-launcher"), prefix.join("share/artshelf-launcher/installed")] {
             std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        std::fs::set_permissions(prefix.join(relative("wordcraft")), std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(prefix.join(relative("wordshelf")), std::fs::Permissions::from_mode(0o644)).unwrap();
         (dir, prefix)
     }
 
     #[test]
     fn the_list_names_the_installed_files_and_itself() {
-        let (dir, prefix) = installed(&["bin/wordcraft", "share/applications/ai.storyteller.wordcraft.desktop"]);
-        let owned = owned(&prefix, "wordcraft", me(dir.path())).unwrap();
+        let (dir, prefix) = installed(&["bin/wordshelf", "share/applications/ai.storyteller.wordshelf.desktop"]);
+        let owned = owned(&prefix, "wordshelf", me(dir.path())).unwrap();
         let expected: HashSet<PathBuf> =
-            ["bin/wordcraft", "share/applications/ai.storyteller.wordcraft.desktop", "share/artcraft-launcher/installed/wordcraft.files"]
+            ["bin/wordshelf", "share/applications/ai.storyteller.wordshelf.desktop", "share/artshelf-launcher/installed/wordshelf.files"]
                 .iter()
                 .map(|f| prefix.join(f))
                 .collect();
@@ -238,32 +238,32 @@ mod tests {
 
     #[test]
     fn the_list_is_removed_last_and_only_when_the_other_files_went() {
-        let (_dir, prefix) = installed(&["bin/wordcraft", "bin/stuck"]);
-        let list = prefix.join(relative("wordcraft"));
+        let (_dir, prefix) = installed(&["bin/wordshelf", "bin/stuck"]);
+        let list = prefix.join(relative("wordshelf"));
         std::fs::create_dir_all(prefix.join("bin")).unwrap();
-        std::fs::write(prefix.join("bin/wordcraft"), b"x").unwrap();
+        std::fs::write(prefix.join("bin/wordshelf"), b"x").unwrap();
         // a target `rm -f` can't remove (a folder): the list must stay for a retry
         std::fs::create_dir(prefix.join("bin/stuck")).unwrap();
-        let targets: Vec<PathBuf> = ["bin/wordcraft", "bin/stuck"].iter().map(|f| prefix.join(f)).chain([list.clone()]).collect();
-        let args = removal_args(&prefix, "wordcraft", &targets).unwrap();
+        let targets: Vec<PathBuf> = ["bin/wordshelf", "bin/stuck"].iter().map(|f| prefix.join(f)).chain([list.clone()]).collect();
+        let args = removal_args(&prefix, "wordshelf", &targets).unwrap();
         assert_eq!(args[4], list.clone().into_os_string());
         assert!(!run(&args));
-        assert!(list.exists() && !prefix.join("bin/wordcraft").exists());
+        assert!(list.exists() && !prefix.join("bin/wordshelf").exists());
         std::fs::remove_dir(prefix.join("bin/stuck")).unwrap();
-        assert!(run(&removal_args(&prefix, "wordcraft", &targets[..1]).unwrap()));
+        assert!(run(&removal_args(&prefix, "wordshelf", &targets[..1]).unwrap()));
         assert!(!list.exists());
     }
 
     #[test]
     fn a_target_behind_a_symlink_refuses_the_uninstall() {
-        let (dir, prefix) = installed(&["bin/wordcraft", "lib/x"]);
+        let (dir, prefix) = installed(&["bin/wordshelf", "lib/x"]);
         std::fs::create_dir(dir.path().join("elsewhere")).unwrap();
         std::os::unix::fs::symlink(dir.path().join("elsewhere"), prefix.join("lib")).unwrap();
         assert!(has_symlink_ancestor(&prefix, &prefix.join("lib/x")));
-        assert!(!has_symlink_ancestor(&prefix, &prefix.join("bin/wordcraft")));
-        let targets = [prefix.join("bin/wordcraft"), prefix.join("lib/x")];
-        assert!(removal_args(&prefix, "wordcraft", &targets).is_err());
-        assert!(removal_args(&prefix, "wordcraft", &targets[..1]).is_ok());
+        assert!(!has_symlink_ancestor(&prefix, &prefix.join("bin/wordshelf")));
+        let targets = [prefix.join("bin/wordshelf"), prefix.join("lib/x")];
+        assert!(removal_args(&prefix, "wordshelf", &targets).is_err());
+        assert!(removal_args(&prefix, "wordshelf", &targets[..1]).is_ok());
     }
 
     #[test]
@@ -271,68 +271,68 @@ mod tests {
         let prefix = Path::new("/usr/local");
         let expected: Vec<PathBuf> = [
             "/usr/local/share",
-            "/usr/local/share/artcraft-launcher",
-            "/usr/local/share/artcraft-launcher/installed",
-            "/usr/local/share/artcraft-launcher/installed/wordcraft.files",
+            "/usr/local/share/artshelf-launcher",
+            "/usr/local/share/artshelf-launcher/installed",
+            "/usr/local/share/artshelf-launcher/installed/wordshelf.files",
         ]
         .iter()
         .map(PathBuf::from)
         .collect();
-        assert_eq!(protected_paths(prefix, "wordcraft"), expected);
+        assert_eq!(protected_paths(prefix, "wordshelf"), expected);
     }
 
     #[test]
     fn clearing_write_on_the_protected_paths_makes_a_loosely_copied_list_trusted() {
         use std::os::unix::fs::PermissionsExt;
-        let (dir, prefix) = installed(&["bin/wordcraft"]);
+        let (dir, prefix) = installed(&["bin/wordshelf"]);
         let uid = me(dir.path());
         // As a copy under a permissive umask, or of an archive with loose modes, could leave it.
-        for p in protected_paths(&prefix, "wordcraft") {
+        for p in protected_paths(&prefix, "wordshelf") {
             let mode = if p.is_dir() { 0o777 } else { 0o666 };
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
         }
-        assert!(owned(&prefix, "wordcraft", uid).is_err());
+        assert!(owned(&prefix, "wordshelf", uid).is_err());
         // What the write half of the install's `chmod go-w,a+rX` does to them.
-        for p in protected_paths(&prefix, "wordcraft") {
+        for p in protected_paths(&prefix, "wordshelf") {
             let mode = std::fs::metadata(&p).unwrap().mode() & 0o7777 & !0o022;
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
         }
-        assert!(owned(&prefix, "wordcraft", uid).is_ok());
+        assert!(owned(&prefix, "wordshelf", uid).is_ok());
     }
 
     #[test]
     fn a_list_someone_else_can_write_is_not_trusted() {
         use std::os::unix::fs::PermissionsExt;
-        let (dir, prefix) = installed(&["bin/wordcraft"]);
+        let (dir, prefix) = installed(&["bin/wordshelf"]);
         let uid = me(dir.path());
         // Not root's (here: not the test user's).
-        assert!(owned(&prefix, "wordcraft", uid.wrapping_add(1)).is_err());
+        assert!(owned(&prefix, "wordshelf", uid.wrapping_add(1)).is_err());
         // Writable by others, or in a folder writable by others.
-        let list = prefix.join(relative("wordcraft"));
+        let list = prefix.join(relative("wordshelf"));
         std::fs::set_permissions(&list, std::fs::Permissions::from_mode(0o666)).unwrap();
-        assert!(owned(&prefix, "wordcraft", uid).is_err());
+        assert!(owned(&prefix, "wordshelf", uid).is_err());
         std::fs::set_permissions(&list, std::fs::Permissions::from_mode(0o644)).unwrap();
         std::fs::set_permissions(prefix.join("share"), std::fs::Permissions::from_mode(0o777)).unwrap();
-        assert!(owned(&prefix, "wordcraft", uid).is_err());
+        assert!(owned(&prefix, "wordshelf", uid).is_err());
     }
 
     #[test]
     fn a_missing_symlinked_or_escaping_list_is_not_trusted() {
-        let (dir, prefix) = installed(&["bin/wordcraft"]);
+        let (dir, prefix) = installed(&["bin/wordshelf"]);
         let uid = me(dir.path());
-        assert!(owned(&prefix, "photocraft", uid).is_err(), "no list for this app");
+        assert!(owned(&prefix, "photoshelf", uid).is_err(), "no list for this app");
 
-        let list = prefix.join(relative("wordcraft"));
-        std::fs::write(&list, b"bin/wordcraft\n../../etc/passwd\n").unwrap();
-        assert!(owned(&prefix, "wordcraft", uid).is_err(), "a list that climbs out of the prefix");
+        let list = prefix.join(relative("wordshelf"));
+        std::fs::write(&list, b"bin/wordshelf\n../../etc/passwd\n").unwrap();
+        assert!(owned(&prefix, "wordshelf", uid).is_err(), "a list that climbs out of the prefix");
         std::fs::write(&list, b"/etc/passwd\n").unwrap();
-        assert!(owned(&prefix, "wordcraft", uid).is_err(), "an absolute path");
+        assert!(owned(&prefix, "wordshelf", uid).is_err(), "an absolute path");
 
         let elsewhere = dir.path().join("elsewhere.files");
         std::fs::write(&elsewhere, b"bin/sudo\n").unwrap();
         std::fs::remove_file(&list).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &list).unwrap();
-        assert!(owned(&prefix, "wordcraft", uid).is_err(), "a symlinked list");
+        assert!(owned(&prefix, "wordshelf", uid).is_err(), "a symlinked list");
     }
 
     /// Runs [`COPY_AND_PROTECT`] as the test user: copies `tree` into `prefix`.
@@ -341,7 +341,7 @@ mod tests {
         source.push("/.");
         std::process::Command::new("/bin/sh")
             .args([OsStr::new("-c"), OsStr::new(COPY_AND_PROTECT), OsStr::new("sh"), &source, prefix.as_os_str()])
-            .args(protected_paths(prefix, "wordcraft"))
+            .args(protected_paths(prefix, "wordshelf"))
             .status()
             .unwrap()
             .success()
@@ -353,25 +353,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let tree = dir.path().join("tree");
         std::fs::create_dir_all(tree.join("bin")).unwrap();
-        std::fs::write(tree.join("bin/wordcraft"), b"").unwrap();
-        stage(&tree, "wordcraft", &[PathBuf::from("bin/wordcraft")]).unwrap();
+        std::fs::write(tree.join("bin/wordshelf"), b"").unwrap();
+        stage(&tree, "wordshelf", &[PathBuf::from("bin/wordshelf")]).unwrap();
         // As a loose archive or umask, or a restrictive umask, could leave the staged copy.
-        for (p, mode) in [("share", 0o777), ("share/artcraft-launcher", 0o700), ("share/artcraft-launcher/installed", 0o770)] {
+        for (p, mode) in [("share", 0o777), ("share/artshelf-launcher", 0o700), ("share/artshelf-launcher/installed", 0o770)] {
             std::fs::set_permissions(tree.join(p), std::fs::Permissions::from_mode(mode)).unwrap();
         }
-        std::fs::set_permissions(tree.join(relative("wordcraft")), std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::fs::set_permissions(tree.join(relative("wordshelf")), std::fs::Permissions::from_mode(0o600)).unwrap();
         let prefix = dir.path().join("local");
         std::fs::create_dir(&prefix).unwrap();
         std::fs::set_permissions(&prefix, std::fs::Permissions::from_mode(0o755)).unwrap();
 
         assert!(copy_and_protect(&tree, &prefix));
-        assert!(prefix.join("bin/wordcraft").is_file());
-        for p in protected_paths(&prefix, "wordcraft") {
+        assert!(prefix.join("bin/wordshelf").is_file());
+        for p in protected_paths(&prefix, "wordshelf") {
             let mode = std::fs::metadata(&p).unwrap().mode() & 0o777;
             assert_eq!(mode, if p.is_dir() { 0o755 } else { 0o644 }, "{}", p.display());
         }
-        let owned = owned(&prefix, "wordcraft", me(dir.path())).unwrap();
-        assert!(owned.contains(&prefix.join("bin/wordcraft")));
+        let owned = owned(&prefix, "wordshelf", me(dir.path())).unwrap();
+        assert!(owned.contains(&prefix.join("bin/wordshelf")));
     }
 
     #[test]
@@ -383,7 +383,7 @@ mod tests {
         std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
         // The staging tree swapped after `stage`, before the copy.
         let tree = dir.path().join("tree");
-        let list = tree.join(relative("wordcraft"));
+        let list = tree.join(relative("wordshelf"));
         std::fs::create_dir_all(list.parent().unwrap()).unwrap();
         std::os::unix::fs::symlink(&secret, &list).unwrap();
         let prefix = dir.path().join("local");
@@ -400,13 +400,13 @@ mod tests {
         let outside = dir.path().join("outside");
         std::fs::create_dir_all(tree.join("share")).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, tree.join("share/artcraft-launcher")).unwrap();
-        assert!(stage(&tree, "wordcraft", &[PathBuf::from("bin/wordcraft")]).is_err());
+        std::os::unix::fs::symlink(&outside, tree.join("share/artshelf-launcher")).unwrap();
+        assert!(stage(&tree, "wordshelf", &[PathBuf::from("bin/wordshelf")]).is_err());
         assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
 
         let clean = dir.path().join("clean");
-        assert!(stage(&clean, "wordcraft", &[PathBuf::from("bin/word\ncraft")]).is_err());
-        assert!(stage(&clean, "wordcraft", &[PathBuf::from("../bin/wordcraft")]).is_err());
+        assert!(stage(&clean, "wordshelf", &[PathBuf::from("bin/word\nshelf")]).is_err());
+        assert!(stage(&clean, "wordshelf", &[PathBuf::from("../bin/wordshelf")]).is_err());
     }
 
     #[test]
@@ -417,7 +417,7 @@ mod tests {
         std::fs::create_dir_all(tree.join("share")).unwrap();
         std::fs::set_permissions(tree.join("share"), std::fs::Permissions::from_mode(0o555)).unwrap();
         std::fs::set_permissions(&tree, std::fs::Permissions::from_mode(0o555)).unwrap();
-        let staged = stage(&tree, "wordcraft", &[PathBuf::from("bin/wordcraft")]);
+        let staged = stage(&tree, "wordshelf", &[PathBuf::from("bin/wordshelf")]);
         let mode = |p: &Path| std::fs::metadata(p).unwrap().mode() & 0o777;
         let (root_mode, share_mode) = (mode(&tree), mode(&tree.join("share")));
         // So the temp dir can be removed.
@@ -425,7 +425,7 @@ mod tests {
         std::fs::set_permissions(tree.join("share"), std::fs::Permissions::from_mode(0o755)).unwrap();
         staged.unwrap();
         assert_eq!((root_mode, share_mode), (0o555, 0o555));
-        assert!(tree.join(relative("wordcraft")).is_file());
+        assert!(tree.join(relative("wordshelf")).is_file());
     }
 
     #[test]
@@ -434,17 +434,17 @@ mod tests {
         // 20,000 names of 1,000 bytes are 20 MB of list, past the 16 MiB the reader takes.
         let name = "a".repeat(1000);
         let files: Vec<PathBuf> = (0..20_000).map(|i| PathBuf::from(format!("{i}{name}"))).collect();
-        assert!(stage(dir.path(), "wordcraft", &files).is_err());
-        assert!(!dir.path().join(relative("wordcraft")).exists());
+        assert!(stage(dir.path(), "wordshelf", &files).is_err());
+        assert!(!dir.path().join(relative("wordshelf")).exists());
     }
 
     #[test]
     fn a_list_that_leaves_itself_out_is_not_trusted() {
-        let (dir, prefix) = installed(&["bin/wordcraft"]);
-        let list = prefix.join(relative("wordcraft"));
+        let (dir, prefix) = installed(&["bin/wordshelf"]);
+        let list = prefix.join(relative("wordshelf"));
         std::fs::write(&list, b"").unwrap();
-        assert!(owned(&prefix, "wordcraft", me(dir.path())).is_err(), "an empty list");
-        std::fs::write(&list, b"bin/wordcraft\n").unwrap();
-        assert!(owned(&prefix, "wordcraft", me(dir.path())).is_err(), "a list without itself");
+        assert!(owned(&prefix, "wordshelf", me(dir.path())).is_err(), "an empty list");
+        std::fs::write(&list, b"bin/wordshelf\n").unwrap();
+        assert!(owned(&prefix, "wordshelf", me(dir.path())).is_err(), "a list without itself");
     }
 }

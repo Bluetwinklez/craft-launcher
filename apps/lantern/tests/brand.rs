@@ -41,7 +41,7 @@ fn without_xml_comments(text: &str) -> String {
 }
 
 #[test]
-fn no_artcraft_mark_or_website_in_anything_a_user_sees() {
+fn no_artshelf_mark_or_website_in_anything_a_user_sees() {
     for (name, text) in [("lantern.wxs", without_xml_comments(WXS)), ("lantern.en-us.wxl", without_xml_comments(WXL))]
         .into_iter()
         .chain(CATALOGS.iter().map(|(lang, text)| (*lang, (*text).to_string())))
@@ -49,7 +49,7 @@ fn no_artcraft_mark_or_website_in_anything_a_user_sees() {
         // Catalog comment lines (`#`) and XML comments may credit the upstream project.
         for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.starts_with('#')) {
             let lower = line.to_lowercase();
-            assert!(!lower.contains("artcraft launcher") && !lower.contains("getartcraft"), "{name}:{}: {line}", n + 1);
+            assert!(!lower.contains("artshelf launcher") && !lower.contains("getartshelf"), "{name}:{}: {line}", n + 1);
         }
     }
 }
@@ -66,6 +66,6 @@ fn the_installer_is_its_own_product() {
 
 #[test]
 fn self_update_never_points_at_the_official_launcher() {
-    assert!(!SELF_UPDATE.contains("storytold/craft-launcher"));
+    assert!(!SELF_UPDATE.contains("storytold/shelf-launcher"));
     assert!(SELF_UPDATE.contains("update-public-key.pem"));
 }

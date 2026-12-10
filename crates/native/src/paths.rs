@@ -324,8 +324,8 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let (old, new) = (root.path().join("Craft Hub"), root.path().join("Lantern"));
         let sibling = root.path().join("Craft Hub Extra").join("x.exe");
-        std::fs::create_dir_all(old.join("apps").join("photocraft")).unwrap();
-        let exe = old.join("apps").join("photocraft").join("photocraft.exe");
+        std::fs::create_dir_all(old.join("apps").join("photoshelf")).unwrap();
+        let exe = old.join("apps").join("photoshelf").join("photoshelf.exe");
         std::fs::write(&exe, "").unwrap();
         let record = serde_json::json!({ "path": exe, "files": [old.join("apps")], "other": sibling, "root": old });
         std::fs::write(old.join("installed.json"), record.to_string()).unwrap();
@@ -333,7 +333,7 @@ mod tests {
         assert!(merge_dir(&old, &new).is_empty());
         assert!(repoint_records(&new, &old, &new).is_empty());
         let read: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(new.join("installed.json")).unwrap()).unwrap();
-        let moved = new.join("apps").join("photocraft").join("photocraft.exe");
+        let moved = new.join("apps").join("photoshelf").join("photoshelf.exe");
         assert_eq!(read["path"].as_str().map(PathBuf::from), Some(moved.clone()));
         assert!(moved.is_file(), "the rewritten path exists");
         assert_eq!(read["files"][0].as_str().map(PathBuf::from), Some(new.join("apps")));

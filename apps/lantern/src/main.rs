@@ -654,8 +654,8 @@ fn wgpu_options(backends: Option<eframe::wgpu::Backends>) -> eframe::WgpuConfigu
 /// on Big Sur and Monterey (Iris and Iris Pro among them), Metal's compiler fails on them with an
 /// internal error, the device is lost and the launcher exits at startup (#344). Intel Macs skip
 /// them, and other platforms keep wgpu's default. The launcher issues no indirect draws or
-/// dispatches. `WGPU_VALIDATION_INDIRECT_CALL=1` still turns them back on. PhotoCraft does the same
-/// (storytold/photocraft#3171).
+/// dispatches. `WGPU_VALIDATION_INDIRECT_CALL=1` still turns them back on. PhotoShelf does the same
+/// (storytold/photoshelf#3171).
 #[cfg(any(target_os = "macos", test))]
 fn skips_indirect_validation(os: &str, intel: bool) -> bool {
     os == "macos" && intel
@@ -769,7 +769,7 @@ fn tray_step(requests: &[Request]) -> TrayStep {
 }
 
 /// The nearest folder at or above `initial` that exists, so Browse starts near a default that is
-/// often created only by the first install (`Program Files\ArtCraft`).
+/// often created only by the first install (`Program Files\ArtShelf`).
 fn nearest_existing_folder(initial: Option<&str>) -> Option<std::path::PathBuf> {
     let folder = initial.map(std::path::PathBuf::from)?;
     folder.ancestors().find(|candidate| candidate.is_dir()).map(|folder| folder.to_path_buf())
@@ -1413,9 +1413,9 @@ mod tests {
     fn browse_starts_at_the_nearest_folder_that_exists() {
         let existing = std::env::temp_dir();
         assert_eq!(nearest_existing_folder(None), None);
-        // A default like `Program Files\ArtCraft` is often created only by the first install:
+        // A default like `Program Files\ArtShelf` is often created only by the first install:
         // Browse then starts one level up, where the eye can find it again.
-        let missing = existing.join("artcraft-launcher-does-not-exist-yet");
+        let missing = existing.join("artshelf-launcher-does-not-exist-yet");
         assert_eq!(nearest_existing_folder(missing.to_str()), Some(existing.clone()));
         assert_eq!(nearest_existing_folder(existing.to_str()), Some(existing));
     }
@@ -1562,7 +1562,7 @@ mod tests {
 
     #[test]
     fn with_no_window_changed_settings_are_saved_before_quitting() {
-        let dir = std::env::temp_dir().join(format!("artcraft-launcher-tray-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("artshelf-launcher-tray-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("app.ron");
         let seen = Arc::new(Seen { clock: AtomicI64::new(NOW), ..Seen::default() });
@@ -1584,7 +1584,7 @@ mod tests {
 
     #[test]
     fn with_no_window_unchanged_settings_are_not_written() {
-        let dir = std::env::temp_dir().join(format!("artcraft-launcher-tray-nosave-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("artshelf-launcher-tray-nosave-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (_, show_requests) = channel();
         let mut launcher = Launcher::new(Box::new(Quiet(Arc::new(Seen::default()))), show_requests, Some(dir.join("app.ron")));

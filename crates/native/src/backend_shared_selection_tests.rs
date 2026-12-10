@@ -38,7 +38,7 @@ impl ReleaseSource for Published {
 #[test]
 fn shared_selection_legacy_native_follow_and_pin_keep_main_tag_checksums_and_publication_order() {
     // Apps without their own Nightly channel keep main's publication-time ordering.
-    for id in ["solidcraft", "mailcraft"] {
+    for id in ["solidshelf", "mailshelf"] {
         let app = lantern_core::test_catalog::app(id).unwrap();
         for prefix in ["v1.0.0-dev.nightly.1", "v1.0.0-nightly.1"] {
             let mut older = representative(app, prefix, 200);
@@ -69,7 +69,7 @@ fn shared_selection_legacy_native_follow_and_pin_keep_main_tag_checksums_and_pub
 
 #[test]
 fn a_feed_repo_rename_is_what_the_release_query_asks() {
-    let feed = Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#).unwrap();
-    let photo = release_query(Some(&feed), LanternApp::by_id("photocraft").unwrap());
-    assert_eq!(photo.repo, "storytold/photocraft-studio");
+    let feed = Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photoshelf","new_name":"storytold/photoshelf-studio"}]}"#).unwrap();
+    let photo = release_query(Some(&feed), LanternApp::by_id("photoshelf").unwrap());
+    assert_eq!(photo.repo, "storytold/photoshelf-studio");
 }

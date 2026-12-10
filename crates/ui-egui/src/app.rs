@@ -1349,7 +1349,7 @@ mod tests {
         use crate::model::TransferState::*;
         use lantern_core::protocol::{PAUSED_BY_CONNECTION, PausedDownload};
         let (mut launcher, _, _) = launcher();
-        let id = "photocraft";
+        let id = "photoshelf";
         let app = || id.to_owned();
         let downloading = || Event::Progress { app: app(), phase: JobPhase::Downloading { done: 25, total: 100 } };
         let paused = || Event::Paused { app: app(), download: Some(PausedDownload { done: 25, total: 100 }) };
@@ -1437,21 +1437,21 @@ mod tests {
     /// screen, in suite order.
     fn the_download_order_leaves_out_hidden_apps() {
         let (mut launcher, sent, _ctx) = launcher();
-        launcher.settings.hidden.extend(["wordcraft".to_string(), "filmcraft".to_string()]);
+        launcher.settings.hidden.extend(["wordshelf".to_string(), "filmshelf".to_string()]);
         launcher.configure();
         let order = last_order(&sent).expect("an order is sent");
         assert_eq!(order, launcher.visible_ids());
         assert_eq!(order.len(), launcher.entries.len() - 2);
-        assert!(!order.iter().any(|id| id == "wordcraft" || id == "filmcraft"), "{order:?}");
+        assert!(!order.iter().any(|id| id == "wordshelf" || id == "filmshelf"), "{order:?}");
     }
 
     #[test]
     /// Apps a search hides are left out of the download order, and come back once it is cleared.
     fn the_download_order_follows_the_search() {
         let (mut launcher, sent, _ctx) = launcher();
-        launcher.search = "photocraft".into();
+        launcher.search = "photoshelf".into();
         launcher.configure();
-        assert_eq!(last_order(&sent).expect("an order is sent"), ["photocraft"]);
+        assert_eq!(last_order(&sent).expect("an order is sent"), ["photoshelf"]);
         launcher.search.clear();
         launcher.configure();
         assert_eq!(last_order(&sent).expect("an order is sent"), launcher.visible_ids());
@@ -1502,8 +1502,8 @@ mod tests {
         launcher.frame = Some(1);
         // Two different controls in one pass can ask for the same command (the card's Update and
         // the banner's Update, say). Their payload is equal, but they are not one gesture.
-        launcher.act_command(Command::Install { app: "photocraft".into() });
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         launcher.flush_actions();
         assert_eq!(installs(&sent), 2, "both intents must reach the backend: {:?}", sent.borrow());
     }
@@ -1514,18 +1514,18 @@ mod tests {
     fn distinct_actions_in_a_later_pass_are_both_delivered() {
         let (mut launcher, sent, _ctx) = launcher();
         launcher.frame = Some(1);
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         launcher.flush_actions();
         // A second pass that finds two genuinely different actions must not lose either.
-        launcher.act_command(Command::Install { app: "filmcraft".into() });
-        launcher.act_command(Command::Cancel { app: "lightcraft".into() });
+        launcher.act_command(Command::Install { app: "filmshelf".into() });
+        launcher.act_command(Command::Cancel { app: "lightshelf".into() });
         launcher.flush_actions();
         assert_eq!(
             *sent.borrow(),
             [
-                Command::Install { app: "photocraft".into() },
-                Command::Install { app: "filmcraft".into() },
-                Command::Cancel { app: "lightcraft".into() },
+                Command::Install { app: "photoshelf".into() },
+                Command::Install { app: "filmshelf".into() },
+                Command::Cancel { app: "lightshelf".into() },
             ]
         );
     }
@@ -1536,16 +1536,16 @@ mod tests {
     fn a_repeated_pass_sends_nothing_but_a_new_frame_sends_again() {
         let (mut launcher, sent, _ctx) = launcher();
         launcher.frame = Some(1);
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         launcher.flush_actions();
         // The discarded second pass redraws the same clicked widget.
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         launcher.flush_actions();
         assert_eq!(installs(&sent), 1, "a second pass over the same gesture must not repeat it: {:?}", sent.borrow());
         // The next visible frame is a new gesture.
         launcher.frame = Some(2);
         launcher.flushed.clear();
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         launcher.flush_actions();
         assert_eq!(installs(&sent), 2, "the next frame must accept the action again: {:?}", sent.borrow());
     }
@@ -1556,11 +1556,11 @@ mod tests {
     fn a_launch_count_is_incremented_once_per_visible_frame() {
         let (mut launcher, sent, _ctx) = launcher();
         launcher.frame = Some(1);
-        launcher.act(UiAction::Launch("photocraft".into()));
+        launcher.act(UiAction::Launch("photoshelf".into()));
         launcher.flush_actions();
-        launcher.act(UiAction::Launch("photocraft".into()));
+        launcher.act(UiAction::Launch("photoshelf".into()));
         launcher.flush_actions();
-        assert_eq!(launcher.settings.launches.get("photocraft"), Some(&1));
+        assert_eq!(launcher.settings.launches.get("photoshelf"), Some(&1));
         let launches = sent.borrow().iter().filter(|command| matches!(command, Command::Launch { .. })).count();
         assert_eq!(launches, 1, "one gesture, one launch command: {:?}", sent.borrow());
     }
@@ -1572,7 +1572,7 @@ mod tests {
         let (mut launcher, sent, ctx) = launcher();
         // `new` installed the fonts but the first pass cannot draw with them yet.
         assert!(!launcher.fonts_ready);
-        launcher.act_command(Command::Install { app: "photocraft".into() });
+        launcher.act_command(Command::Install { app: "photoshelf".into() });
         frame(&mut launcher, &ctx, 0.0);
         assert_eq!(installs(&sent), 1, "the early return must flush what was already pending: {:?}", sent.borrow());
         frame(&mut launcher, &ctx, 0.25);
@@ -1599,7 +1599,7 @@ mod tests {
         // The fonts gate pass draws nothing and shows no toast.
         frame(&mut launcher, &ctx, 0.0);
         // A job finished while the window was hidden, when `logic`'s input time was old (0).
-        launcher.toast("PhotoCraft updated", false);
+        launcher.toast("PhotoShelf updated", false);
         frame(&mut launcher, &ctx, 1000.0);
         let toast = launcher.toasts.first().expect("the first drawing pass shows the pending toast");
         assert_eq!(toast.until, 1004.5, "expiry must be relative to the drawing pass, not the old logic time");
@@ -1612,7 +1612,7 @@ mod tests {
     /// Moving to a new window preserves a queued toast that has not yet been shown.
     fn attaching_a_window_keeps_messages_still_waiting_to_be_shown() {
         let (mut launcher, _sent, ctx) = launcher();
-        launcher.toast("PhotoCraft updated", false);
+        launcher.toast("PhotoShelf updated", false);
         launcher.attach(&ctx);
         assert_eq!(launcher.pending_toasts.len(), 1, "a message from logic is not tied to the old window");
     }
@@ -1772,7 +1772,7 @@ mod tests {
         h.run_steps(2);
         {
             let launcher = h.state_mut().as_mut().expect("harness state");
-            launcher.search = "craft".into();
+            launcher.search = "shelf".into();
             launcher.search_open = true;
         }
         h.run_steps(2);
@@ -1859,7 +1859,7 @@ mod tests {
             {
                 let launcher = h.state_mut().as_mut().expect("harness state");
                 launcher.detail = None;
-                launcher.search = "craft".into();
+                launcher.search = "shelf".into();
                 launcher.search_open = true;
             }
             h.run_steps(2);
