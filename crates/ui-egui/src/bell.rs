@@ -2,8 +2,8 @@
 //! user looks. A count on the bell says how many are unread; opening it marks them all read.
 //! Nothing here opens by itself, makes a sound or raises a system notification.
 
-use lantern_core::notices::Notice;
 use egui::{CornerRadius, Rect, RichText, Ui, vec2};
+use lantern_core::notices::Notice;
 
 use crate::app::LauncherUi;
 use crate::i18n::tn;

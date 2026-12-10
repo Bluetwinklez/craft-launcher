@@ -13,7 +13,7 @@ use lantern_core::protocol::{
     PAUSED_BY_CONNECTION, PausedDownload, Source, VersionTrack, is_paused,
 };
 use lantern_core::release::{Asset, Priority, Release, ReleaseQuery};
-use lantern_core::{LanternApp, Installed, PackageKind, version};
+use lantern_core::{Installed, LanternApp, PackageKind, version};
 
 use crate::feed_throttle::{self, FeedThrottle, Outcome};
 use crate::http::{self, FeedError, Http, Stop};
@@ -462,12 +462,7 @@ impl RefusedNightlyBackend {
             self.events.push(Event::Installable { app: app.clone(), installable: false });
             self.events.push(Event::NightlyStatus {
                 app: app.clone(),
-                status: lantern_core::protocol::NightlyStatus {
-                    attempted_at,
-                    stale: true,
-                    message: Some(self.reason.clone()),
-                    ..Default::default()
-                },
+                status: lantern_core::protocol::NightlyStatus { attempted_at, stale: true, message: Some(self.reason.clone()), ..Default::default() },
             });
         }
         (self.waker)();
@@ -536,9 +531,10 @@ impl NativeBackend {
             crate::github_budget::STABLE
         };
         let budget = crate::github_budget::GitHubBudget::load(paths.github_budget(), limit);
-        let http = match Http::new().map(|http| http.with_budget(budget)).and_then(|http| {
-            if channel == lantern_core::nightly::InstallChannel::Nightly { http.with_nightly_test_transport() } else { Ok(http) }
-        }) {
+        let http = match Http::new()
+            .map(|http| http.with_budget(budget))
+            .and_then(|http| if channel == lantern_core::nightly::InstallChannel::Nightly { http.with_nightly_test_transport() } else { Ok(http) })
+        {
             Ok(h) => Some(h),
             Err(e) => {
                 log::error!("HTTPS unavailable: {e}");
@@ -822,11 +818,6 @@ impl NativeBackend {
             for app in lantern_core::hosted_catalog::apps().iter().filter(|a| platform.is_none_or(|p| a.runs_on(p.os))) {
                 report_partial(app, &shared, &paths, platform);
             }
-            // Local MCP state: which installed apps can be exposed + the unified bridge.
-            {
-                let _mcp = MCP_WORK.lock().unwrap_or_else(PoisonError::into_inner);
-                shared.emit(mcp_state(&shared));
-            }
             drop(busy);
         });
     }
@@ -836,11 +827,7 @@ impl NativeBackend {
     /// day old, or no answer at all), at most once an hour per app unless `force`.
     fn nightly_apps(&self) -> Vec<LanternApp> {
         let Some(platform) = self.platform else { return Vec::new() };
-        lantern_core::hosted_catalog::apps()
-            .iter()
-            .filter(|app| app.has_separate_nightly_channel() && app.runs_on(platform.os))
-            .copied()
-            .collect()
+        lantern_core::hosted_catalog::apps().iter().filter(|app| app.has_separate_nightly_channel() && app.runs_on(platform.os)).copied().collect()
     }
 
     fn replay_nightly_status(&self, clock: impl FnOnce() -> i64) {
@@ -1153,10 +1140,7 @@ impl NativeBackend {
                 lantern_core::hosted_catalog::apps()
                     .iter()
                     .filter(|a| platform.is_none_or(|p| a.runs_on(p.os)))
-                    .filter(|a| {
-                        shared.channel == lantern_core::nightly::InstallChannel::Stable
-                            || a.kind == lantern_core::catalog::AppKind::Official
-                    })
+                    .filter(|a| shared.channel == lantern_core::nightly::InstallChannel::Stable || a.kind == lantern_core::catalog::AppKind::Official)
                     .chain(std::iter::once(&LAUNCHER))
                     .filter(|app| {
                         shared.channel == lantern_core::nightly::InstallChannel::Stable
@@ -1168,11 +1152,7 @@ impl NativeBackend {
             source.save();
             {
                 let answered = shared.answered.lock().unwrap_or_else(PoisonError::into_inner);
-                if lantern_core::hosted_catalog::apps()
-                    .iter()
-                    .filter(|a| platform.is_none_or(|p| a.runs_on(p.os)))
-                    .all(|a| answered.contains(a.id))
-                {
+                if lantern_core::hosted_catalog::apps().iter().filter(|a| platform.is_none_or(|p| a.runs_on(p.os))).all(|a| answered.contains(a.id)) {
                     shared.loaded.store(true, Ordering::SeqCst);
                 }
             }
@@ -1255,23 +1235,22 @@ impl NativeBackend {
         if self.refuse_unavailable_nightly_job(app_id, &work) {
             return None;
         }
-        let nightly_candidate =
-            if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly && matches!(work, Work::Install(None)) {
-                match selected_nightly(LanternApp::by_id(app_id)?, &self.shared, self.platform?) {
-                    Ok(selected) if offer.is_some_and(|offer| *offer != selected.release) => {
-                        let error = "The Developer Build changed after it was shown. Review the updated build, then install it.".into();
-                        self.shared.emit(Event::NightlyJobRefused { app: app_id.into(), operation: work.nightly_operation(), error });
-                        return None;
-                    }
-                    Ok(selected) => Some(selected),
-                    Err(error) => {
-                        self.shared.emit(Event::NightlyJobRefused { app: app_id.into(), operation: work.nightly_operation(), error });
-                        return None;
-                    }
+        let nightly_candidate = if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly && matches!(work, Work::Install(None)) {
+            match selected_nightly(LanternApp::by_id(app_id)?, &self.shared, self.platform?) {
+                Ok(selected) if offer.is_some_and(|offer| *offer != selected.release) => {
+                    let error = "The Developer Build changed after it was shown. Review the updated build, then install it.".into();
+                    self.shared.emit(Event::NightlyJobRefused { app: app_id.into(), operation: work.nightly_operation(), error });
+                    return None;
                 }
-            } else {
-                None
-            };
+                Ok(selected) => Some(selected),
+                Err(error) => {
+                    self.shared.emit(Event::NightlyJobRefused { app: app_id.into(), operation: work.nightly_operation(), error });
+                    return None;
+                }
+            }
+        } else {
+            None
+        };
         let uninstall = matches!(work, Work::Uninstall);
         let launching = matches!(work, Work::Launch(_));
         let app = LanternApp::by_id(app_id)?;
@@ -2071,11 +2050,7 @@ fn install_plan(
         Asking::Answer(system) => Some(system),
     };
     let (asset, kind) = planned_asset_on(app, &release, platform, options, (existing, record), system).ok_or_else(|| {
-        if platform.os == lantern_core::Os::Linux
-            && options.install_locations.folder(app.id).is_some()
-            && existing.is_none()
-            && record.is_none()
-        {
+        if platform.os == lantern_core::Os::Linux && options.install_locations.folder(app.id).is_some() && existing.is_none() && record.is_none() {
             "this release has no AppImage for a custom install folder".to_string()
         } else {
             format!("{} {} has no download for {}", app.name, release.version_label(), platform.label())
@@ -3144,10 +3119,9 @@ struct SignedFeedCache {
 /// Fetch and verify both parts of a signed feed using the caller's catalog transport.
 fn signed_feed(url: &str, get: impl Fn(&str, usize) -> Result<Option<Vec<u8>>, FeedError>) -> Result<(Feed, SignedFeedCache), FeedError> {
     let sig_url = format!("{url}.sig");
-    let catalog =
-        get(url, lantern_core::hosted_catalog::MAX_CATALOG_BYTES)?.ok_or_else(|| FeedError::failed("hosted catalog is not published"))?;
-    let signature = get(&sig_url, lantern_core::hosted_catalog::MAX_SIGNATURE_BYTES)?
-        .ok_or_else(|| FeedError::failed("catalog signature is not published"))?;
+    let catalog = get(url, lantern_core::hosted_catalog::MAX_CATALOG_BYTES)?.ok_or_else(|| FeedError::failed("hosted catalog is not published"))?;
+    let signature =
+        get(&sig_url, lantern_core::hosted_catalog::MAX_SIGNATURE_BYTES)?.ok_or_else(|| FeedError::failed("catalog signature is not published"))?;
     let feed = Feed::parse_signed_catalog(&catalog, &signature).map_err(FeedError::failed)?;
     let saved = SignedFeedCache {
         catalog: String::from_utf8(catalog).map_err(|_| FeedError::failed("catalog is not UTF-8"))?,
@@ -3304,8 +3278,7 @@ fn load_signed_nightly_feed(paths: &Paths) -> Option<Feed> {
     crate::nightly_profile::validate_paths(paths).ok()?;
     crate::nightly_profile::validate_file(&paths.feed_cache()).ok()?;
     use std::io::Read as _;
-    const MAX: usize =
-        lantern_core::hosted_catalog::MAX_CATALOG_BYTES * 6 + lantern_core::hosted_catalog::MAX_SIGNATURE_BYTES + 128;
+    const MAX: usize = lantern_core::hosted_catalog::MAX_CATALOG_BYTES * 6 + lantern_core::hosted_catalog::MAX_SIGNATURE_BYTES + 128;
     let mut file = std::fs::File::open(paths.feed_cache()).ok()?;
     let mut body = Vec::new();
     file.by_ref().take(MAX as u64 + 1).read_to_end(&mut body).ok()?;
@@ -3345,9 +3318,7 @@ fn local_mirror() -> Option<String> {
     let base = std::env::var("LANTERN_DOWNLOAD_BASE").ok()?;
     let base = base.trim();
     if !is_loopback(base) || base.contains(['?', '#', '\\']) {
-        log::warn!(
-            "ignoring LANTERN_DOWNLOAD_BASE={base}: only http://127.0.0.1:<port>/, http://localhost:<port>/ or http://[::1]:<port>/"
-        );
+        log::warn!("ignoring LANTERN_DOWNLOAD_BASE={base}: only http://127.0.0.1:<port>/, http://localhost:<port>/ or http://[::1]:<port>/");
         return None;
     }
     Some(if base.ends_with('/') { base.to_string() } else { format!("{base}/") })
@@ -3486,13 +3457,7 @@ impl Backend for NativeBackend {
     fn send(&mut self, command: Command) {
         if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly {
             match &command {
-                Command::UpdateLauncher
-                | Command::CreateDesktopShortcut { .. }
-                | Command::McpState
-                | Command::McpSetAgents { .. }
-                | Command::McpSetClient { .. }
-                | Command::McpRestartClient { .. }
-                | Command::ListVersions { .. } => return,
+                Command::UpdateLauncher | Command::CreateDesktopShortcut { .. } | Command::ListVersions { .. } => return,
                 Command::Launch { app, args } => {
                     self.start_job(app, Work::Launch(args.clone()));
                     return;
@@ -3656,9 +3621,9 @@ impl Backend for NativeBackend {
             Command::Configure(mut options) => {
                 if self.shared.channel == lantern_core::nightly::InstallChannel::Stable {
                     // Old settings must not make an app's own updater move its stable copy to nightly.
-                    options.versions.retain(|id, track| {
-                        LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track))
-                    });
+                    options
+                        .versions
+                        .retain(|id, track| LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track)));
                     if !lantern_core::release::ordinary_track_allowed(&LAUNCHER, &options.launcher_version) {
                         options.launcher_version = VersionTrack::Stable;
                     }
@@ -3681,8 +3646,7 @@ impl Backend for NativeBackend {
                     if self.shared.channel == lantern_core::nightly::InstallChannel::Stable {
                         install::DOWNLOADS.set_limit(options.simultaneous_downloads.into());
                     }
-                    if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly && o.nightly_enabled != options.nightly_enabled
-                    {
+                    if self.shared.channel == lantern_core::nightly::InstallChannel::Nightly && o.nightly_enabled != options.nightly_enabled {
                         self.shared.nightly_state.lock().unwrap_or_else(PoisonError::into_inner).invalidate();
                     }
                     *o = options;
@@ -3706,12 +3670,6 @@ impl Backend for NativeBackend {
                 if changed_pre {
                     self.check(self.shared.channel == lantern_core::nightly::InstallChannel::Stable);
                 }
-            }
-            cmd @ (Command::McpState | Command::McpSetAgents { .. } | Command::McpSetClient { .. } | Command::McpRestartClient { .. }) => {
-                // Detection can run package-manager queries for seconds (flatpak on Linux):
-                // never on the UI thread that sends commands.
-                let shared = self.shared.clone();
-                std::thread::spawn(move || run_mcp(&shared, cmd));
             }
         }
     }
@@ -3751,44 +3709,6 @@ impl Backend for NativeBackend {
     fn now(&self) -> i64 {
         crate::now()
     }
-}
-
-/// The AI agents state, from a fresh detection of the installed apps.
-fn mcp_state(shared: &Shared) -> Event {
-    mcp_state_for(&detected_apps(shared))
-}
-
-/// [`mcp_state`] for apps already detected.
-fn mcp_state_for(detected: &[crate::agents::AppEntry]) -> Event {
-    Event::Mcp { agents: crate::agents::state(detected) }
-}
-
-/// Serialises MCP commands and every publication of the MCP state, so a state read before a
-/// command can't arrive after that command's own (newer) state.
-static MCP_WORK: Mutex<()> = Mutex::new(());
-
-/// One AI agents command, on a worker thread: detection can run package-manager queries for
-/// seconds (flatpak on Linux). Commands run one at a time; the new state is sent when done.
-fn run_mcp(shared: &Shared, cmd: Command) {
-    let _guard = MCP_WORK.lock().unwrap_or_else(PoisonError::into_inner);
-    let apps = detected_apps(shared);
-    let result = match cmd {
-        Command::McpSetAgents { enabled } => crate::agents::set_enabled(enabled, &apps),
-        Command::McpSetClient { client, added } => crate::agents::set_client(client, added),
-        Command::McpRestartClient { client } => crate::agents::restart_client(client),
-        _ => Ok(()),
-    };
-    if let Err(message) = result {
-        shared.emit(Event::McpError { message });
-    }
-    shared.emit(mcp_state_for(&apps));
-}
-
-/// The installed apps with their MCP commands, from a fresh detection snapshot.
-fn detected_apps(shared: &Shared) -> Vec<crate::agents::AppEntry> {
-    let manifest = shared.manifest.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let snapshot = shared.host.snapshot();
-    crate::agents::installed_apps(|app| shared.host.detect(app, &manifest, &snapshot))
 }
 
 #[cfg(test)]
@@ -4302,7 +4222,8 @@ mod tests {
     #[test]
     fn signed_feed_round_trips_through_offline_cache_and_rejects_tampering() {
         use lantern_core::feed::{
-            FEED_SIGNATURE_URL as SIGNATURE_URL, FEED_URL as CATALOG_URL, FIXTURE_FEED_SIG as BUILD_CATALOG_SIG, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML,
+            FEED_SIGNATURE_URL as SIGNATURE_URL, FEED_URL as CATALOG_URL, FIXTURE_FEED_SIG as BUILD_CATALOG_SIG,
+            FIXTURE_FEED_TOML as BUILD_CATALOG_TOML,
         };
         let (feed, mut saved) = signed_feed(CATALOG_URL, |url, _| match url {
             CATALOG_URL => Ok(Some(BUILD_CATALOG_TOML.to_vec())),

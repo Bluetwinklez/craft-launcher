@@ -389,34 +389,17 @@ materialcraft	Preview materials in 2D and on 3D models.	Pregledajte materijale u
 
 # Agent integration, launch options and download scheduling.
 	A quote isn't closed.	Navodnik nije zatvoren.
-	AI agents	AI agenti
-	Add	Dodaj
-	Added	Dodano
-	Adds the Craft apps to that client. Restart the client afterwards.	Dodaje Craft aplikacije u taj klijent. Nakon toga ponovo pokrenite klijent.
-	Apps agents can reach: {count}	Aplikacije dostupne agentima: {count}
 	Ask for permission once when updating all apps	Traži dozvolu jednom pri ažuriranju svih aplikacija
-	Configuration copied.	Konfiguracija je kopirana.
-	Copy JSON	Kopiraj JSON
-	Copy for Codex (TOML)	Kopiraj za Codex (TOML)
-	Copy for VS Code	Kopiraj za VS Code
-	Copy the configuration and paste it into the client's MCP settings.	Kopirajte konfiguraciju i zalijepite je u MCP postavke klijenta.
 	Download size: {size}	Veličina preuzimanja: {size}
 	Downloads running together share your connection, so each one is slower.	Istovremena preuzimanja dijele vašu vezu, pa je svako od njih sporije.
 	Flags added each time the app is opened	Opcije koje se dodaju pri svakom otvaranju aplikacije
 	Launch options…	Opcije pokretanja…
-	Let AI agents use Craft apps	Dozvoli AI agentima da koriste Craft aplikacije
 	No limit	Bez ograničenja
 	Open {installed} without updating. {latest} stays available.	Otvori {installed} bez ažuriranja. {latest} ostaje dostupna.
 	Open {version}	Otvori {version}
-	Other clients	Drugi klijenti
-	Quick install	Brza instalacija
-	Remove	Ukloni
-	Restart {client}	Ponovo pokreni {client}
-	Restarting {client}…	Ponovno pokretanje: {client}…
 	Save	Sačuvaj
 	Separate flags with spaces. Quote a value that has spaces in it.	Odvojite opcije razmacima. Vrijednost koja sadrži razmake stavite pod navodnike.
 	Simultaneous downloads	Istovremena preuzimanja
-	The Craft gateway (craft-ai-mcp) is not installed beside the launcher.	Craft gateway (craft-ai-mcp) nije instaliran pored pokretača.
 	Waiting for another download…	Čeka se drugo preuzimanje…
 	{latest} is out, but Lantern can't install it over this copy.	Izašla je verzija {latest}, ali Lantern je ne može instalirati preko ove kopije.
 	{name} launch options	{name}: opcije pokretanja
@@ -440,8 +423,6 @@ notecraft	Notes, notebooks and canvas pages	Bilješke, bilježnice i stranice pl
 	Unlock version?	Otključati verziju?
 	{app} is pinned to {version}. Follow the latest release instead?	Aplikacija {app} je zaključana na verziji {version}. Pratiti najnovije izdanje?
 	Unlock	Otključaj
-	While this is on, AI apps that use MCP, such as Claude, Cursor or LM Studio, can work with every installed Craft app through one entry. While it is off, no agent can reach them, and the entries added here are removed.	Dok je ovo uključeno, AI aplikacije koje koriste MCP, poput Claudea, Cursora ili LM Studija, mogu raditi sa svakom instaliranom Craft aplikacijom preko jednog unosa. Dok je isključeno, nijedan agent ih ne može dosegnuti, a unosi dodani ovdje se uklanjaju.
-	{client} loads its MCP servers only when it starts, so the Craft apps appear after a restart. Restarting closes {client}, including a reply it is still writing.	{client} učitava svoje MCP servere samo pri pokretanju, pa se Craft aplikacije pojavljuju nakon ponovnog pokretanja. Ponovno pokretanje zatvara {client}, uključujući odgovor koji još piše.
 artcraft	AI image and video creation	Kreiranje slika i videa pomoću AI
 @msg	Lantern couldn't start its window on {backend}: {e}	Lantern nije mogao otvoriti svoj prozor na {backend}: {e}
 @msg	Desktop shortcut created for {name}	Prečica na radnoj površini je kreirana za {name}
@@ -645,7 +626,6 @@ stencilcraft	Vinyl, stencil and laser cut studio	Studio za vinil, šablone i las
 	{count} styles	{count} styles
 	View details	View details
 	Catalog source	Catalog source
-	App access	App access
 	Reset filters	Reset filters
 	Script	Script
 	Any script	Any script

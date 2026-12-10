@@ -1,7 +1,7 @@
+use egui_kittest::{Harness, kittest::Queryable};
 use lantern_core::protocol::{Backend, Capabilities, Command, Event};
 use lantern_core::{Arch, Os, Platform};
 use lantern_ui_egui::{Host, LauncherUi, Settings, settings::ViewMode};
-use egui_kittest::{Harness, kittest::Queryable};
 
 struct OfflineBackend;
 
@@ -30,10 +30,8 @@ impl Host for NoHost {}
 
 fn check_cards(expected: &[&str]) {
     let settings = Settings { view: ViewMode::Grid, language: "en".into(), notify: false, ..Settings::default() };
-    let mut harness = Harness::builder()
-        .with_context_setup(lantern_ui_egui::framework::install_headless)
-        .with_size(egui::vec2(1440.0, 1200.0))
-        .build_ui_state(
+    let mut harness =
+        Harness::builder().with_context_setup(lantern_ui_egui::framework::install_headless).with_size(egui::vec2(1440.0, 1200.0)).build_ui_state(
             move |ui, state: &mut Option<LauncherUi>| {
                 let launcher = state.get_or_insert_with(|| LauncherUi::new(ui.ctx(), Box::new(OfflineBackend), settings.clone()));
                 launcher.logic(ui.ctx(), &mut NoHost);

@@ -1055,27 +1055,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-ai-agents"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-ai-integrations?rev=0d76ea02a06299a5a6eee1993863fbcafe9c2cc3#0d76ea02a06299a5a6eee1993863fbcafe9c2cc3"
-dependencies = [
- "dirs 7.0.0",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-ai-mcp"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-ai-integrations?rev=0d76ea02a06299a5a6eee1993863fbcafe9c2cc3#0d76ea02a06299a5a6eee1993863fbcafe9c2cc3"
-dependencies = [
- "craft-ai-agents",
- "dirs 7.0.0",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "craft-appkit"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=de994d8ddfbd4cb78a1b05d690bd86e41c680ca4#de994d8ddfbd4cb78a1b05d690bd86e41c680ca4"
@@ -1130,16 +1109,6 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=de994d8ddfbd4cb78a1b05d690bd86e41c680ca4#de994d8ddfbd4cb78a1b05d690bd86e41c680ca4"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "craft-flags"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=de994d8ddfbd4cb78a1b05d690bd86e41c680ca4#de994d8ddfbd4cb78a1b05d690bd86e41c680ca4"
-dependencies = [
- "craft-atomic",
- "dirs 7.0.0",
- "toml_edit 0.25.17+spec-1.1.0",
 ]
 
 [[package]]
@@ -3777,18 +3746,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "lantern-mcp"
-version = "1.0.0"
-dependencies = [
- "craft-ai-mcp",
-]
-
-[[package]]
 name = "lantern-native"
 version = "1.0.0"
 dependencies = [
- "craft-ai-agents",
- "craft-flags",
  "craft-nightly",
  "craft-update",
  "dirs 6.0.0",
@@ -3839,22 +3799,6 @@ dependencies = [
  "skrifa 0.44.0",
  "sys-locale",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "lantern-web"
-version = "1.0.0"
-dependencies = [
- "eframe",
- "egui",
- "js-sys",
- "lantern-core",
- "lantern-ui-egui",
- "log",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -7913,10 +7857,7 @@ name = "xtask"
 version = "1.0.0"
 dependencies = [
  "image",
- "jiff",
- "semver",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]

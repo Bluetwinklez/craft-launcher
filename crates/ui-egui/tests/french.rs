@@ -5,6 +5,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use lantern_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, Source};
 use lantern_core::release::{Asset, Release};
 use lantern_core::status::InstallSource;
@@ -12,8 +14,6 @@ use lantern_core::test_catalog::SUITE;
 use lantern_core::{Arch, Installed, Os, Platform, version};
 use lantern_ui_egui::settings::ViewMode;
 use lantern_ui_egui::{Host, LauncherUi, Settings};
-use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
 
 const NOW: i64 = 1_791_500_000;
 
@@ -93,8 +93,7 @@ fn events() -> Vec<Event> {
 fn harness(view: ViewMode) -> Harness<'static, Option<LauncherUi>> {
     lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let mut backend = Some(Fake { events: events(), clock: Rc::new(Cell::new(NOW)) });
-    let settings =
-        Settings { view, notify: false, language: "fr".into(), theme: lantern_ui_egui::theme::ThemeChoice::Dark, ..Settings::default() };
+    let settings = Settings { view, notify: false, language: "fr".into(), theme: lantern_ui_egui::theme::ThemeChoice::Dark, ..Settings::default() };
     Harness::builder()
         .with_context_setup(lantern_ui_egui::framework::install_headless)
         .with_size(egui::vec2(1180.0, 900.0))

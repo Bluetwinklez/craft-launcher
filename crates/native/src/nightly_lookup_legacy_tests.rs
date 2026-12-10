@@ -130,9 +130,7 @@ fn scan(app: &LanternApp, platform: Platform, budget: &mut Budget<'_>) -> Result
     }
     // Candidate identity errors above stay indeterminate; unlike ordinary selection, missing
     // checksum/descriptor evidence must reach verification instead of silently disappearing.
-    for release in
-        lantern_core::release::ranked_nightly_candidates(&candidates, lantern_core::release::NightlySelection::Canonical)
-    {
+    for release in lantern_core::release::ranked_nightly_candidates(&candidates, lantern_core::release::NightlySelection::Canonical) {
         if let Some(verified) = budget.verify(app, release.clone(), platform, true)? {
             budget.coverage_complete()?;
             return Ok(Some(verified));

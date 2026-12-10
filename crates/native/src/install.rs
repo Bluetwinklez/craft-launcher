@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use lantern_core::Arch;
 use lantern_core::protocol::{CANCELLED, INSTALL_CANCELLED, InstallLocations, JobPhase};
 use lantern_core::release::{self, Asset, Release};
-use lantern_core::{LanternApp, InstallSource, Installed, PackageKind, version};
+use lantern_core::{InstallSource, Installed, LanternApp, PackageKind, version};
 
 use crate::http::{Http, Stop, Transfer};
 use crate::manifest::Record;
@@ -1211,23 +1211,13 @@ pub(crate) fn launch_with_notice(app: &LanternApp, installed: &Installed, paths:
     // or a launcher whose data folder moved.
     let pins = lantern_update::pins::Pins::default_path();
     let env: Vec<(&str, &std::ffi::OsStr)> = pins.iter().map(|p| (lantern_update::pins::PATH_ENV, p.as_os_str())).collect();
-    #[cfg(target_os = "linux")]
-    let mut notice = None;
-    #[cfg(not(target_os = "linux"))]
-    let notice = None;
+    let notice: Option<&'static str> = None;
     match installed.source {
         InstallSource::Flatpak => {
             let mut cmd = process::flatpak_command();
             cmd.arg("run");
             cmd.arg(crate::packages::flatpak_scope(installed.installation.as_deref()));
             cmd.args(process::env_args(&env));
-            #[cfg(target_os = "linux")]
-            match crate::agents::flatpak_agent_args(app) {
-                Ok(agent_args) => {
-                    cmd.args(agent_args);
-                }
-                Err(message) => notice = Some(message),
-            }
             // The id detection found it under, which may be one of the app's older ones.
             cmd.arg(installed.package.clone().unwrap_or_else(|| app.bundle_id()));
             // After the app's id: flags before it would go to `flatpak run` itself.
@@ -1504,7 +1494,7 @@ pub(crate) mod linux {
     use lantern_core::protocol::CANCELLED;
 
     use super::{
-        LanternApp, INSTALLER, InstallSource, Installed, JobPhase, PackageKind, Path, PathBuf, Paths, Record, SHARED_CALL, SYSTEM_BIN_DIRS, Stop,
+        INSTALLER, InstallSource, Installed, JobPhase, LanternApp, PackageKind, Path, PathBuf, Paths, Record, SHARED_CALL, SYSTEM_BIN_DIRS, Stop,
         cancelled, find_in, pkexec, process, run_as_root, swap_into_place, tree, turn,
     };
 
@@ -2091,7 +2081,7 @@ pub mod macos {
 
     use lantern_core::version::Version;
 
-    use super::{LanternApp, InstallSource, Installed, Path, PathBuf, Paths, Release, process, swap_into_place};
+    use super::{InstallSource, Installed, LanternApp, Path, PathBuf, Paths, Release, process, swap_into_place};
 
     const SYSTEM_APPLICATIONS: &str = "/Applications";
 
@@ -2620,8 +2610,8 @@ pub mod windows {
     use lantern_core::protocol::CANCELLED;
 
     use super::{
-        LanternApp, INSTALLER, JobPhase, MsiScope, Path, PathBuf, Stop, cancelled, explain, msi_batch, msi_command, msi_downgrade, msi_folder_argument,
-        msi_log, msi_scope_arguments, msi_session, process, turn,
+        INSTALLER, JobPhase, LanternApp, MsiScope, Path, PathBuf, Stop, cancelled, explain, msi_batch, msi_command, msi_downgrade,
+        msi_folder_argument, msi_log, msi_scope_arguments, msi_session, process, turn,
     };
 
     pub(super) fn msiexec() -> PathBuf {

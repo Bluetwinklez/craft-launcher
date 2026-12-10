@@ -3,8 +3,8 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use lantern_core::{LanternApp, catalog::AppKind};
 use image::{DynamicImage, ImageFormat, ImageReader};
+use lantern_core::{LanternApp, catalog::AppKind};
 
 fn destination(app: &LanternApp) -> Result<PathBuf, String> {
     if app.kind != AppKind::Official || LanternApp::by_id(app.id) != Some(app) {

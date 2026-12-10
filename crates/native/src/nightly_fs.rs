@@ -524,8 +524,7 @@ mod unsupported_platform_tests {
     #[test]
     fn nightly_staging_refuses_on_this_platform() {
         let temp = tempfile::tempdir().unwrap();
-        let paths =
-            crate::paths::Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
+        let paths = crate::paths::Paths::under(&temp.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
         assert_eq!(
             crate::nightly_unix::validate_namespaces(crate::nightly_profile::Adapter::PhotoCraftLinuxV1, &paths).unwrap_err(),
             "No nightly isolation contract is staged for this Unix platform."

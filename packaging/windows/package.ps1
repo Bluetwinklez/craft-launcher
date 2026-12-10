@@ -22,8 +22,7 @@
 #>
 param(
   [ValidateSet('x64', 'x86', 'arm64')] [string] $Arch = 'x64',
-  [switch] $SkipBuild,
-  [string] $CatalogOutputDir
+  [switch] $SkipBuild
 )
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -32,8 +31,6 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Pkg = 'lantern'                    # the .wxs/.wxl/.ico file stem
 $CargoPkg = 'lantern'             # cargo package
 $Stem = 'lantern'                  # binary and release asset stem
-$GatewayPkg = 'lantern-mcp' # cargo package of the shipped craft-ai-mcp gateway
-$GatewayExe = 'craft-ai-mcp.exe'
 $AppName = 'Lantern'              # display name
 
 function Invoke-Native([string] $What, [scriptblock] $Block) {
@@ -72,30 +69,9 @@ if (-not $SkipBuild) {
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:LANTERN_REQUIRE_WINRES = '1'
-  # The launcher and the craft-ai-mcp gateway it ships (Settings › AI agents).
-  # Cargo reports the exact core build-script OUT_DIR, including for a fresh cached build.
-  # Keep compiler diagnostics visible, but select the verified outputs from this build only.
   Invoke-Native "cargo build ($Target)" {
-    cargo build --release --locked -p $CargoPkg -p $GatewayPkg --target $Target --message-format=json-render-diagnostics |
-      ForEach-Object {
-        $message = $_ | ConvertFrom-Json
-        if ($message.reason -eq 'compiler-message') { Write-Host $message.message.rendered }
-        if ($message.reason -eq 'build-script-executed' -and
-            $message.package_id -match '#lantern-core@') {
-          $script:CatalogOutputDir = $message.out_dir
-        }
-      }
+    cargo build --release --locked -p $CargoPkg --target $Target
   }
-} elseif (-not $CatalogOutputDir) {
-  # -SkipBuild is for a previously built binary. Never guess between stale hashed OUT_DIRs.
-  $outputs = @(Get-ChildItem -Directory -Path (Join-Path $TargetDir "$Target\release\build") -Filter 'out' -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.Parent.Name -like 'lantern-core-*' -or $_.Parent.Parent.Name -eq 'lantern-core' } |
-    ForEach-Object { $_.FullName } |
-    Where-Object { Test-Path -LiteralPath (Join-Path $_ 'catalog.toml') })
-  if ($outputs.Count -eq 1) { $CatalogOutputDir = $outputs[0] }
-}
-if (-not $CatalogOutputDir -or -not (Test-Path -LiteralPath (Join-Path $CatalogOutputDir 'catalog.toml'))) {
-  throw 'Missing verified launcher catalog build output. Build the launcher first (LANTERN_CATALOG_DIR supports offline builds), or pass -CatalogOutputDir for the exact prebuilt binary.'
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -114,22 +90,14 @@ $h = Get-PeHeader (Join-Path $Bin $Exe)
 if ($h.Machine -ne $Machine) { throw "$Exe is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
 if ($h.Subsystem -ne 2) { throw "$Exe has PE subsystem $($h.Subsystem), expected 2 (Windows GUI)" }
 Write-Output "ok ${Exe}: $Arch, PE subsystem $($h.Subsystem)"
-# The gateway talks to MCP clients over stdin and stdout, so it stays a console program (3).
-$g = Get-PeHeader (Join-Path $Bin $GatewayExe)
-if ($g.Machine -ne $Machine) { throw "$GatewayExe is for machine 0x$('{0:X}' -f $g.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
-if ($g.Subsystem -ne 3) { throw "$GatewayExe has PE subsystem $($g.Subsystem), expected 3 (console)" }
-Write-Output "ok ${GatewayExe}: $Arch, PE subsystem $($g.Subsystem)"
-
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
 Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-# Dependency font notices are required even without optional craft-fonts.
+# Dependency font notices ship with the program.
 Copy-Item -LiteralPath (Join-Path $Root 'NOTICE') -Destination $Stage
 Copy-Item (Join-Path $Bin $Exe) $Stage
-Copy-Item (Join-Path $Bin $GatewayExe) $Stage
 
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage $Exe)
-& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage $GatewayExe)
 
 # ---- MSI ---------------------------------------------------------------------------------------
 # The setup wizard's art, drawn here (System.Drawing) so the MSI shows Lantern rather than
@@ -145,20 +113,8 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
   $ink = [System.Drawing.ColorTranslator]::FromHtml('#121316')
   $accent = [System.Drawing.ColorTranslator]::FromHtml('#2d81ff')
   $muted = [System.Drawing.Color]::FromArgb(153, 242, 241, 238)
-  $line = [System.Drawing.Color]::FromArgb(38, 242, 241, 238)
-  # Lantern does not offer the bundled suite, so the art shows no app grid: only the mark and name.
-  $apps = @()
-  $mark = [System.Drawing.Image]::FromFile((Join-Path $Root 'assets\app-icon\hicolor\256x256\apps\ai.storyteller.artcraft-launcher.png'))
-  # Reuse the exact build's signature- and digest-verified icons, including offline overrides.
-  # No independent catalog parser or network fetch is needed at packaging time.
-  $icons = @($apps | ForEach-Object {
-    $icon = Join-Path $CatalogOutputDir "app-icons\$_.png"
-    if (-not (Test-Path -LiteralPath $icon -PathType Leaf)) {
-      throw "Missing verified launcher icon $_ in $CatalogOutputDir; rebuild the launcher."
-    }
-    [System.Drawing.Image]::FromFile($icon)
-  })
-  # The site's label face; GDI+ draws a variable font at its default instance (Regular).
+  $mark = [System.Drawing.Image]::FromFile((Join-Path $Root 'assets\app-icon\lantern-256.png'))
+  # The label face; GDI+ draws a variable font at its default instance (Regular).
   $fonts = New-Object System.Drawing.Text.PrivateFontCollection
   $fonts.AddFontFile((Join-Path $Root 'assets\fonts\GeistMono-Variable.ttf'))
   $labelFont = New-Object System.Drawing.Font $fonts.Families[0], 9, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
@@ -186,7 +142,7 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
           $white = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
           $g.DrawString('Lantern', $nameFont, $white, 20, 68)
           $white.Dispose(); $nameFont.Dispose()
-          # "BLUETWINKLEZ" in mono capitals, spaced like the site's labels (0.15 em).
+          # "BLUETWINKLEZ" in mono capitals, spaced as a label (0.15 em).
           $brush = New-Object System.Drawing.SolidBrush $muted
           $x = 22.0
           foreach ($ch in 'BLUETWINKLEZ'.ToCharArray()) {
@@ -194,16 +150,6 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
             $x += $g.MeasureString([string]$ch, $labelFont, 100, [System.Drawing.StringFormat]::GenericTypographic).Width + 1.35
           }
           $brush.Dispose()
-          # The suite apps in four columns of 30 px cells: x=22..142, y=118..268.
-          $pen = New-Object System.Drawing.Pen $line, 1
-          $left = 22; $top = 118; $cell = 30; $columns = 4
-          for ($i = 0; $i -lt $icons.Count; $i++) {
-            $cx = $left + ($i % $columns) * $cell
-            $cy = $top + [math]::Floor($i / $columns) * $cell
-            $g.DrawRectangle($pen, $cx, $cy, $cell, $cell)
-            $g.DrawImage($icons[$i], $cx + 5, $cy + 5, $cell - 10, $cell - 10)
-          }
-          $pen.Dispose()
         }
       } finally { $panel.Dispose(); $stripe.Dispose(); $g.Dispose() }
       $bmp.Save($spec[0], [System.Drawing.Imaging.ImageFormat]::Bmp)
@@ -211,7 +157,6 @@ function New-InstallerArt([string] $BannerOut, [string] $DialogOut) {
     }
   } finally {
     $labelFont.Dispose(); $fonts.Dispose(); $mark.Dispose()
-    $icons | ForEach-Object { $_.Dispose() }
   }
 }
 $Banner = Join-Path $Stage 'installer-banner.bmp'
@@ -241,7 +186,6 @@ $Portable = Join-Path $TargetDir "windows-package\$Stem-$Version-windows-$Arch-p
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage $Exe) $Portable
-Copy-Item (Join-Path $Stage $GatewayExe) $Portable
 foreach ($f in 'README.md', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'ATTRIBUTION.md') {
   $p = Join-Path $Root $f
   if (Test-Path $p) { Copy-Item $p $Portable }

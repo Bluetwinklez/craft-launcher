@@ -1088,10 +1088,9 @@ mod tests {
     fn a_feed_repo_rename_keeps_photocraft_nightlies_out_of_the_ordinary_lookup_and_cache() {
         // benandez's case: the unsigned feed renames storytold/photocraft; the policy follows the app.
         let app = lantern_core::LanternApp::by_id("photocraft").unwrap();
-        let feed = lantern_core::feed::Feed::parse(
-            r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#,
-        )
-        .unwrap();
+        let feed =
+            lantern_core::feed::Feed::parse(r#"{"repo_renames":[{"old_name":"storytold/photocraft","new_name":"storytold/photocraft-studio"}]}"#)
+                .unwrap();
         let renamed = ReleaseQuery::for_app(app, feed.repo_for(app));
         assert_eq!(renamed.repo, "storytold/photocraft-studio");
         let (_temp, source, _) = shared_selection_saved_source(&renamed.repo, "v1.0.0-dev.nightly.1");

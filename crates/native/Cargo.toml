@@ -1,6 +1,6 @@
 [package]
 name = "lantern-native"
-description = "ArtCraft Launcher desktop backend: release lookups, detecting installed Craft Apps, installing and updating them"
+description = "Lantern desktop backend: release lookups, detecting installed apps, installing and updating them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,9 +22,7 @@ test-support = []
 
 [dependencies]
 lantern-core = { workspace = true }
-lantern-flags = { workspace = true }
 lantern-nightly = { workspace = true }
-lantern-ai-agents = { workspace = true }
 lantern-update = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

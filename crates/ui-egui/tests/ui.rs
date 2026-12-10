@@ -7,6 +7,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
 use lantern_core::protocol::{
     Backend, CANCELLED, Capabilities, Command, Event, INSTALL_CANCELLED, JobPhase, LatestRelease, Origin, PausedDownload, Source,
 };
@@ -16,8 +18,6 @@ use lantern_core::test_catalog::SUITE;
 use lantern_core::{Arch, Installed, Os, Platform, version};
 use lantern_ui_egui::settings::ViewMode;
 use lantern_ui_egui::{Host, LauncherUi, Settings};
-use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
 
 const NOW: i64 = 1_791_500_000;
 
@@ -150,11 +150,7 @@ impl Host for NoHost {}
 /// A harness that has the launcher's fonts, theme and image loaders before its first pass, and
 /// never paints a synthetic cursor into saved images.
 fn test_harness_builder<State>(theme: egui::Theme) -> egui_kittest::HarnessBuilder<State> {
-    let choice = if theme == egui::Theme::Dark {
-        lantern_ui_egui::theme::ThemeChoice::Dark
-    } else {
-        lantern_ui_egui::theme::ThemeChoice::Light
-    };
+    let choice = if theme == egui::Theme::Dark { lantern_ui_egui::theme::ThemeChoice::Dark } else { lantern_ui_egui::theme::ThemeChoice::Light };
     egui_kittest::HarnessBuilder::default()
         // 0.37 defaults: strict accessible names and a panic on a missing glyph. Neither is
         // relaxed here; fixed controls are painter-drawn and dynamic notes/feed text uses the
@@ -314,11 +310,8 @@ fn harness_full(
                 && let Some(b) = backend.take()
             {
                 let mut s = settings.clone();
-                s.theme = if theme == egui::Theme::Dark {
-                    lantern_ui_egui::theme::ThemeChoice::Dark
-                } else {
-                    lantern_ui_egui::theme::ThemeChoice::Light
-                };
+                s.theme =
+                    if theme == egui::Theme::Dark { lantern_ui_egui::theme::ThemeChoice::Dark } else { lantern_ui_egui::theme::ThemeChoice::Light };
                 *state = Some(LauncherUi::new(ui.ctx(), b, s));
             }
             if let Some(l) = state.as_mut() {
@@ -2469,8 +2462,7 @@ fn search_popup_drawer_keeps_catalog_navigation_until_closed() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> =
-            SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
+        let apps: Vec<_> = SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
         let (outside, inside) = apps
             .iter()
             .zip(apps.iter().cycle().skip(1))
@@ -2515,8 +2507,7 @@ fn search_popup_drawer_keeps_neighbours_after_hiding_its_app() {
         let all = ui.visible_ids_for_test();
         ui.settings.filter = lantern_ui_egui::settings::Filter::Installed;
         let visible = ui.visible_ids_for_test();
-        let apps: Vec<_> =
-            SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
+        let apps: Vec<_> = SUITE.iter().filter(|app| all.contains(&app.id) && lantern_core::test_catalog::details(app.id).is_some()).collect();
         apps.iter()
             .zip(apps.iter().cycle().skip(1))
             .find(|(a, b)| !visible.contains(&a.id) && visible.contains(&b.id))
@@ -4752,12 +4743,7 @@ fn selected_version_action_previews_its_checked_download_plan() {
     for view in [ViewMode::Grid, ViewMode::Table] {
         let (mut h, _) = harness(view, egui::Theme::Dark, true);
         h.run_steps(4);
-        h.state_mut()
-            .as_mut()
-            .unwrap()
-            .settings
-            .versions
-            .insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
+        h.state_mut().as_mut().unwrap().settings.versions.insert("photocraft".into(), lantern_core::protocol::VersionTrack::Pinned("v0.5.0".into()));
         // Keep PhotoCraft's action visible in either view.
         h.get_by_role(egui::accesskit::Role::TextInput).click();
         h.get_by_role(egui::accesskit::Role::TextInput).type_text("PhotoCraft");
@@ -5325,167 +5311,13 @@ fn launcher_version_padlock_confirms_and_returns_to_settings() {
     assert!(sent.borrow().iter().any(|c| matches!(c, Command::Configure(options) if options.launcher_version == VersionTrack::Stable)));
 }
 
-/// Settings › AI agents: the switch, and Add / Remove per MCP client, each sending one command.
-#[test]
-fn ai_agents_switch_and_client_buttons_send_their_commands() {
-    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
-    let client = |client, name: &str, installed, added| McpClientState { client, name: name.into(), installed, added, restartable: false };
-    let mut evs = events();
-    evs.push(Event::Mcp {
-        agents: McpAgents {
-            flag_on: true,
-            gateway_found: true,
-            enabled: true,
-            apps: 3,
-            clients: vec![
-                client(McpClient::ClaudeDesktop, "Claude Desktop", true, false),
-                client(McpClient::Cursor, "Cursor", true, true),
-                client(McpClient::LmStudio, "LM Studio", false, false),
-            ],
-            gateway: Some("C:/gw/craft-ai-mcp.exe".into()),
-        },
-    });
-    let (mut h, sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    h.run_steps(6);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    h.get_by_label("Apps agents can reach: 3").scroll_to_me();
-    h.run_steps(6);
-    snapshot(&mut h, "settings-ai-agents");
-    // Other clients: the configuration in each format, copied with a note saying so.
-    for label in ["Copy JSON", "Copy for VS Code", "Copy for Codex (TOML)"] {
-        h.get_by_label(label).scroll_to_me();
-        h.run_steps(8);
-        h.get_by_label(label).click();
-        h.run_steps(3);
-        assert!(h.query_all_by_label("Configuration copied.").next().is_some(), "{label}");
-    }
-    // The font sources' "Add" button comes last in the tree: it sits in the other column.
-    h.get_all_by_label("Add").next().expect("client Add button").click();
-    h.run_steps(3);
-    h.get_by_label("Remove").click();
-    h.run_steps(3);
-    h.get_by_label("Let AI agents use Craft apps").click();
-    h.run_steps(2);
-    let sent = sent.borrow();
-    assert!(sent.iter().any(|c| matches!(c, Command::McpSetClient { client: McpClient::ClaudeDesktop, added: true })));
-    assert!(sent.iter().any(|c| matches!(c, Command::McpSetClient { client: McpClient::Cursor, added: false })));
-    assert!(sent.iter().any(|c| matches!(c, Command::McpSetAgents { enabled: false })));
-    assert!(
-        !sent.iter().any(|c| matches!(c, Command::McpSetClient { client: McpClient::LmStudio, .. })),
-        "a client that isn't installed has no button"
-    );
-}
-
-/// Adding Claude Desktop says why it must restart and offers to do it; the button sends the
-/// restart and goes away. Clients the launcher can't restart get no such offer.
-#[test]
-fn ai_agents_offer_to_restart_a_client_right_after_adding_it() {
-    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
-    let agents = |added| McpAgents {
-        flag_on: true,
-        gateway_found: true,
-        enabled: true,
-        apps: 3,
-        clients: vec![
-            McpClientState { client: McpClient::ClaudeDesktop, name: "Claude Desktop".into(), installed: true, added, restartable: true },
-            McpClientState { client: McpClient::ClaudeCode, name: "Claude Code".into(), installed: true, added, restartable: false },
-        ],
-        gateway: Some("C:/gw/craft-ai-mcp.exe".into()),
-    };
-    let machine = Machine { more: vec![Event::Mcp { agents: agents(false) }], ..Default::default() };
-    let (mut h, sent, queue) = versions_harness(machine, None, vec![]);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    h.get_by_label("Quick install").scroll_to_me();
-    h.run_steps(4);
-    assert!(h.query_by_label("Restart Claude Desktop").is_none(), "nothing to restart before adding");
-    // The font sources' "Add" button comes last in the tree: it sits in the other column.
-    let adds: Vec<_> = h.get_all_by_label("Add").collect();
-    adds[0].click();
-    adds[1].click();
-    h.run_steps(2);
-    queue.borrow_mut().push(Event::Mcp { agents: agents(true) });
-    h.run_steps(4);
-    h.get_by_label_contains("loads its MCP servers only when it starts");
-    assert!(h.query_by_label("Restart Claude Code").is_none(), "the launcher can't restart Claude Code");
-    h.get_by_label("Restart Claude Desktop").click();
-    h.run_steps(4);
-    assert!(sent.borrow().iter().any(|c| matches!(c, Command::McpRestartClient { client: McpClient::ClaudeDesktop })));
-    assert!(h.query_by_label("Restart Claude Desktop").is_none(), "offered once");
-    assert!(h.query_all_by_label("Restarting Claude Desktop…").next().is_some(), "a note says it is happening");
-}
-
-/// Without the gateway beside the launcher, Settings says so and offers no switch.
-#[test]
-fn ai_agents_without_the_gateway_offer_no_switch() {
-    let mut evs = events();
-    evs.push(Event::Mcp { agents: lantern_core::protocol::McpAgents { flag_on: true, ..Default::default() } });
-    let (mut h, _sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    h.run_steps(6);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    h.get_by_label("The Craft gateway (craft-ai-mcp) is not installed beside the launcher.");
-    assert!(h.query_by_label("Let AI agents use Craft apps").is_none());
-}
-
-/// When the gateway went away while agents were on, they can still be turned off and the entries
-/// removed; only adding is gone.
-#[test]
-fn ai_agents_left_on_without_the_gateway_can_still_be_turned_off() {
-    use lantern_core::protocol::{McpAgents, McpClient, McpClientState};
-    let client = |client, name: &str, added| McpClientState { client, name: name.into(), installed: true, added, restartable: false };
-    let mut evs = events();
-    evs.push(Event::Mcp {
-        agents: McpAgents {
-            flag_on: true,
-            gateway_found: false,
-            enabled: true,
-            apps: 2,
-            clients: vec![client(McpClient::ClaudeDesktop, "Claude Desktop", false), client(McpClient::Cursor, "Cursor", true)],
-            gateway: None,
-        },
-    });
-    let (mut h, sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    h.run_steps(6);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    h.get_by_label("Apps agents can reach: 2").scroll_to_me();
-    h.run_steps(6);
-    // Only the font sources' "Add" remains.
-    assert_eq!(h.query_all_by_label("Add").count(), 1, "nothing to add without the gateway");
-    h.get_by_label("Remove").click();
-    h.run_steps(3);
-    h.get_by_label("Let AI agents use Craft apps").click();
-    h.run_steps(3);
-    let sent = sent.borrow();
-    assert!(sent.iter().any(|c| matches!(c, Command::McpSetClient { client: McpClient::Cursor, added: false })));
-    assert!(sent.iter().any(|c| matches!(c, Command::McpSetAgents { enabled: false })));
-}
-
-/// With the `AI-MCP` flag off, Settings shows nothing about agents, and nothing to switch flags:
-/// they are set in `ArtCraft/flags.toml` or `CRAFT_FLAGS` only.
-#[test]
-fn ai_agents_stay_hidden_until_their_flag_is_on() {
-    use lantern_core::protocol::McpAgents;
-    let mut evs = events();
-    evs.push(Event::Mcp { agents: McpAgents { flag_on: false, gateway_found: true, enabled: true, apps: 3, clients: vec![], gateway: None } });
-    let (mut h, _sent) = harness_with(evs, ViewMode::Grid, egui::Theme::Dark, true, 1.0);
-    h.run_steps(6);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    assert!(h.query_by_label("Let AI agents use Craft apps").is_none(), "no agents box without the flag");
-    assert!(h.query_by_label("Experimental features").is_none(), "flags have no switches in Settings");
-    assert!(h.query_by_label("AI agents (MCP)").is_none());
-}
-
 #[test]
 /// The header holds the Settings gear, the announcements bell and the Stable/Pre-Release switch
 /// side by side at a wide width, a narrow one and one that needs the compact logo, in both
 /// themes, without overlap or clipping.
 fn header_fits_the_gear_the_bell_and_the_pre_release_switch() {
-    use lantern_core::notices::Notice;
     use egui_kittest::kittest::Queryable;
+    use lantern_core::notices::Notice;
     for theme in [egui::Theme::Light, egui::Theme::Dark] {
         // 440 is narrow enough that the wordmark gives way to the compact upstream mark.
         for width in [1180.0_f32, 560.0, 440.0] {

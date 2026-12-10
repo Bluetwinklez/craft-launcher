@@ -3,8 +3,8 @@
 //!
 //! Invariants: nothing is drawn that has no content; dates come from `views::date_text`.
 
-use lantern_core::status::AppStatus;
 use egui::{Color32, FontId, Ui};
+use lantern_core::status::AppStatus;
 
 use crate::i18n::fmt;
 use crate::model::AppEntry;
@@ -65,7 +65,7 @@ pub(crate) fn blurb(ui: &mut Ui, text: &str, color: Color32, rows: usize) {
 #[cfg(test)]
 mod tests {
     use lantern_core::protocol::LatestRelease;
-    use lantern_core::{LanternApp, InstallSource, Installed, Release, version};
+    use lantern_core::{InstallSource, Installed, LanternApp, Release, version};
 
     use super::*;
 

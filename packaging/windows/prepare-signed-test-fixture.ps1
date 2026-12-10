@@ -37,7 +37,7 @@ function Receive-PinnedArchive($Pin, [string] $OutputPath) {
   $client = [Net.Http.HttpClient]::new(); $cancel = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(5))
   $response = $null; $stream = $null
   try {
-    $client.DefaultRequestHeaders.UserAgent.ParseAdd('ArtCraft-Launcher-CI/1')
+    $client.DefaultRequestHeaders.UserAgent.ParseAdd('Lantern-CI/1')
     $response = $client.GetAsync($uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cancel.Token).GetAwaiter().GetResult()
     if ($response.StatusCode -ne [Net.HttpStatusCode]::OK -or $response.RequestMessage.RequestUri.Scheme -cne 'https') {
       throw 'The official fixture download did not return a complete HTTPS response.'
@@ -89,7 +89,7 @@ function New-PinnedSignedFixture([string] $OutputDirectory) {
   $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
   $manifest = Join-Path $root 'crates/native/tests/fixtures/windows-signed-reference.json'
   $pin = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
-  if ($pin.schema -cne 'craft-test-fixture/v1') { throw 'Unsupported external fixture manifest.' }
+  if ($pin.schema -cne 'lantern-test-fixture/v1') { throw 'Unsupported external fixture manifest.' }
   $destination = [IO.Path]::GetFullPath($OutputDirectory)
   if (Test-Path -LiteralPath $destination) { throw 'Fixture destination already exists; no existing data was changed.' }
   $stage = "$destination.partial-$([Guid]::NewGuid().ToString('N'))"
@@ -111,7 +111,7 @@ function New-PinnedSignedFixture([string] $OutputDirectory) {
 if ($MyInvocation.InvocationName -ne '.') {
   if (-not $Destination) {
     if (-not $env:RUNNER_TEMP) { throw 'RUNNER_TEMP or an explicit destination is required.' }
-    $Destination = Join-Path $env:RUNNER_TEMP 'craft-launcher-signed-fixture'
+    $Destination = Join-Path $env:RUNNER_TEMP 'lantern-signed-fixture'
   }
   New-PinnedSignedFixture $Destination
 }

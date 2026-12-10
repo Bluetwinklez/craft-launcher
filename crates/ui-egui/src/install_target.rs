@@ -10,7 +10,7 @@
 
 use lantern_core::platform::{parse_asset_name, pick_asset};
 use lantern_core::protocol::LatestRelease;
-use lantern_core::{Arch, Asset, LanternApp, InstallSource, Installed, Os, PackageKind, Release};
+use lantern_core::{Arch, Asset, InstallSource, Installed, LanternApp, Os, PackageKind, Release};
 
 use crate::app::{Host, LauncherUi};
 use crate::model::AppEntry;

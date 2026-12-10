@@ -1,7 +1,7 @@
 //! Verified nightly discovery and the sole source-owned per-target admission token.
 //! A raw release or descriptor cannot construct this token or redirect the stable installer.
 
-use lantern_core::{Asset, LanternApp, InstallSource, Installed, Os, PackageKind, Platform, Release};
+use lantern_core::{Asset, InstallSource, Installed, LanternApp, Os, PackageKind, Platform, Release};
 
 use crate::http::Http;
 use crate::manifest::Record;
@@ -144,9 +144,7 @@ pub(crate) fn verify(app: &LanternApp, mut release: Release, http: &Http, platfo
         return Err("This nightly has no bounded, checksum-verifiable isolation descriptor.".into());
     }
     let expected = format!("https://github.com/{}/releases/download/{}/NIGHTLY.json", app.repo, release.tag);
-    if descriptor.url != expected
-        || !lantern_core::release::download_url_under(&descriptor.url, &lantern_core::release::download_prefix(app.repo))
-    {
+    if descriptor.url != expected || !lantern_core::release::download_url_under(&descriptor.url, &lantern_core::release::download_prefix(app.repo)) {
         return Err("The nightly descriptor is outside the selected catalog release.".into());
     }
     let body = http.get_bytes(&descriptor.url, MAX_MANIFEST_BYTES)?.ok_or("The nightly descriptor is not published.")?;

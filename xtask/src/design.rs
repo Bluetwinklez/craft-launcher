@@ -34,9 +34,7 @@ fn binary() -> Result<PathBuf, String> {
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .find_map(|message| {
-            (message.pointer("/target/name")?.as_str()? == "lantern")
-                .then(|| message.get("executable")?.as_str().map(PathBuf::from))
-                .flatten()
+            (message.pointer("/target/name")?.as_str()? == "lantern").then(|| message.get("executable")?.as_str().map(PathBuf::from)).flatten()
         })
         .ok_or_else(|| "Cargo did not report the launcher executable".into())
 }

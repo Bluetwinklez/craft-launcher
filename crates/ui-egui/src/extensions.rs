@@ -1,7 +1,7 @@
 //! Read-only project discovery. All platform-specific transport belongs to the backend.
+use egui::Ui;
 use lantern_core::extensions::{CatalogPage, CatalogReply, Listing, MARKETPLACE};
 use lantern_core::protocol::Backend;
-use egui::Ui;
 
 use crate::i18n::fmt;
 use crate::theme::Tokens;
@@ -586,9 +586,9 @@ impl Extensions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui_kittest::kittest::Queryable;
     use lantern_core::extensions::{Listing, Publisher};
     use lantern_core::protocol::{Capabilities, Command, Event};
-    use egui_kittest::kittest::Queryable;
 
     struct NoBackend;
     impl Backend for NoBackend {

@@ -7,10 +7,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-pub mod agents;
 pub mod backend;
-#[cfg(any(windows, test))]
-mod claude_desktop;
 pub mod desktop_entry;
 pub mod detect;
 pub mod downloads;

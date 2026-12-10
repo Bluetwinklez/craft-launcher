@@ -18,8 +18,7 @@
     "gridcraft",
     "texturecraft",
     "materialcraft",
-    "craft-anything",
-    "artcraft-launcher"
+    "craft-anything"
   ],
   "runtime_tint": false,
   "assets": {
@@ -128,7 +127,7 @@
       ],
       "background_original": "#e8573f",
       "background_deep": "#582d26",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "filmcraft": {
       "output": "filmcraft.png",
@@ -179,7 +178,7 @@
       ],
       "background_original": "#8b5cf6",
       "background_deep": "#3e305d",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "lightcraft": {
       "output": "lightcraft.png",
@@ -225,7 +224,7 @@
       ],
       "background_original": "#f2a516",
       "background_deep": "#5c451b",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "pdfcraft": {
       "output": "pdfcraft.png",
@@ -271,7 +270,7 @@
       ],
       "background_original": "#b70228",
       "background_deep": "#46101b",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "effectcraft": {
       "output": "effectcraft.png",
@@ -322,7 +321,7 @@
       ],
       "background_original": "#e0368f",
       "background_deep": "#55233d",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "anicraft": {
       "output": "anicraft.png",
@@ -378,7 +377,7 @@
       ],
       "background_original": "#dac604",
       "background_deep": "#534d13",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "designcraft": {
       "output": "designcraft.png",
@@ -424,7 +423,7 @@
       ],
       "background_original": "#7bb51c",
       "background_deep": "#344517",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "figcraft": {
       "output": "figcraft.png",
@@ -465,7 +464,7 @@
       ],
       "background_original": "#02da96",
       "background_deep": "#13533f",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "soundcraft": {
       "output": "soundcraft.png",
@@ -511,7 +510,7 @@
       ],
       "background_original": "#14a9c4",
       "background_deep": "#16424a",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "wordcraft": {
       "output": "wordcraft.png",
@@ -552,7 +551,7 @@
       ],
       "background_original": "#3B5BDB",
       "background_deep": "#242d53",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "deckcraft": {
       "output": "deckcraft.png",
@@ -593,7 +592,7 @@
       ],
       "background_original": "#f26b1d",
       "background_deep": "#5c341d",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "cadcraft": {
       "output": "cadcraft.png",
@@ -680,7 +679,7 @@
       ],
       "background_original": "#1f9d55",
       "background_deep": "#163c26",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "texturecraft": {
       "output": "texturecraft.png",
@@ -726,7 +725,7 @@
       ],
       "background_original": "#c2672b",
       "background_deep": "#4a2f1d",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "materialcraft": {
       "output": "materialcraft.png",
@@ -772,7 +771,7 @@
       ],
       "background_original": "#178a9c",
       "background_deep": "#14363b",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     },
     "craft-anything": {
       "output": "craft-anything.png",
@@ -818,53 +817,7 @@
       ],
       "background_original": "#4e7bfb",
       "background_deep": "#2c395f",
-      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation \u00d7 0.78 and value \u00d7 0.38, with approved Light/Design overrides."
-    },
-    "artcraft-launcher": {
-      "output": "artcraft-launcher.png",
-      "output_sha256": "9f3dba0f4418398bf9a32f6c4bc7ba9a7b668054ddfbcdc5f1acdaeed5c6b8c5",
-      "repository": "storytold/craft-launcher",
-      "source_head": "74f265a34961c7c9fa8ae45dbaf5553e8b7da6df",
-      "sources": [
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/assets/app-icon/artcraft-launcher.svg",
-          "snapshot": "kits-work/inputs/launcher/artcraft-launcher.svg",
-          "sha256": "f87af81b6fa411da8820eed2bfdcc54c0ee9cd453b4e868c64f56c69db142d0e"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/assets/app-icon/artcraft-launcher-1024.png",
-          "snapshot": "kits-work/inputs/launcher/artcraft-launcher-1024.png",
-          "sha256": "4c6e156d7a80383c8a066b6fc8611c97669bf9408997376a6bff9aee399e0278"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/assets/app-icon/LICENSE.txt",
-          "snapshot": "kits-work/inputs/launcher/LICENSE.txt",
-          "sha256": "b386df1f201699fdf980d8cf4b4e4e704a56fe59967337205fb72d617055a6dd"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/assets/app-icon/README.md",
-          "snapshot": "kits-work/inputs/launcher/README.md",
-          "sha256": "79a2b3c7a2324aba189ddc81d497e25bcf4a6d9cde6079d98cfafd914c392302"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/ATTRIBUTION.md",
-          "snapshot": "kits-work/inputs/launcher/ATTRIBUTION.md",
-          "sha256": "aefdf15fe1de0f41190a615cc1725f734f335b9c59e68f3532a08e1de09988ba"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/packaging/icons.sh",
-          "snapshot": "kits-work/inputs/launcher/icons.sh",
-          "sha256": "98afec2f70c0ed44431cb55c869514518894c39d55a76d66c1766f5b9a52d620"
-        },
-        {
-          "path": "/home/codex/Artcraft/repos/craft-launcher/docs/brand/LICENSE-brand.txt",
-          "snapshot": "kits-work/inputs/launcher/LICENSE-brand.txt",
-          "sha256": "f30eefd1d7c2c950c89b8e426febd33b5b08908dc5090fd75e45ad993977a691"
-        }
-      ],
-      "background_original": null,
-      "background_deep": "#1c243c",
-      "transform": "Reuse approved R9 deep vector: navy rounded backplate behind unchanged blue A path. No badge."
+      "transform": "Only the first background rect fill changes; all foreground element bytes and accent colors remain unchanged. HSV saturation × 0.78 and value × 0.38, with approved Light/Design overrides."
     }
   }
 }

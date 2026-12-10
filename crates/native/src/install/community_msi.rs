@@ -90,7 +90,13 @@ fn compare(observed: &Observed, app: &LanternApp, identity: &CommunityInstall, v
     Ok(())
 }
 
-pub(super) fn check(path: &Path, sha256: &str, app: &LanternApp, identity: &CommunityInstall, version: &str) -> Result<super::msi_batch::Held, String> {
+pub(super) fn check(
+    path: &Path,
+    sha256: &str,
+    app: &LanternApp,
+    identity: &CommunityInstall,
+    version: &str,
+) -> Result<super::msi_batch::Held, String> {
     let path = super::msi_path(path)?;
     let held = super::msi_batch::hold(&path, sha256)?;
     let observed = powershell(READ_PACKAGE, "LANTERN_CHECK_MSI", path.as_os_str())?;

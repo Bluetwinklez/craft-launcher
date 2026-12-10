@@ -168,9 +168,7 @@ pub(crate) fn for_app(app: &LanternApp, platform: Platform) -> Result<Adapter, S
 fn for_catalog_entry(app: &LanternApp, platform: Platform, entry: Option<&LanternApp>) -> Result<Adapter, String> {
     let catalog = entry
         .filter(|entry| {
-            app.kind == lantern_core::catalog::AppKind::Official
-                && entry.kind == lantern_core::catalog::AppKind::Official
-                && app.repo == entry.repo
+            app.kind == lantern_core::catalog::AppKind::Official && entry.kind == lantern_core::catalog::AppKind::Official && app.repo == entry.repo
         })
         .ok_or_else(|| "No separate nightly profile is known for this app and platform.".to_string())?;
     if !matches!(
@@ -495,8 +493,7 @@ impl Adapter {
     pub(crate) fn validate_record(self, paths: &Paths, record: &crate::manifest::Record) -> Result<(), String> {
         validate_paths(paths)?;
         if !self.supports_kind(record.kind)
-            || !lantern_core::version::parse(&record.version)
-                .is_some_and(|version| version.pre.as_str().split('.').next() == Some("nightly"))
+            || !lantern_core::version::parse(&record.version).is_some_and(|version| version.pre.as_str().split('.').next() == Some("nightly"))
         {
             return Err("The saved copy is not a valid nightly installation.".into());
         }

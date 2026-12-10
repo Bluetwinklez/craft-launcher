@@ -3,10 +3,10 @@ use lantern_font_store::preview::{Instance, PreviewKey, Previews, Subset};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, mpsc};
 
+use egui::{FontFamily, RichText, Ui};
 use lantern_font_manager::Catalog;
 use lantern_font_manager::index::Index;
 use lantern_font_manager::store::Installer;
-use egui::{FontFamily, RichText, Ui};
 use serde::Deserialize;
 
 use crate::settings::FontSettings;
