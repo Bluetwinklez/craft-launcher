@@ -504,7 +504,8 @@ mod tests {
         assert!(installs_from(&install, &release(MSI), windows(Arch::X64)));
         assert!(!installs_from(&install, &release(MSI), windows(Arch::Arm64)));
         assert!(!installs_from(&install, &release("lantern-1.0.42-windows-x64-portable.zip"), windows(Arch::X64)));
-        assert!(!installs_from(&install, &release("lantern-1.0.42-windows-x64.msi"), windows(Arch::X64)));
+        let other = format!("{}-1.0.42-windows-x64.msi", lantern_update::suite::LAUNCHER.id);
+        assert!(!installs_from(&install, &release(&other), windows(Arch::X64)));
     }
 
     #[test]

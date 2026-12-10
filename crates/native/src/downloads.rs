@@ -335,7 +335,9 @@ mod tests {
         let queue = Downloads::new();
         queue.set_order(vec!["wordshelf".into(), "photoshelf".into()]);
         let apps = ["figshelf", "wordshelf", "deckshelf", "photoshelf"];
-        assert_eq!(finishing_order(&queue, &apps, || {}), ["wordshelf", "photoshelf", "deckshelf", "figshelf"]);
+        let mut rest = ["figshelf", "deckshelf"];
+        rest.sort_by_key(|app| SUITE.iter().position(|a| a.id == *app));
+        assert_eq!(finishing_order(&queue, &apps, || {}), ["wordshelf", "photoshelf", rest[0], rest[1]]);
     }
 
     /// Sending a new screen order changes who goes next among the waiting downloads.

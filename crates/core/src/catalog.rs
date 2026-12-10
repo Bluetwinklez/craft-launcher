@@ -186,5 +186,16 @@ pub fn app_icon_png(id: &str) -> Option<&'static [u8]> {
     if let Some(icon) = crate::hosted_catalog::icon(id) {
         return Some(icon);
     }
-    bundled_app_icon_png(id)
+    bundled_app_icon_png(id).or_else(|| fixture_icon(id))
+}
+
+#[cfg(not(any(test, feature = "test-support")))]
+fn fixture_icon(_: &str) -> Option<&'static [u8]> {
+    None
+}
+
+/// The fixture apps have no artwork of their own; they borrow one of the bundled icons.
+#[cfg(any(test, feature = "test-support"))]
+fn fixture_icon(id: &str) -> Option<&'static [u8]> {
+    crate::test_catalog::app(id).and_then(|_| bundled_app_icon_png("noesis"))
 }
