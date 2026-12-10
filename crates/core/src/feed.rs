@@ -1021,7 +1021,8 @@ sha256 = "{HASH}"
         assert_ne!(FEED_URL, crate::hosted_catalog::CATALOG_URL);
         let fixture = Feed::parse_signed_catalog(FIXTURE_FEED_TOML, FIXTURE_FEED_SIG).expect("the fixture verifies with the pinned key");
         assert!(fixture.apps.is_empty());
-        assert!(fixture.last_fetched.is_some_and(|t| t < NOW - MAX_AGE), "the signed fixture is long expired");
+        let now = jiff::Timestamp::now().as_second();
+        assert!(fixture.last_fetched.is_some_and(|t| t < now - MAX_AGE), "the signed fixture is long expired");
     }
 
     #[test]
