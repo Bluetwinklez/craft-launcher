@@ -220,9 +220,8 @@ impl Settings {
         if !matches!(self.filter, Filter::All | Filter::Hidden) {
             self.filter = Filter::All;
         }
-        self.versions.retain(|id, track| {
-            lantern_core::LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track))
-        });
+        self.versions
+            .retain(|id, track| lantern_core::LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track)));
         if !lantern_core::release::ordinary_track_allowed(&lantern_core::catalog::LAUNCHER, &self.launcher_version) {
             self.launcher_version = lantern_core::protocol::VersionTrack::Stable;
         }

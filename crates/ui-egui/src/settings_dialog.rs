@@ -1,10 +1,8 @@
 //! The Settings dialog: a large card in the shape of the app page (see `sheet.rs`), with the
 //! groups of settings in boxes, two columns once the window is wide enough.
 
-use lantern_core::mcp_config::{McpConfigFormat, mcp_config};
-use lantern_core::protocol::{Command, McpClientState};
-use lantern_core::{Os, PackageKind};
 use egui::{RichText, Ui, vec2};
+use lantern_core::{Os, PackageKind};
 
 use crate::app::{Host, LauncherUi};
 use crate::i18n::fmt;
@@ -20,7 +18,6 @@ pub(crate) enum Category {
     Updates,
     Appearance,
     Storage,
-    Agents,
     Fonts,
     Extensions,
     Advanced,
@@ -33,7 +30,6 @@ impl Category {
             Self::Updates => tl!("Updates"),
             Self::Appearance => tl!("Appearance"),
             Self::Storage => tl!("Storage"),
-            Self::Agents => tl!("AI agents"),
             Self::Fonts => tl!("Fonts"),
             Self::Extensions => tl!("Extensions"),
             Self::Advanced => tl!("Advanced"),
@@ -181,14 +177,13 @@ impl LauncherUi {
                 ui.set_width(sidebar);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let suite = !lantern_core::hosted_catalog::suite_hidden();
-                // Fonts, extensions, AI agents and Developer Builds (Advanced) belong to the suite.
-                if !suite && matches!(self.settings_category, Agents | Fonts | Extensions | Advanced) {
+                // Fonts, extensions and Developer Builds (Advanced) belong to the suite.
+                if !suite && matches!(self.settings_category, Fonts | Extensions | Advanced) {
                     self.settings_category = General;
                 }
-                for section in [General, Updates, Appearance, Storage, Agents, Fonts, Extensions, Advanced] {
-                    if (!suite && matches!(section, Agents | Fonts | Extensions | Advanced))
-                        || (section == Agents && !self.mcp_agents.flag_on)
-                        || (matches!(section, Storage | Agents | Fonts | Advanced) && !self.caps.manage_apps)
+                for section in [General, Updates, Appearance, Storage, Fonts, Extensions, Advanced] {
+                    if (!suite && matches!(section, Fonts | Extensions | Advanced))
+                        || (matches!(section, Storage | Fonts | Advanced) && !self.caps.manage_apps)
                     {
                         continue;
                     }
@@ -244,7 +239,6 @@ impl LauncherUi {
                             }
                         }
                         Storage => self.settings_install(ui, host),
-                        Agents => self.settings_agents(ui),
                         Fonts => {
                             #[cfg(not(target_arch = "wasm32"))]
                             self.settings_fonts(ui);
@@ -265,8 +259,7 @@ impl LauncherUi {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if self.settings_category == Appearance {
                         context_card(ui, tl!("Preview"), 329.0, |ui| {
-                            let sample = lantern_core::LanternApp::by_id("photocraft")
-                                .or_else(|| lantern_core::hosted_catalog::apps().first());
+                            let sample = lantern_core::LanternApp::by_id("photocraft").or_else(|| lantern_core::hosted_catalog::apps().first());
                             if let Some(app) = sample {
                                 let t = Tokens::get(ui.ctx());
                                 let icon_size = match self.settings.icon_size {
@@ -309,20 +302,6 @@ impl LauncherUi {
                                 });
                             }
                         });
-                    }
-                    if self.settings_category == Agents {
-                        context_card(ui, tl!("Copy JSON"), 401.0, |ui| {
-                            if let Some(gateway) = self.mcp_agents.gateway.as_deref() {
-                                let snippet = mcp_config(McpConfigFormat::Json, gateway);
-                                ui.add(egui::Label::new(RichText::new(&snippet).small()).wrap());
-                                if widgets::button(ui, tl!("Copy JSON"), Kind::Secondary, ui.available_width()).clicked() {
-                                    ui.ctx().copy_text(snippet);
-                                }
-                            }
-                            ui.separator();
-                            ui.label(tl!("Apps agents can reach: {count}").replace("{count}", &self.mcp_agents.apps.to_string()));
-                        });
-                        return;
                     }
                     if self.settings_category == Appearance && !lantern_core::hosted_catalog::suite_hidden() {
                         context_card(ui, "ThemeCraft", 272.0, |ui| {
@@ -380,7 +359,6 @@ impl LauncherUi {
                 this.settings_appearance(ui);
                 if !lantern_core::hosted_catalog::suite_hidden() {
                     this.settings_nightly(ui);
-                    this.settings_agents(ui);
                 }
             },
             |ui| {
@@ -799,147 +777,5 @@ impl LauncherUi {
             self.apply_text_scale(ui.ctx());
         }
         self.settings.theme = theme_choice;
-    }
-
-    /// AI agents: one switch that lets MCP clients reach every installed suite app through the
-    /// `craft-ai-mcp` gateway (it is the person's consent: off, no agent reaches any app), then
-    /// quick install (Add/Remove per MCP client found here) and the configuration to copy for any
-    /// other client.
-    fn settings_agents(&mut self, ui: &mut Ui) {
-        // Behind the `AI-MCP` feature flag, set in `ArtCraft/flags.toml` or `CRAFT_FLAGS` only.
-        if !self.caps.manage_apps || !self.mcp_agents.flag_on {
-            return;
-        }
-        let t = Tokens::get(ui.ctx());
-        let agents = self.mcp_agents.clone();
-        sheet::panel(ui, tl!("AI agents"), |ui| {
-            if !agents.gateway_found {
-                ui.label(RichText::new(tl!("The Craft gateway (craft-ai-mcp) is not installed beside the launcher.")).size(12.0).color(t.muted));
-            }
-            if !agents.gateway_found && !agents.enabled {
-                return;
-            }
-            let mut on = agents.enabled;
-            if ui.checkbox(&mut on, tl!("Let AI agents use Craft apps")).changed() {
-                self.act_command(Command::McpSetAgents { enabled: on });
-            }
-            note(
-                ui,
-                tl!(
-                    "While this is on, AI apps that use MCP, such as Claude, Cursor or LM Studio, can work with every installed Craft app through one entry. While it is off, no agent can reach them, and the entries added here are removed."
-                ),
-            );
-        });
-        if !agents.enabled {
-            return;
-        }
-        sheet::panel(ui, tl!("Quick install"), |ui| {
-            note(ui, tl!("Adds the Craft apps to that client. Restart the client afterwards."));
-            ui.add_space(4.0);
-            for c in &agents.clients {
-                self.draw_client_row(ui, &t, c, agents.gateway_found);
-            }
-            if let Some(gateway) = agents.gateway.as_deref() {
-                ui.add_space(10.0);
-                ui.label(RichText::new(tl!("Other clients")).strong());
-                note(ui, tl!("Copy the configuration and paste it into the client's MCP settings."));
-                ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| {
-                    for format in McpConfigFormat::ALL {
-                        let label = match format {
-                            McpConfigFormat::Json => tl!("Copy JSON"),
-                            McpConfigFormat::VsCode => tl!("Copy for VS Code"),
-                            McpConfigFormat::CodexToml => tl!("Copy for Codex (TOML)"),
-                        };
-                        if ui.button(label).clicked() {
-                            ui.ctx().copy_text(mcp_config(format, gateway));
-                            self.toast(tl!("Configuration copied."), false);
-                        }
-                    }
-                });
-            }
-        });
-        sheet::panel(ui, tl!("App access"), |ui| {
-            ui.label(tl!("Apps agents can reach: {count}").replace("{count}", &agents.apps.to_string()));
-        });
-    }
-
-    /// One MCP client: its name, and Add or Remove (or "Not installed" when it isn't). Add is
-    /// offered only while the gateway is there to add.
-    fn draw_client_row(&mut self, ui: &mut Ui, t: &Tokens, c: &McpClientState, can_add: bool) {
-        if crate::views::wide_header(ui.ctx()) {
-            let icon = match c.client {
-                lantern_core::protocol::McpClient::ClaudeDesktop | lantern_core::protocol::McpClient::ClaudeCode => {
-                    egui::include_image!("../../../assets/agent-logos/claude.png")
-                }
-                lantern_core::protocol::McpClient::Cursor => egui::include_image!("../../../assets/agent-logos/cursor.png"),
-                lantern_core::protocol::McpClient::LmStudio => egui::include_image!("../../../assets/agent-logos/lmstudio.png"),
-            };
-            egui::Frame::new().fill(t.surface).stroke(t.hairline()).inner_margin(10).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.add(egui::Image::new(icon).fit_to_exact_size(vec2(28.0, 28.0)).tint(t.ink));
-                    ui.vertical(|ui| {
-                        ui.strong(&c.name);
-                        ui.small(if c.added {
-                            tl!("Added")
-                        } else if c.installed {
-                            tl!("Installed")
-                        } else {
-                            tl!("Not installed")
-                        });
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if c.added || c.installed && can_add {
-                            let label = if c.added { tl!("Remove") } else { tl!("Add") };
-                            if widgets::button(ui, label, Kind::Secondary, 100.0).clicked() {
-                                self.act_command(Command::McpSetClient { client: c.client, added: !c.added });
-                                self.mcp_restart_offer = (!c.added && c.restartable).then_some(c.client);
-                            }
-                        }
-                    });
-                });
-            });
-        } else {
-            ui.horizontal(|ui| {
-                ui.label(c.name.as_str());
-                if c.added {
-                    ui.label(RichText::new(tl!("Added")).size(12.0).color(t.muted));
-                    if ui.button(tl!("Remove")).clicked() {
-                        self.act_command(Command::McpSetClient { client: c.client, added: false });
-                        self.mcp_restart_offer = None;
-                    }
-                } else if c.installed && can_add {
-                    if ui.button(tl!("Add")).clicked() {
-                        self.act_command(Command::McpSetClient { client: c.client, added: true });
-                        if c.restartable {
-                            self.mcp_restart_offer = Some(c.client);
-                        }
-                    }
-                } else if !c.installed {
-                    ui.label(RichText::new(tl!("Not installed")).size(12.0).color(t.muted));
-                }
-            });
-        }
-        // A client reads its MCP servers only when it starts: right after adding, say so and offer
-        // to do the restart, which people otherwise miss.
-        if c.added && c.restartable && self.mcp_restart_offer == Some(c.client) {
-            let name = [("client", c.name.as_str())];
-            note(
-                ui,
-                &fmt(
-                    tl!(
-                        "{client} loads its MCP servers only when it starts, so the Craft apps appear after a restart. Restarting closes {client}, including a reply it is still writing."
-                    ),
-                    &name,
-                ),
-            );
-            if ui.button(fmt(tl!("Restart {client}"), &name)).clicked() {
-                self.act_command(Command::McpRestartClient { client: c.client });
-                self.mcp_restart_offer = None;
-                self.toast(fmt(tl!("Restarting {client}…"), &name), false);
-            }
-            ui.add_space(4.0);
-        }
     }
 }

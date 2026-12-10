@@ -7,6 +7,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use lantern_core::protocol::{Backend, Capabilities, Command, Event, JobPhase, LatestRelease, Origin, PausedDownload, Source};
 use lantern_core::release::{Asset, Release};
 use lantern_core::status::InstallSource;
@@ -14,8 +16,6 @@ use lantern_core::test_catalog::SUITE;
 use lantern_core::{Arch, Installed, Os, Platform, version};
 use lantern_ui_egui::settings::ViewMode;
 use lantern_ui_egui::{Host, LauncherUi, Settings};
-use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
 
 const NOW: i64 = 1_791_500_000;
 

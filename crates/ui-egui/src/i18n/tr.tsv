@@ -464,25 +464,6 @@ anicraft	Classic tweens with eight easing presets and custom ease curves, plus s
 	{app} is pinned to {version}. Follow the latest release instead?	{app}, {version} sürümüne sabitlendi. Bunun yerine en son sürüm takip edilsin mi?
 	Unlock	Kilidi aç
 
-	AI agents	Yapay zekâ ajanları
-	While this is on, AI apps that use MCP, such as Claude, Cursor or LM Studio, can work with every installed Craft app through one entry. While it is off, no agent can reach them, and the entries added here are removed.	Bu açıkken Claude, Cursor veya LM Studio gibi MCP kullanan yapay zekâ uygulamaları, tek bir giriş üzerinden yüklü tüm Craft uygulamalarıyla çalışabilir. Kapalıyken hiçbir ajan onlara erişemez ve buradan eklenen girişler kaldırılır.
-	Quick install	Hızlı yükleme
-	Adds the Craft apps to that client. Restart the client afterwards.	Craft uygulamalarını bu istemciye ekler. Ardından istemciyi yeniden başlat.
-	Other clients	Diğer istemciler
-	Copy the configuration and paste it into the client's MCP settings.	Yapılandırmayı kopyala ve istemcinin MCP ayarlarına yapıştır.
-	Copy JSON	JSON'u kopyala
-	Copy for VS Code	VS Code için kopyala
-	Copy for Codex (TOML)	Codex için kopyala (TOML)
-	Configuration copied.	Yapılandırma kopyalandı.
-	{client} loads its MCP servers only when it starts, so the Craft apps appear after a restart. Restarting closes {client}, including a reply it is still writing.	{client}, MCP sunucularını yalnızca başlarken yükler; bu yüzden Craft uygulamaları yeniden başlatmadan sonra görünür. Yeniden başlatma, hâlâ yazılmakta olan bir yanıt dahil {client} uygulamasını kapatır.
-	Restart {client}	{client} uygulamasını yeniden başlat
-	Restarting {client}…	{client} yeniden başlatılıyor…
-	The Craft gateway (craft-ai-mcp) is not installed beside the launcher.	Craft ağ geçidi (craft-ai-mcp) Lantern ile birlikte yüklü değil.
-	Let AI agents use Craft apps	Yapay zekâ ajanlarının Craft uygulamalarını kullanmasına izin ver
-	Apps agents can reach: {count}	Ajanların erişebildiği uygulamalar: {count}
-	Added	Eklendi
-	Remove	Kaldır
-	Add	Ekle
 # The page toggle (Apps, Fonts), the Fonts page and its download switch in Settings.
 	Fonts	Yazı tipleri
 	Allow font downloads	Yazı tipi indirmelerine izin ver
@@ -671,7 +652,6 @@ stencilcraft	Vinyl, stencil and laser cut studio	Vinil, şablon ve lazer kesim s
 	{count} styles	{count} stil
 	View details	Ayrıntıları görüntüle
 	Catalog source	Katalog kaynağı
-	App access	Uygulama erişimi
 	Reset filters	Filtreleri sıfırla
 	Script	Yazı sistemi
 	Any script	Tüm yazı sistemleri

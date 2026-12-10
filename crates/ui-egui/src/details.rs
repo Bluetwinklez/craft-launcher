@@ -6,11 +6,11 @@
 use lantern_core::LanternApp;
 use std::sync::Arc;
 
+use egui::{Color32, CornerRadius, Id, Margin, Order, Rect, RichText, Sense, Stroke, Ui, emath::easing, pos2, vec2};
 use lantern_core::details::AppDetails;
 use lantern_core::platform::pick_asset;
 use lantern_core::protocol::Command;
 use lantern_core::status::AppStatus;
-use egui::{Color32, CornerRadius, Id, Margin, Order, Rect, RichText, Sense, Stroke, Ui, emath::easing, pos2, vec2};
 
 use crate::app::LauncherUi;
 use crate::i18n::{current, tr_ctx};

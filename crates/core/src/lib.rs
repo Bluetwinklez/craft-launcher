@@ -13,7 +13,6 @@ pub mod distro;
 pub mod extensions;
 pub mod feed;
 pub mod hosted_catalog;
-pub mod mcp_config;
 pub mod nightly;
 pub mod notices;
 pub mod platform;

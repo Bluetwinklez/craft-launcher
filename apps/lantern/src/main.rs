@@ -25,13 +25,13 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, channel, sync_chan
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
+use eframe::wgpu::rwh::{HasDisplayHandle, RawDisplayHandle};
 use lantern_core::protocol::Backend;
 use lantern_native::single_instance::{self, Instance};
 use lantern_native::{NativeBackend, login};
 use lantern_ui_egui::i18n;
 use lantern_ui_egui::theme::Tokens;
 use lantern_ui_egui::{Host, LauncherUi, Settings, TitleBar};
-use eframe::wgpu::rwh::{HasDisplayHandle, RawDisplayHandle};
 
 const APP_ID: &str = "com.bluetwinklez.lantern";
 /// The id before the rename to Lantern: eframe kept its settings under it.
@@ -153,9 +153,7 @@ fn main() -> ExitCode {
     }
     // A moved or reinstalled launcher would otherwise leave the login entry pointing at the old path.
     login::refresh();
-    if let Some(error) =
-        lantern_native::paths::Paths::new().ok().and_then(|paths| lantern_native::self_update::take_failure(&paths))
-    {
+    if let Some(error) = lantern_native::paths::Paths::new().ok().and_then(|paths| lantern_native::self_update::take_failure(&paths)) {
         log::warn!("the last self-update didn't install: {error}");
     }
     let (tray_loop, woken) = sync_channel(1);
@@ -886,9 +884,9 @@ impl Host for DesktopHost {
         if let Some((_, answer)) = self.default_folders.iter().find(|(question, _)| *question == (kind, arch)) {
             return answer.clone();
         }
-        let answer = lantern_native::paths::Paths::new().ok().and_then(|paths| {
-            lantern_native::install::default_folder(kind, arch, &paths).and_then(|folder| folder.to_str().map(str::to_string))
-        });
+        let answer = lantern_native::paths::Paths::new()
+            .ok()
+            .and_then(|paths| lantern_native::install::default_folder(kind, arch, &paths).and_then(|folder| folder.to_str().map(str::to_string)));
         self.default_folders.push(((kind, arch), answer.clone()));
         answer
     }
@@ -1343,8 +1341,8 @@ mod tests {
     use std::sync::mpsc::Sender;
     use std::time::Instant;
 
-    use lantern_core::protocol::{Capabilities, Command, Event, Source};
     use eframe::wgpu::rwh::{AppKitDisplayHandle, WaylandDisplayHandle, WindowsDisplayHandle, XcbDisplayHandle, XlibDisplayHandle};
+    use lantern_core::protocol::{Capabilities, Command, Event, Source};
 
     use super::*;
 

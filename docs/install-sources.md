@@ -1,7 +1,5 @@
 # Where the launcher downloads from
 
-- App releases come from `https://github.com/storytold/<app>/releases` and GitHub's asset CDN. An approved community app comes from its own repository, pinned in the catalog (`LanternApp::repo`, `AppKind::Community`): today `https://github.com/tangency-labs/solidcraft/releases` (SolidCraft), `https://github.com/UCSLabs/mailcraft/releases` (MailCraft), and `https://github.com/AlienTechSoftware/notecraft/releases` (NoteCraft). The release feed can move an app within `storytold/`, not to another owner. A catalog entry's `former_repo` (MailCraft's `UCS-Care-Group/mailcraft`, until that name stops redirecting) is asked whenever `repo` has no release, and its downloads must then be under `former_repo`.
-- A developer's own loopback mirror (`LANTERN_DOWNLOAD_BASE`, `cargo xtask local`) is read only by builds with the `local-mirror` cargo feature, which release builds do not enable, and only for loopback addresses.
-- Each download is verified against the release's `SHA256SUMS.txt` before it is run or installed, community apps included. On macOS the launcher also requires the Developer ID signature of the app's own team (`LanternApp::mac_team`: upstream's for official apps, SolidCraft's for SolidCraft). An app with `mac_team = None` (today MailCraft and NoteCraft) is not installed there, only opened if present.
-- The details drawer's pictures are JPEGs from a pinned tag of `https://raw.githubusercontent.com/storytold/craft-launcher-assets/` (`core::details`). Each is capped at 2 MB, cached and never run. They are not bundled in this repository.
-- Requests send the User-Agent `ArtCraft-Launcher/<version>` and no personal details.
+- Each app installs from its own `Bluetwinklez/` repository, pinned in the signed catalog.
+- Each download is verified against the release's `SHA256SUMS.txt` before it is run, and the MSI's identity is checked against the catalog entry.
+- Requests send the User-Agent `Lantern/<version>` and no personal details.

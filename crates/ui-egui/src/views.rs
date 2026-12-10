@@ -1,12 +1,12 @@
 //! The header, toolbar, footer, the grid of cards and the table, laid out like the apps page on
 //! getartcraft.com: hairline cells, mono labels and square controls.
 
+use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, vec2};
 use lantern_core::catalog::AppKind;
 use lantern_core::platform::pick_asset;
 use lantern_core::protocol::{Command, JobPhase};
 use lantern_core::status::AppStatus;
 use lantern_core::{PackageKind, time};
-use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui, vec2};
 
 use crate::app::{Dialog, LauncherUi, Page, TitleBar};
 use crate::i18n::{current, fmt, t, tn, tr_ctx};
@@ -285,7 +285,9 @@ impl LauncherUi {
                         let gap = ((ui.available_width() - 480.0) * 0.5).max(12.0);
                         ui.add_space(gap);
                         self.apps_search(ui, (ui.available_width() - gap).clamp(0.0, 480.0));
-                    } else if !lantern_core::hosted_catalog::suite_hidden() && ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x {
+                    } else if !lantern_core::hosted_catalog::suite_hidden()
+                        && ui.available_width() >= 17.0 + widgets::hud_galley(ui, tl!("Craft App Suite"), t.muted).size().x
+                    {
                         widgets::rule(ui, h);
                         ui.add_space(16.0);
                         widgets::hud(ui, tl!("Craft App Suite"), t.muted);
@@ -514,7 +516,11 @@ impl LauncherUi {
             .add(
                 egui::TextEdit::singleline(&mut self.search)
                     .id(field_id)
-                    .hint_text(if global && !lantern_core::hosted_catalog::suite_hidden() { tl!("Search apps, fonts, extensions") } else { tl!("Search apps") })
+                    .hint_text(if global && !lantern_core::hosted_catalog::suite_hidden() {
+                        tl!("Search apps, fonts, extensions")
+                    } else {
+                        tl!("Search apps")
+                    })
                     .desired_width(width)
                     .min_size(vec2(0.0, if global { 38.0 } else { theme::CONTROL_H }))
                     .align(egui::Align2::LEFT_CENTER)
@@ -2481,11 +2487,7 @@ pub(crate) fn launcher_download(r: &lantern_core::Release, p: lantern_core::Plat
 }
 
 /// The asset behind [`launcher_download`].
-pub(crate) fn launcher_asset(
-    r: &lantern_core::Release,
-    p: lantern_core::Platform,
-    flatpak: bool,
-) -> Option<&lantern_core::release::Asset> {
+pub(crate) fn launcher_asset(r: &lantern_core::Release, p: lantern_core::Platform, flatpak: bool) -> Option<&lantern_core::release::Asset> {
     use lantern_core::PackageKind;
     let kinds: &[PackageKind] = match p.os {
         lantern_core::Os::Linux if flatpak => &[PackageKind::Flatpak],

@@ -4,7 +4,7 @@
 
 use lantern_core::protocol::InstallLocations;
 use lantern_core::release::{Asset, Release};
-use lantern_core::{LanternApp, InstallSource, Installed, PackageKind, version};
+use lantern_core::{InstallSource, Installed, LanternApp, PackageKind, version};
 use lantern_native::http::{Http, Stop};
 use lantern_native::install::{self, Job};
 use lantern_native::paths::Paths;

@@ -57,7 +57,6 @@
     "updates": { "checkFrequency": "Daily", "autoInstall": true, "notifyWhenReady": true, "defaultChannel": "Stable" },
     "appearance": { "mode": "Dark", "theme": "ArtCraft", "density": "Comfortable", "textScalePct": 100, "iconSize": "Medium", "updateAppShortcuts": true },
     "storage": { "cacheGb": 1.2, "keepOldVersions": true, "appsDir": "C:\\Program Files\\ArtCraft", "cacheDir": "%LOCALAPPDATA%\\ArtCraft\\cache", "modelsDir": "%LOCALAPPDATA%\\ArtCraft\\models" },
-    "aiAgents": { "enabled": true, "appAccessMode": "All installed apps", "addedClients": ["Claude", "Antigravity", "Hermes"] },
     "aiConnections": { "featureFlagEnabled": false, "defaultProvider": "ArtCraft API" },
     "fonts": { "allowDownloads": true, "showPreviews": true, "previewServer": "Default", "craftAppsOnly": false },
     "extensions": { "autoUpdate": true, "sandboxAlwaysOn": true, "extraPluginFolder": null },

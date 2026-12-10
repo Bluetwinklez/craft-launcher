@@ -3,7 +3,7 @@
 //! Pure functions over the tools' text output, so they're tested on every platform; only Linux
 //! runs the tools (`detect::linux`).
 
-use lantern_core::{LanternApp, InstallSource, version};
+use lantern_core::{InstallSource, LanternApp, version};
 
 /// One installed package that belongs to a suite App.
 #[derive(Clone, Debug, PartialEq, Eq)]

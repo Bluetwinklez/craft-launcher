@@ -1,5 +1,5 @@
 {
-  "schema": "craft-test-fixture/v1",
+  "schema": "lantern-test-fixture/v1",
   "purpose": "Read-only native Authenticode/query/held-file test; never a production signer or executable to run",
   "author": "Microsoft Corporation",
   "license": "MIT",

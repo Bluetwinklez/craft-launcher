@@ -4,7 +4,7 @@ use lantern_core::platform::{Platform, pick_asset};
 use lantern_core::protocol::{JobPhase, LatestRelease, PausedDownload};
 use lantern_core::release::Release;
 use lantern_core::status::{self, AppStatus, Latest};
-use lantern_core::{LanternApp, Installed};
+use lantern_core::{Installed, LanternApp};
 
 use crate::i18n::t;
 
@@ -109,8 +109,7 @@ impl AppEntry {
     /// isn't one its repository updates (whose own latest the release feed doesn't know).
     pub fn newer_out_of_reach(&self, platform: Option<Platform>) -> Option<String> {
         let installed = self.installed.as_ref().filter(|i| !i.externally_managed)?;
-        let newer =
-            self.release()?.version.as_ref().zip(installed.version.as_ref()).is_some_and(|(l, i)| lantern_core::version::is_update(l, i));
+        let newer = self.release()?.version.as_ref().zip(installed.version.as_ref()).is_some_and(|(l, i)| lantern_core::version::is_update(l, i));
         (newer && !self.installs_here(platform)).then(|| self.latest_label()).flatten()
     }
 

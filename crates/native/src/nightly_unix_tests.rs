@@ -777,11 +777,8 @@ fn mac_stable_fence_keeps_photo_crafts_old_list_and_uses_each_apps_own_names() {
     assert!(!designcraft.iter().any(|path| path.to_string_lossy().contains("hotocraft")));
     // Its own row admits it on macOS, under its own bundle and display name, and the plist key
     // stays derived from that name rather than guessed per app.
-    let cad = crate::nightly_profile::for_app(
-        lantern_core::LanternApp::by_id("designcraft").unwrap(),
-        Platform { os: Os::MacOs, arch: Arch::Arm64 },
-    )
-    .unwrap();
+    let cad = crate::nightly_profile::for_app(lantern_core::LanternApp::by_id("designcraft").unwrap(), Platform { os: Os::MacOs, arch: Arch::Arm64 })
+        .unwrap();
     assert_eq!(cad.bundle(), Some(("DesignCraft Nightly.app".into(), "ai.storyteller.designcraft.nightly".into())));
     assert_eq!(mac_version_key("PhotoCraft"), "PhotoCraftVersion");
     assert_eq!(mac_version_key("DesignCraft"), "DesignCraftVersion");
@@ -832,9 +829,7 @@ fn nightly_appimage_install_update_validate_approve_and_remove_transact_cleanly(
     assert_eq!(std::fs::read(&rec_v1.path).unwrap(), elf_v1);
     assert!(validate_record(adapter, &paths, &rec_v1).is_ok());
     assert!(approve(adapter, &paths, &rec_v1).is_ok());
-    assert!(
-        validate_layout_for_kind(adapter, lantern_core::PackageKind::AppImage, &[PathBuf::from("photocraft-nightly.AppImage")]).is_ok()
-    );
+    assert!(validate_layout_for_kind(adapter, lantern_core::PackageKind::AppImage, &[PathBuf::from("photocraft-nightly.AppImage")]).is_ok());
     assert!(validate_layout_for_kind(adapter, lantern_core::PackageKind::AppImage, &[PathBuf::from("other.AppImage")]).is_err());
 
     // Update replaces the AppImage in place using the existing record.

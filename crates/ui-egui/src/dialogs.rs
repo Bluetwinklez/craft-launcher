@@ -1,9 +1,9 @@
 //! Modal dialogs: release notes, uninstall confirmation, settings.
 
 use crate::i18n::fmt;
+use egui::{RichText, vec2};
 use lantern_core::Os;
 use lantern_core::protocol::Command;
-use egui::{RichText, vec2};
 
 use crate::app::{Dialog, Host, LauncherUi};
 use crate::theme::{self, Tokens};
@@ -16,16 +16,9 @@ impl LauncherUi {
     /// a click outside) discards the dialog.
     pub(crate) fn dialogs(&mut self, ctx: &egui::Context, host: &mut dyn Host) {
         let Some(mut dialog) = self.dialog.clone() else {
-            // No dialog on screen: next time settings opens we want fresh MCP state.
-            self.mcp_requested = false;
             self.alert_popup(ctx);
             return;
         };
-        // Opening the settings dialog (fresh): ask for current local-service state.
-        if matches!(dialog, Dialog::Settings) && !self.mcp_requested {
-            self.act_command(Command::McpState);
-            self.mcp_requested = true;
-        }
         if matches!(dialog, Dialog::Settings) && crate::views::wide_header(ctx) {
             return;
         }
@@ -226,11 +219,9 @@ impl LauncherUi {
             Some(lantern_core::InstallSource::Msi) => {
                 tl!("Windows will remove it like any installed program. Your documents and settings stay.")
             }
-            Some(
-                lantern_core::InstallSource::Deb
-                | lantern_core::InstallSource::Rpm
-                | lantern_core::InstallSource::Pacman,
-            ) => tl!("Your system's package manager will remove it, and may ask for your password. Your documents and settings stay."),
+            Some(lantern_core::InstallSource::Deb | lantern_core::InstallSource::Rpm | lantern_core::InstallSource::Pacman) => {
+                tl!("Your system's package manager will remove it, and may ask for your password. Your documents and settings stay.")
+            }
             _ => tl!("The app will be removed. Your documents and settings stay."),
         };
         ui.label(RichText::new(how).color(t.muted));

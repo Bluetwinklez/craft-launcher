@@ -468,38 +468,6 @@ fn explorer_select_arg(path: &Path) -> Option<std::ffi::OsString> {
     Some(arg)
 }
 
-/// The AppleScript that quits Claude Desktop on macOS (as Quit in its menu does, waiting up to
-/// 10 s), before `open -a Claude` starts it again.
-pub const CLAUDE_DESKTOP_QUIT_APPLESCRIPT: &str = r#"if application "Claude" is running then
-  tell application "Claude" to quit
-  repeat 50 times
-    if application "Claude" is not running then exit repeat
-    delay 0.2
-  end repeat
-end if"#;
-
-/// Quit Claude Desktop and start it again, so it loads the MCP servers in its configuration.
-pub fn restart_claude_desktop() -> Result<(), String> {
-    if cfg!(windows) {
-        restart_claude_desktop_on_windows()
-    } else if cfg!(target_os = "macos") {
-        run("osascript", &["-e", CLAUDE_DESKTOP_QUIT_APPLESCRIPT], Duration::from_secs(20))?;
-        run("open", &["-a", "Claude"], Duration::from_secs(10)).map(|_| ())
-    } else {
-        Err("restarting Claude Desktop isn't supported on this system".into())
-    }
-}
-
-#[cfg(windows)]
-fn restart_claude_desktop_on_windows() -> Result<(), String> {
-    crate::claude_desktop::restart()
-}
-
-#[cfg(not(windows))]
-fn restart_claude_desktop_on_windows() -> Result<(), String> {
-    Err("Claude Desktop is restarted this way only on Windows".into())
-}
-
 /// Creates a `.lnk` on the user's Desktop that opens `target`.
 ///
 /// Windows only. Uses the shell Desktop folder (`dirs::desktop_dir`), which follows OneDrive
@@ -531,7 +499,7 @@ pub(crate) fn create_desktop_shortcut_in(desktop: &Path, name: &str, target: &Pa
         return Err("path isn't valid Unicode".into());
     }
 
-    // Pure Rust MS-SHLINK writer (no PowerShell). See docs/incident-2026-10-windows-antivirus.md.
+    // Pure Rust MS-SHLINK writer (no PowerShell).
     let mut link = mslnk::ShellLink::new(&target).map_err(|e| e.to_string())?;
     if let Some(dir) = target.parent().and_then(|p| p.to_str()) {
         link.set_working_dir(Some(dir.to_string()));

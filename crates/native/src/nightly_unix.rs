@@ -119,8 +119,7 @@ fn mac_stable_paths_for(app: &str, display: &str, stable: &str, home: &Path) -> 
 /// The stable copy the Nightly namespace must stay clear of, named by this row's own app.
 #[cfg(any(target_os = "macos", test))]
 fn mac_stable_paths(adapter: Adapter, home: &Path) -> Vec<PathBuf> {
-    let stable =
-        lantern_core::LanternApp::by_id(adapter.app()).map_or_else(|| format!("ai.storyteller.{}", adapter.app()), |app| app.bundle_id());
+    let stable = lantern_core::LanternApp::by_id(adapter.app()).map_or_else(|| format!("ai.storyteller.{}", adapter.app()), |app| app.bundle_id());
     mac_stable_paths_for(adapter.app(), &adapter.display(), &stable, home)
 }
 

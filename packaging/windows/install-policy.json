@@ -16,8 +16,7 @@
   ],
   "payloads": [
     "NOTICE",
-    "lantern.exe",
-    "craft-ai-mcp.exe"
+    "lantern.exe"
   ],
   "registry": [
     [
@@ -36,7 +35,7 @@
       "1",
       "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\lantern.exe",
       "",
-      "[#ArtCraftLauncherExe]"
+      "[#LanternExe]"
     ],
     [
       "1",

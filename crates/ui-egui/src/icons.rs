@@ -181,7 +181,7 @@ fn nightly_app(id: &str) -> Option<ImageSource<'static>> {
         "texturecraft" => egui::include_image!("../../../assets/nightly-icons/texturecraft.png"),
         "materialcraft" => egui::include_image!("../../../assets/nightly-icons/materialcraft.png"),
         "craft-anything" => egui::include_image!("../../../assets/nightly-icons/craft-anything.png"),
-        lantern_core::catalog::LAUNCHER_ID => egui::include_image!("../../../assets/nightly-icons/artcraft-launcher.png"),
+        lantern_core::catalog::LAUNCHER_ID => egui::include_image!("../../../assets/nightly-icons/lantern.png"),
         _ => return app(id),
     })
 }

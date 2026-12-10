@@ -1,6 +1,6 @@
 Lantern portable mode
 
-While this file sits next to artcraft-launcher.exe, Lantern keeps its settings, its
+While this file sits next to lantern.exe, Lantern keeps its settings, its
 download cache and its record of installed apps in the LanternData folder beside it, and
 writes nothing to %APPDATA%. Copy the whole folder to move Lantern with its settings.
 

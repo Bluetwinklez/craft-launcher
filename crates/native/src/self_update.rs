@@ -6,14 +6,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+#[cfg(any(windows, test))]
+use ed25519_dalek::Signature;
+use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
 use lantern_core::PackageKind;
 use lantern_core::platform::{Arch, Os, Platform};
 use lantern_core::protocol::JobPhase;
 use lantern_core::release::Release;
 use lantern_core::version::Version;
-#[cfg(any(windows, test))]
-use ed25519_dalek::Signature;
-use ed25519_dalek::{VerifyingKey, pkcs8::DecodePublicKey};
 
 use crate::http::{Http, Stop};
 use crate::paths::Paths;

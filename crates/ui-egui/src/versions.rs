@@ -1,10 +1,10 @@
 //! Published-release selector. A choice changes the release used by future checks, not a running install.
-use lantern_core::catalog::{LanternApp, LAUNCHER, LAUNCHER_ID};
+use egui::{RichText, Ui};
+use lantern_core::catalog::{LAUNCHER, LAUNCHER_ID, LanternApp};
 use lantern_core::platform::pick_asset;
 use lantern_core::protocol::VersionTrack;
 use lantern_core::release::{Asset, Release, choose_version, is_nightly};
 use lantern_core::{Os, version};
-use egui::{RichText, Ui};
 
 use crate::app::LauncherUi;
 use crate::theme::Tokens;
@@ -584,7 +584,11 @@ mod tests {
             harness.get_by_label("Nightly").click();
             harness.run_steps(3);
             assert_eq!(harness.state().as_ref().unwrap().settings.versions.get(id), Some(&VersionTrack::Nightly));
-            assert!(sent.0.borrow().iter().any(|c|matches!(c,lantern_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&VersionTrack::Nightly))));
+            assert!(
+                sent.0.borrow().iter().any(
+                    |c| matches!(c,lantern_core::protocol::Command::Configure(options) if options.versions.get(id)==Some(&VersionTrack::Nightly))
+                )
+            );
             harness.get_by_value("Nightly").click();
             harness.run_steps(3);
             harness.get_by_label("v1.0.0-dev.nightly.1").click();

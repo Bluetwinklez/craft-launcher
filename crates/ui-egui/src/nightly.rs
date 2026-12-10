@@ -1,8 +1,8 @@
 //! Pre-release discovery and consent. The same backend contract owns all side effects.
 
+use egui::{RichText, Ui};
 use lantern_core::Platform;
 use lantern_core::protocol::{Backend, BackendOptions, Command, Event, JobPhase, LatestRelease, NightlyOperation, NightlyStatus};
-use egui::{RichText, Ui};
 use std::collections::BTreeMap;
 
 use crate::app::{LauncherUi, UiAction};
@@ -263,11 +263,7 @@ impl NightlyState {
         Self::with_apps(backend, platform, lantern_core::hosted_catalog::apps())
     }
 
-    pub(crate) fn with_apps(
-        backend: Option<Box<dyn Backend>>,
-        platform: Option<Platform>,
-        apps: &'static [lantern_core::LanternApp],
-    ) -> Self {
+    pub(crate) fn with_apps(backend: Option<Box<dyn Backend>>, platform: Option<Platform>, apps: &'static [lantern_core::LanternApp]) -> Self {
         // Without a nightly context the page already says installation is unavailable.
         let available = backend.as_ref().is_none_or(|backend| backend.nightly_available());
         Self {
@@ -1525,8 +1521,7 @@ mod layout_tests {
                         );
                         launcher.nightly.active = true;
                         let photo = launcher.nightly.entries.iter_mut().find(|entry| entry.app.id == "photocraft").unwrap();
-                        photo.latest =
-                            Some(LatestRelease::Found(lantern_core::Release { tag: format!("v{VERSION}"), ..Default::default() }));
+                        photo.latest = Some(LatestRelease::Found(lantern_core::Release { tag: format!("v{VERSION}"), ..Default::default() }));
                         *state = Some(launcher);
                     }
                     if let Some(launcher) = state {
@@ -1872,10 +1867,7 @@ mod status_tests {
     fn found() -> Event {
         Event::Latest {
             app: "photocraft".into(),
-            latest: LatestRelease::Found(lantern_core::Release {
-                tag: "v0.23.1-nightly.20261120.1.1.gace4bfc68195".into(),
-                ..Default::default()
-            }),
+            latest: LatestRelease::Found(lantern_core::Release { tag: "v0.23.1-nightly.20261120.1.1.gace4bfc68195".into(), ..Default::default() }),
             from: Origin::GitHub,
         }
     }
@@ -3225,9 +3217,9 @@ mod polish_tests {
 #[cfg(test)]
 mod trust_gate_tests {
     use super::*;
-    use lantern_core::protocol::Capabilities;
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
+    use lantern_core::protocol::Capabilities;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -3669,10 +3661,10 @@ mod auto_update_tests {
 #[cfg(target_os = "linux")]
 mod native_bridge_tests {
     use super::*;
-    use lantern_core::protocol::Capabilities;
-    use lantern_native::backend::test_support::{Scenario, developer_builds_backend};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use lantern_core::protocol::Capabilities;
+    use lantern_native::backend::test_support::{Scenario, developer_builds_backend};
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
     use std::sync::{Arc, Mutex};

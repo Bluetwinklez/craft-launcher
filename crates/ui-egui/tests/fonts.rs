@@ -12,16 +12,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{By, Queryable};
 use lantern_core::protocol::{Backend, Capabilities, Command, Event};
 use lantern_core::{Os, Platform};
-use lantern_ui_egui::{Host, LauncherUi, Page, Settings};
 use lantern_font_manager::craft_font_catalog::Os as FontOs;
 use lantern_font_manager::index::Index;
 use lantern_font_manager::store::{FakeStore, PreviewStore};
 use lantern_font_manager::{Catalog, FontEnv, Options};
-use egui::accesskit::Role;
-use egui_kittest::Harness;
-use egui_kittest::kittest::{By, Queryable};
+use lantern_ui_egui::{Host, LauncherUi, Page, Settings};
 
 struct Quiet;
 
