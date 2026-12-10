@@ -1,8 +1,7 @@
-//! How the UI talks to a backend: the desktop backend installs apps; the web backend can only
-//! look up releases and hand out download links.
+//! How the UI talks to a backend.
 //!
 //! The UI sends [`Command`]s and drains [`Event`]s once per frame, so backends do their work on
-//! threads (desktop) or futures (web) and never block a frame.
+//! threads and never block a frame.
 
 use std::collections::BTreeMap;
 
@@ -28,14 +27,6 @@ pub enum Command {
     /// Install or update an app to its latest release.
     Install {
         app: String,
-    },
-    /// A Developer Build `Install`/`Update` for exactly the build the person was shown (`offer` is
-    /// the `Latest` release on its card). Refused before anything is reserved or fetched when
-    /// the current offer differs in any way (tag, packages, checksums, sizes, addresses). Stable
-    /// backends refuse it; `Install` keeps its app-only meaning for every channel.
-    InstallOffer {
-        app: String,
-        offer: Box<Release>,
     },
     /// Install or update every app in `apps` together: their downloads run as for [`Command::Install`],
     /// but where the platform needs a permission prompt (polkit on Linux, elevation on Windows)
@@ -87,12 +78,6 @@ pub enum Command {
     },
     /// Download the newer Lantern, put it in place and restart into it.
     UpdateLauncher,
-    /// Fetch the pictures of an app's details page (`core::details`), one [`Event::Screenshot`]
-    /// each, the lead picture first. Pictures already saved on this machine arrive without
-    /// touching the network. Asking again while they are on their way does nothing.
-    FetchScreenshots {
-        app: String,
-    },
     /// Change how the backend behaves.
     Configure(BackendOptions),
     /// The app ids in the order they are on screen. Downloads run one at a time, and those
@@ -136,8 +121,6 @@ pub struct BackendOptions {
     pub launcher_version: VersionTrack,
     /// Offer pre-releases (`0.6.0-rc.1`) as updates.
     pub prereleases: bool,
-    /// Consent for the separate nightly context; never switches the stable install channel.
-    pub nightly_enabled: bool,
     /// Downloads that may run at once (1 to 4; 0 for no limit).
     pub simultaneous_downloads: u8,
 }
@@ -150,48 +133,6 @@ pub enum LatestRelease {
     None,
     /// Couldn't find out (offline, rate-limited, unreadable answer).
     Failed(String),
-}
-
-/// Nightly-only scheduling metadata. A previous success is not advanced by an offline,
-/// budget-limited or server-limited attempt. This contains no install capability or body cache.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NightlyStatus {
-    pub attempted_at: Option<i64>,
-    pub verified_at: Option<i64>,
-    /// Catalog/discovery retry deadline; may gate the page-wide refresh controls.
-    pub retry_at: Option<i64>,
-    /// This build’s verification wait, never a gate on catalog refresh or other apps.
-    pub verification_retry_at: Option<i64>,
-    /// Inclusive lower eligibility bound from the signed catalog's reconciliation, independent of
-    /// lookup time: a clock before it (after rollback) is not current.
-    pub valid_from: Option<i64>,
-    /// Inclusive eligibility bound from the record and signed catalog, independent of lookup time.
-    pub valid_until: Option<i64>,
-    pub stale: bool,
-    pub message: Option<String>,
-}
-
-impl NightlyStatus {
-    /// Fallback freshness window; a signed source may impose an earlier eligibility bound.
-    pub const FRESH_FOR: i64 = 6 * 60 * 60;
-
-    pub fn current_verified_at(&self, now: i64) -> Option<i64> {
-        self.verified_at.filter(|&at| {
-            !self.stale
-                && now >= at
-                && now.saturating_sub(at) < Self::FRESH_FOR
-                && self.valid_from.is_none_or(|from| now >= from)
-                && self.valid_until.is_none_or(|until| now <= until)
-        })
-    }
-}
-
-/// An operation in the separate Nightly context; Open has no progress phase.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NightlyOperation {
-    Open,
-    Install,
-    Uninstall,
 }
 
 /// What a running job is doing.
@@ -281,7 +222,7 @@ pub enum Source {
 impl Source {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Feed => "ArtCraft",
+            Self::Feed => "Lantern catalog",
             Self::GitHubApi => "GitHub",
             Self::GitHubPages => "GitHub (release pages)",
             Self::Cache => "saved results",
@@ -369,45 +310,11 @@ pub enum Event {
         app: String,
         result: Result<String, String>,
     },
-    /// A reserved Nightly job ended. Queued before another job for the same app can start.
-    NightlyJobFinished {
-        app: String,
-        operation: NightlyOperation,
-        result: Result<String, String>,
-    },
-    /// The request never acquired a reservation and does not own progress.
-    NightlyJobRefused {
-        app: String,
-        operation: NightlyOperation,
-        error: String,
-    },
     /// A short status toast that is not tied to an install/uninstall job phase
     /// (e.g. creating a desktop shortcut). Does not clear `Progress` state.
     Notice {
         app: String,
         result: Result<String, String>,
-    },
-    /// Showing the installed Nightly copy failed. This side action does not own a job phase.
-    NightlyRevealFailed {
-        app: String,
-        error: String,
-    },
-    /// One picture of an app's details page, or why it couldn't be had (offline, not published,
-    /// not a JPEG). `key` is the [`crate::details::Shot::key`].
-    Screenshot {
-        app: String,
-        key: String,
-        result: Result<Vec<u8>, String>,
-    },
-    NightlyStatus {
-        app: String,
-        status: NightlyStatus,
-    },
-    /// A sweep could not load/store scheduling metadata, or that same condition recovered.
-    /// This does not resolve other storage or ownership refusals.
-    NightlyScheduling {
-        app: String,
-        result: Result<(), String>,
     },
     CheckStarted,
     CheckFinished {
@@ -447,29 +354,12 @@ pub trait Backend {
         crate::details::AppDetails::by_id(id)
     }
 
-    /// Fetch one read-only marketplace page when the user opens Extensions.
-    fn extension_catalog(&self, _offset: u32) -> Result<crate::extensions::CatalogReply, String> {
-        Err("Marketplace browsing is unavailable.".to_owned())
-    }
-
     /// Admitted mutation/Open jobs, including the gap before their first progress event.
     /// Must be a cheap in-memory query; metadata discovery is not an active job.
     fn has_active_jobs(&self) -> bool {
         false
     }
 
-    /// Create an independent context using the same backend implementation.
-    fn nightly_context(&self) -> Option<Box<dyn Backend>> {
-        None
-    }
-
-    /// Whether this (nightly) context can discover and install new pre-release builds: the
-    /// platform's Nightly signing trust is configured. Without it the UI offers neither, while
-    /// copies already installed stay manageable. Backends with no signing trust of their own
-    /// (test doubles) can install whatever they are asked to.
-    fn nightly_available(&self) -> bool {
-        true
-    }
     fn send(&mut self, command: Command);
     /// Events since the last call, oldest first.
     fn poll(&mut self) -> Vec<Event>;
@@ -480,7 +370,7 @@ pub trait Backend {
         None
     }
     fn capabilities(&self) -> Capabilities;
-    /// The machine apps would be installed on (on the web: the visitor's, best guess).
+    /// The machine apps would be installed on .
     fn platform(&self) -> Option<Platform>;
     /// The cached package format and published bytes the next install would download.
     /// Unknown until the backend has planned it; this must never perform installer discovery.
@@ -498,13 +388,13 @@ mod tests {
     #[test]
     fn install_folders_inherit_the_default_unless_the_app_has_an_override() {
         let mut locations = InstallLocations::default();
-        assert_eq!(locations.folder("photocraft"), None);
-        locations.root = Some("/Volumes/Craft".into());
-        locations.per_app.insert("photocraft".into(), "/Volumes/Photo".into());
-        assert_eq!(locations.folder("photocraft"), Some("/Volumes/Photo"));
-        assert_eq!(locations.folder("filmcraft"), Some("/Volumes/Craft"));
-        locations.per_app.remove("photocraft");
-        assert_eq!(locations.folder("photocraft"), Some("/Volumes/Craft"));
+        assert_eq!(locations.folder("example"), None);
+        locations.root = Some("/Volumes/Apps".into());
+        locations.per_app.insert("example".into(), "/Volumes/Photo".into());
+        assert_eq!(locations.folder("example"), Some("/Volumes/Photo"));
+        assert_eq!(locations.folder("other-app"), Some("/Volumes/Apps"));
+        locations.per_app.remove("example");
+        assert_eq!(locations.folder("example"), Some("/Volumes/Apps"));
     }
 
     #[test]

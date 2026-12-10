@@ -15,14 +15,9 @@ workspace = true
 # (`cargo xtask local serve`). Development only: release builds never enable it, so a shipped
 # launcher can't be steered away from GitHub's releases by an environment variable.
 local-mirror = ["lantern-update/local-mirror"]
-# Test infrastructure only: `backend::test_support` and the in-memory HTTP transport it needs, so
-# another crate's tests (the UI's) can drive a real Developer Builds backend with Native-produced
-# events. Only the UI's non-wasm dev-dependency enables it; production, desktop and wasm builds never do.
-test-support = []
 
 [dependencies]
 lantern-core = { workspace = true }
-lantern-nightly = { workspace = true }
 lantern-update = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -41,13 +36,11 @@ lantern-core = { workspace = true, features = ["test-support"] }
 # The tests' fake server answers with real gzip streams (Reply::Gzipped), on every platform.
 flate2 = "1"
 
-# Existing ZIP reader, also needed for the dedicated macOS nightly bundle. No revision change.
+# ZIP reader for the portable build.
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
-# Held-directory operations for Nightly only; this exact package is already locked transitively.
-rustix = { version = "=1.1.6", features = ["fs"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
 

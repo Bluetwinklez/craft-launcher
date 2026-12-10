@@ -158,7 +158,6 @@ fn test_harness_builder<State>(theme: egui::Theme) -> egui_kittest::HarnessBuild
         .with_accessibility_check(true)
         .with_render_cursor(false)
         .with_context_setup(move |ctx| {
-            lantern_ui_egui::framework::install_headless(ctx);
             lantern_ui_egui::theme::install_fonts(ctx, None);
             egui_extras::install_image_loaders(ctx);
             lantern_ui_egui::theme::apply(ctx, choice);

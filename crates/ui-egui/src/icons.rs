@@ -138,59 +138,9 @@ pub fn hub_mark() -> ImageSource<'static> {
     egui::include_image!("../../../assets/brand/lantern-mark.svg")
 }
 
-fn nightly_icon_revision(id: &str) -> &'static str {
-    lantern_core::hosted_catalog::metadata(id).and_then(|m| m.nightly_icon_sha256.as_deref()).unwrap_or("bundled")
-}
-
-/// Deep-background nightly artwork: prefers the signed hosted catalog's nightly icon from
-/// `getartcraft.com/launcher-nightly-icons/`, falling back to bundled artwork for offline use.
-/// Community or future unknown brands retain their supplied artwork, never a runtime tint.
-fn nightly_app(id: &str) -> Option<ImageSource<'static>> {
-    if let Some(png) = lantern_core::hosted_catalog::nightly_icon(id) {
-        let revision = nightly_icon_revision(id);
-        return Some(ImageSource::Bytes { uri: format!("bytes://nightly-icons/{id}/{revision}.png").into(), bytes: png.into() });
-    }
-    Some(match id {
-        "photocraft" => egui::include_image!("../../../assets/nightly-icons/photocraft.png"),
-        "vectorcraft" => egui::include_image!("../../../assets/nightly-icons/vectorcraft.png"),
-        "filmcraft" => egui::include_image!("../../../assets/nightly-icons/filmcraft.png"),
-        "lightcraft" => egui::include_image!("../../../assets/nightly-icons/lightcraft.png"),
-        "pdfcraft" => egui::include_image!("../../../assets/nightly-icons/pdfcraft.png"),
-        "effectcraft" => egui::include_image!("../../../assets/nightly-icons/effectcraft.png"),
-        "anicraft" => egui::include_image!("../../../assets/nightly-icons/anicraft.png"),
-        "designcraft" => egui::include_image!("../../../assets/nightly-icons/designcraft.png"),
-        "figcraft" => egui::include_image!("../../../assets/nightly-icons/figcraft.png"),
-        "soundcraft" => egui::include_image!("../../../assets/nightly-icons/soundcraft.png"),
-        "wordcraft" => egui::include_image!("../../../assets/nightly-icons/wordcraft.png"),
-        "deckcraft" => egui::include_image!("../../../assets/nightly-icons/deckcraft.png"),
-        "cadcraft" => egui::include_image!("../../../assets/nightly-icons/cadcraft.png"),
-        "gridcraft" => egui::include_image!("../../../assets/nightly-icons/gridcraft.png"),
-        "texturecraft" => egui::include_image!("../../../assets/nightly-icons/texturecraft.png"),
-        "materialcraft" => egui::include_image!("../../../assets/nightly-icons/materialcraft.png"),
-        "craft-anything" => egui::include_image!("../../../assets/nightly-icons/craft-anything.png"),
-        lantern_core::catalog::LAUNCHER_ID => egui::include_image!("../../../assets/nightly-icons/lantern.png"),
-        _ => return app(id),
-    })
-}
-
-/// Nightly-only artwork; the explicit translated Developer Build tag stays beside the title.
-/// Stable cards and the ordinary Launcher's Settings hero never use these sources.
-pub(crate) fn nightly_icon(ui: &mut egui::Ui, id: &str, name: &str, size: f32) {
-    let Some(source) = nightly_app(id) else { return };
-    let name = format!("{name} · {}", tl!("Developer Build"));
-    ui.add(egui::Image::new(source).fit_to_exact_size(egui::Vec2::splat(size)).alt_text(crate::i18n::fmt(tl!("{name} icon"), &[("name", &name)])));
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{desaturate, nightly_app, nightly_icon_revision};
-
-    #[test]
-    fn nightly_icon_falls_back_to_bundled_or_app_icon_when_unactivated() {
-        assert_eq!(nightly_icon_revision("photocraft"), "bundled");
-        assert!(nightly_app("photocraft").is_some());
-        assert!(nightly_app("nonexistent-app-id").is_none());
-    }
+    use super::desaturate;
 
     #[test]
     fn grey_pixels_have_no_colour_and_keep_their_alpha() {

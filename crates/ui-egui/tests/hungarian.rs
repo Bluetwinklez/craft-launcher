@@ -106,24 +106,20 @@ fn harness_on(view: ViewMode, os: Os) -> Harness<'static, Option<LauncherUi>> {
     lantern_ui_egui::i18n::set_test_lang(lantern_ui_egui::i18n::Lang::EN);
     let mut backend = Some(Fake { events: events(), clock: Rc::new(Cell::new(NOW)), os });
     let settings = Settings { view, notify: false, language: "hu".into(), theme: lantern_ui_egui::theme::ThemeChoice::Dark, ..Settings::default() };
-    Harness::builder()
-        .with_context_setup(lantern_ui_egui::framework::install_headless)
-        .with_size(egui::vec2(1180.0, 900.0))
-        .with_theme(egui::Theme::Dark)
-        .build_ui_state(
-            move |ui, state: &mut Option<LauncherUi>| {
-                if state.is_none()
-                    && let Some(b) = backend.take()
-                {
-                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings.clone()));
-                }
-                if let Some(l) = state.as_mut() {
-                    l.logic(&ui.ctx().clone(), &mut DesktopHost);
-                    l.ui(ui, &mut DesktopHost);
-                }
-            },
-            None,
-        )
+    Harness::builder().with_size(egui::vec2(1180.0, 900.0)).with_theme(egui::Theme::Dark).build_ui_state(
+        move |ui, state: &mut Option<LauncherUi>| {
+            if state.is_none()
+                && let Some(b) = backend.take()
+            {
+                *state = Some(LauncherUi::new(ui.ctx(), Box::new(b), settings.clone()));
+            }
+            if let Some(l) = state.as_mut() {
+                l.logic(&ui.ctx().clone(), &mut DesktopHost);
+                l.ui(ui, &mut DesktopHost);
+            }
+        },
+        None,
+    )
 }
 
 fn snapshot(h: &mut Harness<'_, Option<LauncherUi>>, name: &str) {

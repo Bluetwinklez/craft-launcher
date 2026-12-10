@@ -33,14 +33,6 @@ jobs:
       - name: Format
         shell: bash
         run: cargo fmt --all -- --check
-      - name: Signed test fixture
-        shell: bash
-        run: |
-          fixture_directory="$(cygpath -aw "$RUNNER_TEMP/lantern-signed-fixture")"
-          pwsh -NoLogo -NoProfile -NonInteractive -File packaging/windows/test-signed-test-fixture.ps1 -OutputDirectory "$fixture_directory.checks"
-          pwsh -NoLogo -NoProfile -NonInteractive -File packaging/windows/prepare-signed-test-fixture.ps1 -Destination "$fixture_directory"
-          echo "LANTERN_NIGHTLY_SIGNED_FIXTURE=$fixture_directory\pwsh.exe" >> "$GITHUB_ENV"
-          echo "LANTERN_NIGHTLY_SIGNED_FIXTURE_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked -- -D warnings

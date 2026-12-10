@@ -52,15 +52,6 @@ impl Paths {
         Self { data: root.join("data"), cache: root.join("cache") }
     }
 
-    /// A versioned namespace. Stable storage and records remain byte-for-byte compatible.
-    pub fn for_channel(mut self, channel: lantern_core::nightly::InstallChannel) -> Self {
-        if channel == lantern_core::nightly::InstallChannel::Nightly {
-            self.data = self.data.join("pre-release").join("v1");
-            self.cache = self.cache.join("pre-release").join("v1");
-        }
-        self
-    }
-
     pub fn downloads(&self) -> PathBuf {
         self.cache.join("downloads")
     }
@@ -82,17 +73,6 @@ impl Paths {
     /// How long to hold off calling upstream's API (after failures or HTTP 429), across restarts.
     pub fn feed_throttle(&self) -> PathBuf {
         self.cache.join("feed-throttle.json")
-    }
-
-    /// A picture of an app's details page, saved after its first download: under the revision of the
-    /// pictures repository it was fetched from, so a new revision never reads an old picture.
-    pub fn screenshot(&self, app: &str, key: &str) -> PathBuf {
-        self.cache.join("screenshots").join(lantern_core::details::SCREENSHOTS_REV).join(app).join(format!("{key}.jpg"))
-    }
-
-    /// Nightly-only bounded scheduling/result metadata, never release or descriptor bodies.
-    pub(crate) fn nightly_checks(&self) -> PathBuf {
-        self.data.join("nightly-checks-v1.json")
     }
 
     pub fn manifest(&self) -> PathBuf {
@@ -360,48 +340,6 @@ mod tests {
         assert_eq!(read["root"].as_str().map(PathBuf::from), Some(new.clone()));
         assert_eq!(read["other"].as_str().map(PathBuf::from), Some(sibling), "a folder that only shares the name's start is left alone");
         assert_eq!(std::fs::read_to_string(new.join("notes.txt")).unwrap(), old.display().to_string(), "only records change");
-    }
-
-    #[test]
-    fn nightly_paths_do_not_alias_stable_records_downloads_or_apps() {
-        use lantern_core::nightly::InstallChannel;
-        let root = tempfile::tempdir().unwrap();
-        let stable = Paths::under(root.path());
-        let nightly = stable.clone().for_channel(InstallChannel::Nightly);
-        assert_ne!(stable.manifest(), nightly.manifest());
-        assert_ne!(stable.downloads(), nightly.downloads());
-        assert_ne!(stable.apps(), nightly.apps());
-        assert!(nightly.data.starts_with(&stable.data));
-        assert!(nightly.cache.starts_with(&stable.cache));
-        assert_eq!(stable.clone().for_channel(InstallChannel::Stable).manifest(), stable.manifest());
-        assert!(!nightly.data.exists(), "choosing a namespace never creates or removes data");
-    }
-
-    /// Fedora Atomic desktops link `/home` to `var/home`: an alias above the launcher's own
-    /// folder is resolved, so Nightly storage is usable there, while one inside it still is not.
-    #[cfg(unix)]
-    #[test]
-    fn an_os_alias_above_the_launcher_folder_is_resolved_but_one_inside_it_is_kept() {
-        use lantern_core::nightly::InstallChannel;
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().canonicalize().unwrap();
-        std::fs::create_dir_all(root.join("var/home/user/.local/share")).unwrap();
-        std::os::unix::fs::symlink("var/home", root.join("home")).unwrap();
-        let share = root.join("home/user/.local/share");
-        let resolved = resolve_existing(&share.join(DIR));
-        assert_eq!(resolved, root.join("var/home/user/.local/share").join(DIR));
-        let paths = Paths { data: resolved.clone(), cache: resolved.join("cache") }.for_channel(InstallChannel::Nightly);
-        assert!(crate::nightly_profile::validate_paths(&paths).is_ok(), "a resolved OS alias is accepted");
-        let raw = Paths { data: share.join(DIR), cache: share.join(DIR).join("cache") }.for_channel(InstallChannel::Nightly);
-        assert!(crate::nightly_profile::validate_paths(&raw).is_err(), "an unresolved alias is still refused");
-
-        let real = root.join("elsewhere");
-        std::fs::create_dir(&real).unwrap();
-        let own = root.join("var/home/user/.local/share").join(DIR);
-        std::os::unix::fs::symlink(&real, &own).unwrap();
-        let aliased = Paths { data: resolve_existing(&share).join(DIR), cache: resolve_existing(&share).join(DIR).join("c") }
-            .for_channel(InstallChannel::Nightly);
-        assert!(crate::nightly_profile::validate_paths(&aliased).is_err(), "an alias of the launcher's own folder is refused");
     }
 
     #[test]

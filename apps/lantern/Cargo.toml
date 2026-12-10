@@ -17,7 +17,7 @@ path = "src/main.rs"
 workspace = true
 
 [features]
-# Development only: install from `cargo xtask local serve` (see the README).
+# Development only: install from a loopback mirror.
 local-mirror = ["lantern-native/local-mirror"]
 
 [dependencies]
@@ -71,5 +71,5 @@ tray-icon = { version = "0.26", default-features = false, features = ["ksni"] }
 rfd = { version = "=0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
 
 [build-dependencies]
-# Icon + VERSIONINFO for artcraft-launcher.exe; build.rs only uses it when targeting Windows.
+# Icon + VERSIONINFO for lantern.exe; build.rs only uses it when targeting Windows.
 winresource = "0.1"

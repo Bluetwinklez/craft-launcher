@@ -126,14 +126,11 @@ impl LauncherUi {
                 ui.label(RichText::new(&n.body).color(t.muted));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if (n.link.is_some() || self.notice_pages.contains_key(&n.id)) && ui.button(tl!("View announcement")).clicked() {
+                    if let Some(url) = &n.link
+                        && ui.button(tl!("View announcement")).clicked()
+                    {
                         self.settings.read_notices.insert(n.id.clone());
-                        if let Some(page) = self.notice_pages.get(&n.id).copied() {
-                            self.set_page(page);
-                            *close = true;
-                        } else if let Some(url) = &n.link {
-                            widgets::open_external_link(ui.ctx(), url);
-                        }
+                        widgets::open_external_link(ui.ctx(), url);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(tl!("Dismiss")).clicked() {

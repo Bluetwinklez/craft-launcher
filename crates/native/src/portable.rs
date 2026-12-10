@@ -226,41 +226,6 @@ pub(crate) fn install_checked(
     check_layout: &CheckLayout<'_>,
     commit: &mut dyn FnMut(&Record) -> Result<(), String>,
 ) -> Result<Record, String> {
-    install_with_authentication(package, check_layout, None, commit)
-}
-
-/// The signed Nightly entry point always authenticates its permitted staged executable.
-/// Stable's transaction entry point and policy are unchanged.
-pub(crate) fn install_signed(
-    package: Package<'_>,
-    check_layout: &CheckLayout<'_>,
-    commit: &mut dyn FnMut(&Record) -> Result<(), String>,
-) -> Result<Record, String> {
-    // The staged payload is authenticated as the row's own executable, whatever the app.
-    let adapter = windows_nightly_adapter(package.app)?;
-    install_with_authentication(
-        package,
-        check_layout,
-        Some(&move |root, files| crate::nightly_signing::authenticate_windows(adapter, root, files)),
-        commit,
-    )
-}
-
-/// The source-owned Windows row for this app: it names the executable Authenticode must vouch
-/// for. Every Windows Nightly row is that app's x86_64 ZIP, which an ARM64 Windows host runs
-/// too, so the row is looked up by app rather than by the host's architecture.
-fn windows_nightly_adapter(app: &LanternApp) -> Result<crate::nightly_profile::Adapter, String> {
-    crate::nightly_profile::for_app(app, Platform { os: Os::Windows, arch: Arch::X64 })
-}
-
-type Authenticate = dyn Fn(&Path, &[PathBuf]) -> Result<std::fs::File, String>;
-
-fn install_with_authentication(
-    package: Package<'_>,
-    check_layout: &CheckLayout<'_>,
-    authenticate: Option<&Authenticate>,
-    commit: &mut dyn FnMut(&Record) -> Result<(), String>,
-) -> Result<Record, String> {
     let Package { app, file, version, previous, paths, directory, replace } = package;
     let (destination, mut old_files) = match previous {
         Some(record) => {
@@ -285,7 +250,6 @@ fn install_with_authentication(
     std::fs::create_dir(&unpacked).map_err(|e| e.to_string())?;
     let (files, entries) = extract(file, &unpacked)?;
     check_layout(&files, &entries)?;
-    let _held_verified_executable = authenticate.map(|verify| verify(&unpacked, &files)).transpose()?;
     // Accept both a flat layout (files at the ZIP root) and a single wrapper-folder layout,
     // but never arbitrary nesting.
     let (unpacked, files) = flatten_zip_layout(app, &unpacked, files, &entries)?;
@@ -404,20 +368,6 @@ fn flatten_zip_layout(app: &LanternApp, unpacked: &Path, files: Vec<PathBuf>, en
     let files: Vec<PathBuf> =
         files.into_iter().map(|path| path.strip_prefix(&prefix).map(Path::to_path_buf).map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?;
     Ok((unpacked, files))
-}
-
-/// Do not inspect a saved directory before proving that its spelling is the owned app folder.
-pub(crate) fn validate_record_at(app: &LanternApp, record: &Record, expected: &Path) -> Result<(), String> {
-    let expected = resolve_missing(expected)?;
-    let parent = record.path.parent().ok_or("The nightly executable has no program folder.")?;
-    if !same_windows_path(parent, &expected)
-        || record.path.file_name() != Some(std::ffi::OsStr::new(&format!("{}.exe", app.id)))
-        || !record.files.iter().any(|file| same_windows_path(file, &record.path))
-    {
-        return Err("The saved nightly copy is outside its owned program folder.".into());
-    }
-    recorded_files(app, record)?;
-    Ok(())
 }
 
 /// Removes only recorded program files. Personal settings and documents remain.
@@ -620,107 +570,6 @@ pub(crate) mod tests {
         assert_eq!(std::fs::read(&exe).unwrap(), b"old launcher");
         assert!(!folder.join("README.md").exists());
         assert!(!staging.exists());
-    }
-
-    #[test]
-    fn refused_nightly_authentication_never_moves_old_files_or_commits_records() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::under(&dir.path().canonicalize().unwrap()).for_channel(lantern_core::nightly::InstallChannel::Nightly);
-        let app = LanternApp::by_id("photocraft").unwrap();
-        let adapter = crate::nightly_profile::Adapter::PhotoCraftWindowsV1;
-        let file = archive(dir.path(), "signed-successor.zip", &[("photocraft.exe", b"old program"), ("LICENSE-MIT", b"notice")]);
-        let old = install_checked(
-            Package {
-                app,
-                file: &file,
-                version: "1.0.0-nightly.20261121.2.1.gabcdefabcdef",
-                previous: None,
-                paths: &paths,
-                directory: None,
-                replace: false,
-            },
-            &|files, entries| adapter.validate_layout(files, entries),
-            &mut |_| Ok(()),
-        )
-        .unwrap();
-        let profile = adapter.profile_root(&paths).unwrap();
-        std::fs::create_dir_all(&profile).unwrap();
-        let personal = profile.join("preferences.json");
-        std::fs::write(&personal, b"personal state").unwrap();
-        std::fs::write(paths.manifest(), b"old ownership record").unwrap();
-        let new = archive(dir.path(), "new-signed-successor.zip", &[("photocraft.exe", b"new program"), ("NOTICE", b"new notice")]);
-        let before = std::fs::metadata(&old.path).unwrap().modified().unwrap();
-        let mut committed = false;
-        let result = install_with_authentication(
-            Package {
-                app,
-                file: &new,
-                version: "1.0.0-nightly.20261121.3.1.gabcdefabcdef",
-                previous: Some(&old),
-                paths: &paths,
-                directory: None,
-                replace: false,
-            },
-            &|files, entries| adapter.validate_layout(files, entries),
-            Some(&|root, files| {
-                assert!(root.join("photocraft.exe").is_file());
-                assert!(files.contains(&PathBuf::from("photocraft.exe")));
-                Err("wrong publisher or invalid timestamp".into())
-            }),
-            &mut |_| {
-                committed = true;
-                Ok(())
-            },
-        );
-        assert!(result.unwrap_err().contains("wrong publisher"));
-        assert!(!committed);
-        assert_eq!(std::fs::read(&old.path).unwrap(), b"old program");
-        assert_eq!(std::fs::metadata(&old.path).unwrap().modified().unwrap(), before);
-        assert!(!old.path.parent().unwrap().join("NOTICE").exists());
-        assert_eq!(std::fs::read(personal).unwrap(), b"personal state");
-        assert_eq!(std::fs::read(paths.manifest()).unwrap(), b"old ownership record");
-    }
-
-    #[test]
-    fn failed_fresh_nightly_commit_removes_its_empty_program_folder_and_allows_retry() {
-        let dir = tempfile::tempdir().unwrap();
-        let stable = Paths::under(&dir.path().canonicalize().unwrap());
-        let paths = stable.clone().for_channel(lantern_core::nightly::InstallChannel::Nightly);
-        let app = LanternApp::by_id("photocraft").unwrap();
-        let adapter = crate::nightly_profile::Adapter::PhotoCraftWindowsV1;
-        let profile = adapter.profile_root(&paths).unwrap();
-        std::fs::create_dir_all(&profile).unwrap();
-        let personal = profile.join("preferences.json");
-        std::fs::write(&personal, b"nightly preferences").unwrap();
-        let sentinel = stable.data.join("stable-sentinel");
-        std::fs::write(&sentinel, b"stable bytes").unwrap();
-        let modified = std::fs::metadata(&sentinel).unwrap().modified().unwrap();
-        let zip = archive(dir.path(), "nightly.zip", &[("photocraft.exe", b"new program"), ("LICENSE-MIT", b"notice")]);
-        let package = || Package {
-            app,
-            file: &zip,
-            version: "1.0.0-nightly.20261120.1.1.gabcdefabcdef",
-            previous: None,
-            paths: &paths,
-            directory: None,
-            replace: false,
-        };
-        let committed = std::cell::Cell::new(false);
-        let error = install_checked(package(), &|files, entries| adapter.validate_layout(files, entries), &mut |record| {
-            assert_eq!(std::fs::read(&record.path).unwrap(), b"new program");
-            committed.set(true);
-            Err("Developer builds were turned off before commit".into())
-        })
-        .unwrap_err();
-        assert!(committed.get());
-        assert_eq!(error, "Developer builds were turned off before commit");
-        assert!(!paths.apps().join(app.id).exists(), "a refused fresh install must not block the next admission");
-        assert!(!paths.manifest().exists());
-        let record = install_checked(package(), &|files, entries| adapter.validate_layout(files, entries), &mut |_| Ok(())).unwrap();
-        assert_eq!(std::fs::read(record.path).unwrap(), b"new program");
-        assert_eq!(std::fs::read(&personal).unwrap(), b"nightly preferences");
-        assert_eq!(std::fs::read(&sentinel).unwrap(), b"stable bytes");
-        assert_eq!(std::fs::metadata(&sentinel).unwrap().modified().unwrap(), modified);
     }
 
     #[test]

@@ -60,7 +60,7 @@ pub trait ReleaseSource: Send + Sync {
             return Answer { latest: saved, source: Source::Cache };
         }
         let latest = match self.versions_within(query, max_age) {
-            Ok(list) => release::choose_version_for(&list, track, query.separate_nightly).map_or(LatestRelease::None, LatestRelease::Found),
+            Ok(list) => release::choose_version(&list, track).map_or(LatestRelease::None, LatestRelease::Found),
             Err(why) => LatestRelease::Failed(why),
         };
         Answer { latest, source: Source::GitHubApi }
@@ -204,8 +204,8 @@ impl GitHubSource {
         prereleases: bool,
         mut fetch: impl FnMut(&str, Option<&str>) -> Result<Fetched, String>,
     ) -> Result<Option<Answer>, String> {
-        let (repo, separate) = (query.repo.as_str(), query.separate_nightly);
-        let per_page = if separate { VERSIONS_PAGE } else { LIST_PAGE };
+        let repo = query.repo.as_str();
+        let per_page = LIST_PAGE;
         let url = if prereleases {
             format!("https://api.github.com/repos/{repo}/releases?per_page={per_page}")
         } else {
@@ -377,7 +377,7 @@ impl GitHubSource {
         let sums = self.http.get_text(&sums_url)?.map(|t| release::parse_sha256sums(&t)).unwrap_or_default();
         let r = release::release_from_sums(repo, &tag, &sums);
         if !release::ordinary_release_allowed(&r) {
-            return Err("The latest release is a Nightly of the separate developer channel, not an ordinary release.".into());
+            return Err("The latest release is a Nightly, not an ordinary release.".into());
         }
         self.store(repo, Entry { etag: None, release: Some(r.clone()), prereleases: false, fetched_at: crate::now() });
         Ok(Answer { latest: LatestRelease::Found(r), source: Source::GitHubPages })
@@ -486,7 +486,7 @@ impl GitHubSource {
     fn saved_choice_in(&self, query: &ReleaseQuery, track: &lantern_core::protocol::VersionTrack) -> Option<LatestRelease> {
         let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
         let (_, list) = cache.versions.get(&query.repo)?;
-        Some(release::choose_version_for(list, track, query.separate_nightly).map_or(LatestRelease::None, LatestRelease::Found))
+        Some(release::choose_version(list, track).map_or(LatestRelease::None, LatestRelease::Found))
     }
 
     /// Why the API gave no answer when it was the launcher's own budget that held the request
@@ -580,9 +580,8 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    /// PhotoCraft's own repo has the separate channel; any other repo in these tests does not.
     fn q(repo: &str) -> ReleaseQuery {
-        ReleaseQuery { repo: repo.into(), separate_nightly: repo == REPO, former_repo: None, priority: Default::default() }
+        ReleaseQuery { repo: repo.into(), former_repo: None, priority: Default::default() }
     }
 
     const REPO: &str = "storytold/photocraft";

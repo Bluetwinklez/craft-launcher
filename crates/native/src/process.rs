@@ -185,105 +185,6 @@ pub fn spawn_detached(mut cmd: Command) -> Result<(), String> {
     Ok(())
 }
 
-/// Observe only the initial startup of a Developer Build. An immediate nonzero
-/// exit is an Open failure; a clean exit can be a successful single-instance
-/// handoff. A running application is reaped asynchronously, never killed at the
-/// deadline. Do not capture private application output or keep its pipes open.
-pub(crate) fn spawn_observed(cmd: Command) -> Result<(), String> {
-    spawn_observed_for(cmd, Duration::from_secs(1))
-}
-
-fn spawn_observed_for(mut cmd: Command, startup: Duration) -> Result<(), String> {
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("couldn't start it ({e})"))?;
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => return Ok(()),
-            Ok(Some(status)) => return Err(format!("The Developer Build exited during startup ({status}).")),
-            Ok(None) if started.elapsed() < startup => std::thread::sleep(Duration::from_millis(15)),
-            Ok(None) => {
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return Ok(());
-            }
-            Err(error) => {
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return Err(format!("Couldn't observe Developer Build startup ({error})."));
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod observed_startup_tests {
-    use super::*;
-
-    fn exit_command(code: i32) -> Command {
-        #[cfg(windows)]
-        let mut cmd = command("cmd.exe");
-        #[cfg(not(windows))]
-        let mut cmd = command("/bin/sh");
-        #[cfg(windows)]
-        cmd.args(["/D", "/C", &format!("exit /b {code}")]);
-        #[cfg(not(windows))]
-        cmd.args(["-c", &format!("exit {code}")]);
-        cmd
-    }
-
-    #[test]
-    fn observed_startup_reports_nonzero_exit() {
-        let error = spawn_observed_for(exit_command(7), Duration::from_secs(5)).unwrap_err();
-        assert!(error.contains("exited during startup") && error.contains('7'), "{error}");
-    }
-
-    #[test]
-    fn observed_startup_accepts_clean_single_instance_handoff() {
-        spawn_observed(exit_command(0)).unwrap();
-    }
-
-    #[test]
-    fn observed_startup_reports_missing_binary() {
-        let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("missing-app.exe");
-        let error = launch_binary(&missing, &[]).unwrap_err();
-        assert!(error.contains("couldn't start it"), "{error}");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn observed_startup_does_not_kill_the_running_app() {
-        let dir = tempfile::tempdir().unwrap();
-        let release = dir.path().join("release");
-        let marker = dir.path().join("finished");
-        let mut cmd = command("/bin/sh");
-        // The child cannot finish successfully until the observer returns and releases it.
-        // A watchdog bounds the fixture even if the observer incorrectly waits for exit.
-        cmd.args([
-            "-c",
-            r#"n=0; while [ ! -f "$1" ]; do
-            [ "$n" -lt 300 ] || exit 1
-            n=$((n + 1))
-            sleep 0.1
-        done
-        touch "$2""#,
-            "fixture",
-        ])
-        .arg(&release)
-        .arg(&marker);
-        spawn_observed_for(cmd, Duration::from_millis(50)).unwrap();
-        assert!(!marker.exists(), "the child must still be waiting for release");
-        std::fs::write(&release, []).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !marker.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(marker.exists(), "the launched process should finish normally after release");
-    }
-}
-
 /// Waits up to `timeout` for the process `pid` to exit, and says whether it has. A process that
 /// can't be opened, because it's gone or never was, counts as exited.
 #[cfg(windows)]
@@ -346,11 +247,6 @@ fn which_in(path: &std::ffi::OsStr, cwd: Option<&Path>, name: &str) -> Option<st
         .filter_map(|d| if d.is_absolute() { Some(d) } else { cwd.map(|c| c.join(d)) })
         .map(|d| d.join(name))
         .find(|p| p.is_file())
-}
-
-/// Starts a Developer Build binary from its own folder and observes early exit.
-pub fn launch_binary(exe: &Path, args: &[String]) -> Result<(), String> {
-    spawn_observed(binary_command(exe, args, &[]))
 }
 
 /// Starts an app binary from its own folder with `env` added to its environment. Inside the

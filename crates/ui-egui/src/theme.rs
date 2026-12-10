@@ -199,7 +199,7 @@ impl Tokens {
         rgb(if self.dark { app.ink_dark } else { app.ink_light })
     }
 
-    /// Column headings of the catalog (wide and narrow) and extension tables: the framework's muted text token,
+    /// Column headings of the catalog (wide and narrow) and extension tables: the muted text token,
     /// which reads at WCAG AA (4.5:1) on `table_header`, `context_surface`, `bg` and `surface`.
     pub fn table_heading(&self) -> Color32 {
         self.muted
@@ -389,10 +389,6 @@ pub fn install_fonts(ctx: &egui::Context, cjk: Option<Lang>) {
             Arc::make_mut(font).tweak.scale *= f32::from(pct) / 100.0;
         }
     }
-    // The craft-ui runtime keeps its own record of the fonts.
-    #[cfg(not(target_arch = "wasm32"))]
-    lantern_ui::fonts::load(ctx, definitions);
-    #[cfg(target_arch = "wasm32")]
     ctx.set_fonts(definitions);
 }
 

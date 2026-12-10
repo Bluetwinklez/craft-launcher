@@ -1,6 +1,6 @@
 //! An app's details page: a card that pops up in the middle of the window over a dimmed grid, with
 //! arrows to the next and previous app and a click anywhere outside it to close. Hand-written copy
-//! and screenshots come from `core::details`; the live facts (version, date, download size, release
+//! comes from `core::details`; the live facts (version, date, download size, release
 //! notes) from the app's latest GitHub release.
 
 use lantern_core::LanternApp;
@@ -19,13 +19,9 @@ use crate::theme::{self, Tokens, rgb};
 use crate::views::date_text;
 use crate::widgets::{self, Glyph, Kind};
 
-/// Screenshots are 8:5.
-const SHOT_ASPECT: f32 = 0.625;
 const PAD: f32 = theme::PAD;
 /// As tall as the name, headline, "Like …" and version lines beside it, so the icon fills the row.
 const ICON: f32 = 76.0;
-/// The previous / next buttons over a picture.
-const ARROW: f32 = 36.0;
 const SLIDE_SECS: f32 = 0.22;
 /// The width of the main button and its menu in the page's top, when the page is wide.
 const ACTION_W: f32 = 300.0;
@@ -61,64 +57,7 @@ fn platform_icons(ui: &mut Ui, platforms: &str, t: &Tokens) {
     });
 }
 
-/// A details picture, as the backend has sent it.
-pub(crate) enum Picture {
-    /// Asked for, not here yet.
-    Loading,
-    Ready(Arc<[u8]>),
-    /// Why it couldn't be had (offline, not published…).
-    Failed(String),
-}
-
-impl Picture {
-    pub(crate) fn from_result(result: Result<Vec<u8>, String>) -> Self {
-        match result {
-            // The backend already enforces the pixel budget; re-check here so bytes can never
-            // reach egui's image loader (which allocates from the JPEG header) unvalidated.
-            Ok(bytes) if lantern_core::details::screenshot_within_budget(&bytes) => Self::Ready(bytes.into()),
-            Ok(_) => Self::Failed("the picture's dimensions are too large".into()),
-            Err(why) => Self::Failed(why),
-        }
-    }
-}
-
 impl LauncherUi {
-    /// Asks the backend for the pictures of `app`'s page that we don't have. Pictures that failed
-    /// earlier are asked for again: opening the page is the "try again".
-    fn request_pictures(&mut self, app: &str) {
-        let Some(details) = self.backend.catalog_details(app) else { return };
-        let mut missing = false;
-        for shot in details.shots {
-            let key = (details.id.to_string(), shot.key.to_string());
-            if !matches!(self.pictures.get(&key), Some(Picture::Ready(_) | Picture::Loading)) {
-                self.pictures.insert(key, Picture::Loading);
-                missing = true;
-            }
-        }
-        if missing {
-            self.act_command(Command::FetchScreenshots { app: details.id.to_string() });
-        }
-    }
-
-    /// Why the picture couldn't be had, if that is what happened to it.
-    fn failure(&self, app: &str, key: &str) -> Option<String> {
-        match self.pictures.get(&(app.to_string(), key.to_string())) {
-            Some(Picture::Failed(why)) => Some(why.clone()),
-            _ => None,
-        }
-    }
-
-    /// The picture to draw, once it has arrived.
-    fn picture_source(&self, app: &str, key: &str) -> Option<egui::ImageSource<'static>> {
-        match self.pictures.get(&(app.to_string(), key.to_string())) {
-            Some(Picture::Ready(bytes)) => Some(egui::ImageSource::Bytes {
-                uri: format!("bytes://screenshots/{app}/{key}.jpg").into(),
-                bytes: egui::load::Bytes::Shared(bytes.clone()),
-            }),
-            _ => None,
-        }
-    }
-
     /// Draws the drawer for `self.detail`, sliding in and out. Call it every frame, after the
     /// main panels, so it covers them.
     pub(crate) fn details_drawer(&mut self, ctx: &egui::Context) {
@@ -126,11 +65,7 @@ impl LauncherUi {
             && self.detail_shown.as_ref() != Some(id)
         {
             self.detail_shown = Some(id.clone());
-            self.detail_shot = 0;
             self.detail_tab = DetailTab::Overview;
-            self.detail_zoom = false;
-            let app = id.clone();
-            self.request_pictures(&app);
         }
         // Asked every frame, even while closed, so the first opening starts from 0 and slides.
         let open = self.detail.is_some();
@@ -150,11 +85,7 @@ impl LauncherUi {
         if self.entry(&id).is_none() {
             return;
         }
-        // A dialog opened from the launcher header takes over from the enlarged picture.
-        if !open || self.dialog.is_some() {
-            self.detail_zoom = false;
-        }
-        self.details_keys(ctx, details, open);
+        self.details_keys(ctx, open);
 
         let t = Tokens::get(ctx);
         // Keep both the page and its hit-blocking backdrop below the launcher header.
@@ -164,9 +95,6 @@ impl LauncherUi {
         let panel = Rect::from_center_size(area.center() + vec2(0.0, (1.0 - k) * 24.0), vec2(width, height));
         self.details_scrim(ctx, area, k, &t);
         self.details_page(ctx, details, &id, panel, k, &t);
-        if self.detail_zoom && open {
-            self.lightbox(ctx, details, &t);
-        }
     }
 
     /// The card: the panel's chrome and the scrollable page inside it, at `panel`.
@@ -317,9 +245,8 @@ impl LauncherUi {
         }
     }
 
-    /// The page below the hero: the story, pictures, features and release facts, in two columns
-    /// when the card is wide (release facts under both when there are pictures to make columns)
-    /// and stacked when it isn't.
+    /// The page below the hero: the story, features and release facts, in two columns when the
+    /// card is wide and stacked when it isn't.
     fn details_body(&mut self, ui: &mut Ui, entry: &AppEntry, details: &AppDetails, wide: bool, t: &Tokens) {
         ui.set_width(ui.available_width());
         if wide && ui.ctx().content_rect().width() >= 1200.0 {
@@ -368,15 +295,10 @@ impl LauncherUi {
             });
             ui.add_space(20.0);
             features(ui, details, entry.app, t);
-            if !details.shots.is_empty() {
-                self.gallery(ui, details, t, rgb(entry.app.color));
-            }
             return;
         }
-        let app_color = rgb(entry.app.color);
-        if wide && details.shots.is_empty() {
-            // No pictures to fill the left side: the story and features share it, and the
-            // release facts take the right, so neither side is left empty.
+        if wide {
+            // The story and features share the left side, and the release facts take the right.
             let gap = theme::COLUMN_GAP;
             let total = ui.available_width();
             let left_w = ((total - gap) * 0.58).floor();
@@ -398,36 +320,7 @@ impl LauncherUi {
                     self.release_section(ui, entry, details, t, 2);
                 });
             });
-        } else if wide {
-            let gap = theme::COLUMN_GAP;
-            let total = ui.available_width();
-            let left_w = ((total - gap) * 0.58).floor();
-            let right_w = total - gap - left_w;
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                ui.vertical(|ui| {
-                    ui.set_width(left_w);
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    self.gallery(ui, details, t, app_color);
-                    ui.add_space(8.0);
-                    for p in details.paragraphs() {
-                        ui.add(egui::Label::new(RichText::new(tr_ctx(current(), details.id, p)).size(14.5).color(t.ink)).wrap());
-                    }
-                });
-                ui.vertical(|ui| {
-                    ui.set_width(right_w);
-                    ui.spacing_mut().item_spacing.y = 8.0;
-                    features(ui, details, entry.app, t);
-                });
-            });
-            // The release gets the full width under both columns, so neither column
-            // is left with an empty tail: its facts sit in one row of four.
-            ui.add_space(22.0);
-            ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top() - 11.0, t.hairline());
-            self.release_section(ui, entry, details, t, 4);
         } else {
-            self.gallery(ui, details, t, app_color);
-            ui.add_space(8.0);
             for p in details.paragraphs() {
                 ui.add(egui::Label::new(RichText::new(tr_ctx(current(), details.id, p)).size(14.5).color(t.ink)).wrap());
             }
@@ -469,38 +362,15 @@ impl LauncherUi {
         (around(at + n - 1), around(at + 1))
     }
 
-    /// Esc closes the enlarged picture first, then the drawer; ← and → flip through the pictures.
-    /// Nothing happens under a dialog, and the arrows leave a text field alone.
-    fn details_keys(&mut self, ctx: &egui::Context, details: &AppDetails, open: bool) {
+    /// Esc closes the drawer, unless a dialog is open over it.
+    fn details_keys(&mut self, ctx: &egui::Context, open: bool) {
         if !open || self.dialog.is_some() {
             return;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            if self.detail_zoom {
-                self.detail_zoom = false;
-            } else {
-                self.detail = None;
-                self.detail_catalog_navigation = false;
-            }
+            self.detail = None;
+            self.detail_catalog_navigation = false;
         }
-        let shots = details.shots.len();
-        if shots > 1 && !ctx.egui_wants_keyboard_input() {
-            if ctx.input(|i| i.key_pressed(egui::Key::ArrowRight)) {
-                self.flip_shot(shots, true);
-            }
-            if ctx.input(|i| i.key_pressed(egui::Key::ArrowLeft)) {
-                self.flip_shot(shots, false);
-            }
-        }
-    }
-
-    /// Moves to the next (or previous) of `count` pictures, wrapping around.
-    fn flip_shot(&mut self, count: usize, forward: bool) {
-        if count < 2 {
-            return;
-        }
-        let at = self.detail_shot.min(count - 1);
-        self.detail_shot = if forward { (at + 1) % count } else { (at + count - 1) % count };
     }
 
     /// The page behind the drawer, dimmed (egui can't blur what is under a layer); a click on it closes the drawer.
@@ -604,9 +474,6 @@ impl LauncherUi {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 ui.horizontal(|ui| {
                     widgets::wordmark(ui, app, theme::PAGE_TITLE);
-                    if self.is_nightly_only(entry) {
-                        widgets::badge(ui, tl!("Nightly only"), t.accent_ink);
-                    }
                 });
                 ui.add(egui::Label::new(RichText::new(tr_ctx(current(), details.id, details.headline)).size(15.0).color(t.ink)).wrap());
                 // "Version 0.5.0 · Oct 8, 2026", or the installed-versus-latest line.
@@ -634,8 +501,7 @@ impl LauncherUi {
         widgets::eyebrow(ui, "02", tl!("Latest release"));
         ui.add_space(4.0);
         let Some(r) = entry.release() else {
-            let msg = if self.is_nightly_only(entry) { tl!("Available in Developer Builds") } else { tl!("No release published yet") };
-            ui.label(RichText::new(msg).color(t.muted));
+            ui.label(RichText::new(tl!("No release published yet")).color(t.muted));
             return;
         };
         let size = self.platform.and_then(|p| {
@@ -688,153 +554,6 @@ impl LauncherUi {
         widgets::eyebrow(ui, "03", tl!("What's Changed"));
         crate::notes::show_in_details(ui, &r.notes);
     }
-
-    /// The current screenshot, large, below the header; ‹ › flip through them, a click or Esc closes it.
-    fn lightbox(&mut self, ctx: &egui::Context, details: &AppDetails, t: &Tokens) {
-        let count = details.shots.len();
-        let at = self.detail_shot.min(count.saturating_sub(1));
-        let Some(shot) = details.shots.get(at) else {
-            self.detail_zoom = false;
-            return;
-        };
-        let src = self.picture_source(details.id, shot.key);
-        let failed = self.failure(details.id, shot.key);
-        let full = crate::sheet::content_rect(ctx);
-        egui::Area::new(Id::unique("details-lightbox"))
-            .order(Order::Tooltip)
-            .fixed_pos(full.min)
-            .constrain(false)
-            .role(egui::Role::Dialog)
-            .accessible_name(format!("{}: {}", tl!("Enlarge picture"), self.entry(details.id).map_or("", |entry| entry.app.name)))
-            .show(ctx, |ui| {
-                ui.set_clip_rect(ui.clip_rect().intersect(full));
-                let (rect, backdrop) = ui.allocate_exact_size(full.size(), Sense::click());
-                ui.painter().rect_filled(rect, CornerRadius::ZERO, theme::backdrop());
-                // As large as the window allows, but no larger than 1400 points: the files are 1200 px wide.
-                let room = rect.shrink2(vec2(112.0, 96.0));
-                let w = room.width().min(room.height() / SHOT_ASPECT).clamp(1.0, 1400.0);
-                let pic = Rect::from_center_size(rect.center(), vec2(w, w * SHOT_ASPECT));
-                match src {
-                    Some(src) => egui::Image::new(src).paint_at(ui, pic),
-                    // Flipped to a picture that hasn't arrived: the same frame, saying so.
-                    None => placeholder(ui, pic, Id::unique("lightbox-placeholder"), failed.as_deref(), t, true),
-                }
-                ui.painter().rect_stroke(pic, CornerRadius::ZERO, Stroke::new(1.0, theme::backdrop_ink(40)), egui::StrokeKind::Outside);
-                let caption = if count > 1 { format!("{} · {}/{count}", shot.caption, at + 1) } else { shot.caption.to_string() };
-                let ink = theme::backdrop_ink(190);
-                let galley = widgets::hud_galley(ui, &caption, ink);
-                let caption_at = pos2(rect.center().x - galley.size().x / 2.0, pic.bottom() + 14.0);
-                ui.painter().galley(caption_at, galley, ink);
-
-                if count > 1 {
-                    let y = pic.center().y - ARROW / 2.0;
-                    let prev = Rect::from_min_size(pos2(pic.left() - 16.0 - ARROW, y), vec2(ARROW, ARROW));
-                    let next = Rect::from_min_size(pos2(pic.right() + 16.0, y), vec2(ARROW, ARROW));
-                    if arrow_button(ui, prev, Id::unique("zoom-prev"), true, tl!("Previous picture (←)"), t) {
-                        self.flip_shot(count, false);
-                    }
-                    if arrow_button(ui, next, Id::unique("zoom-next"), false, tl!("Next picture (→)"), t) {
-                        self.flip_shot(count, true);
-                    }
-                }
-                let close =
-                    Rect::from_min_size(pos2(rect.right() - 16.0 - theme::CONTROL_H, rect.top() + 16.0), vec2(theme::CONTROL_H, theme::CONTROL_H));
-                let mut done = backdrop.clicked();
-                ui.scope_builder(egui::UiBuilder::new().max_rect(close), |ui| {
-                    done |= widgets::glyph_button(ui, Glyph::Close, tl!("Close (Esc)")).clicked();
-                });
-                if done {
-                    self.detail_zoom = false;
-                }
-            });
-    }
-
-    /// The lead screenshot, its caption, and a row of thumbnails to switch between them. A picture
-    /// that hasn't arrived is a frame of the same size saying so, so nothing moves when it does.
-    fn gallery(&mut self, ui: &mut Ui, details: &AppDetails, t: &Tokens, app_color: Color32) {
-        let Some(&current) = details.shots.get(self.detail_shot).or(details.shots.first()) else { return };
-        let w = ui.available_width();
-        let pic = match self.picture_source(details.id, current.key) {
-            Some(lead) => {
-                let image = ui.add(egui::Image::new(lead).fit_to_exact_size(vec2(w, w * SHOT_ASPECT)).sense(Sense::click()));
-                image.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Enlarge picture")));
-                let rect = image.rect;
-                // The arrows below are added after the picture, so they keep their own clicks.
-                if image.on_hover_cursor(egui::CursorIcon::ZoomIn).on_hover_text(tl!("Click to enlarge")).clicked() {
-                    self.detail_zoom = true;
-                }
-                rect
-            }
-            None => {
-                let (rect, _) = ui.allocate_exact_size(vec2(w, w * SHOT_ASPECT), Sense::hover());
-                let failed = self.failure(details.id, current.key);
-                placeholder(ui, rect, Id::unique("lead-placeholder"), failed.as_deref(), t, false);
-                rect
-            }
-        };
-        ui.painter().rect_stroke(pic, CornerRadius::ZERO, t.hairline(), egui::StrokeKind::Inside);
-        let count = details.shots.len();
-        if count < 2 {
-            widgets::hud(ui, current.caption, t.faint);
-            return;
-        }
-        // Previous and next, over the sides of the picture.
-        let y = pic.center().y - ARROW / 2.0;
-        let prev = Rect::from_min_size(pos2(pic.left() + 10.0, y), vec2(ARROW, ARROW));
-        let next = Rect::from_min_size(pos2(pic.right() - 10.0 - ARROW, y), vec2(ARROW, ARROW));
-        if arrow_button(ui, prev, Id::unique("shot-prev"), true, tl!("Previous picture (←)"), t) {
-            self.flip_shot(count, false);
-        }
-        if arrow_button(ui, next, Id::unique("shot-next"), false, tl!("Next picture (→)"), t) {
-            self.flip_shot(count, true);
-        }
-        widgets::hud(ui, &format!("{} · {}/{count}", current.caption, self.detail_shot.min(count - 1) + 1), t.faint);
-        let gap = 8.0;
-        let thumb_w = ((w - gap * (count as f32 - 1.0)) / count as f32).floor().max(1.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
-            for (i, shot) in details.shots.iter().enumerate() {
-                let selected = i == self.detail_shot;
-                let size = vec2(thumb_w, thumb_w * SHOT_ASPECT);
-                let resp = match self.picture_source(details.id, shot.key) {
-                    Some(src) => ui.add(egui::Image::new(src).fit_to_exact_size(size).sense(Sense::click())),
-                    // Too small for words: a blank frame, still there to pick.
-                    None => {
-                        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                        ui.painter().rect_filled(rect, CornerRadius::ZERO, t.sunken);
-                        resp
-                    }
-                };
-                // The other pictures sit under a veil of the page's own background (a little lighter on hover):
-                // they fade toward the page, not toward grey, in both themes.
-                if !selected {
-                    let veil = if resp.hovered() { 0.25 } else { 0.55 };
-                    ui.painter().rect_filled(resp.rect, CornerRadius::ZERO, t.bg.gamma_multiply(veil));
-                }
-                let stroke = if selected { Stroke::new(2.0, app_color) } else { t.hairline() };
-                ui.painter().rect_stroke(resp.rect, CornerRadius::ZERO, stroke, egui::StrokeKind::Inside);
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, shot.caption));
-                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(shot.caption).clicked() {
-                    self.detail_shot = i;
-                }
-            }
-        });
-    }
-}
-
-/// What stands in for a picture that isn't here: a frame of the picture's size saying why. `failed`
-/// is the reason the picture couldn't be had; without one it is still on its way.
-fn placeholder(ui: &mut Ui, rect: Rect, id: Id, failed: Option<&str>, t: &Tokens, over_backdrop: bool) {
-    let text = if failed.is_some() { tl!("Pictures couldn't be loaded. Reopen this page to try again.") } else { tl!("Loading pictures…") };
-    ui.painter().rect_filled(rect, CornerRadius::ZERO, if over_backdrop { theme::backdrop_panel() } else { t.sunken });
-    let ink = if over_backdrop { theme::backdrop_ink(190) } else { t.faint };
-    let galley = ui.painter().layout(text.to_string(), egui::FontId::proportional(13.5), ink, (rect.width() - 32.0).max(1.0));
-    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, ink);
-    let resp = ui.interact(rect, id, Sense::hover());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-    if let Some(why) = failed {
-        resp.on_hover_text(why);
-    }
 }
 
 /// A square header-style button with a chevron: previous (`left`) or next app. True when clicked.
@@ -881,18 +600,4 @@ fn features(ui: &mut Ui, details: &AppDetails, app: &LanternApp, t: &Tokens) {
             ui.add(egui::Label::new(RichText::new(tr_ctx(current(), details.id, f.text)).size(13.5).color(t.muted)).wrap());
         });
     }
-}
-
-/// A square button with a chevron, drawn over a picture: opaque enough to read on any image,
-/// inverted on hover like the site's outlined buttons. True when clicked.
-fn arrow_button(ui: &mut Ui, rect: Rect, id: Id, left: bool, tip: &str, t: &Tokens) -> bool {
-    let resp = ui.interact(rect, id, Sense::click());
-    let (fill, ink) = if resp.hovered() { (t.invert_bg, t.invert_fg) } else { (t.bg.gamma_multiply(0.92), t.ink) };
-    let painter = ui.painter();
-    painter.rect(rect, CornerRadius::ZERO, fill, Stroke::new(1.0, t.line_strong), egui::StrokeKind::Inside);
-    let (c, s) = (rect.center(), if left { -1.0 } else { 1.0 });
-    let points = vec![pos2(c.x - s * 3.5, c.y - 6.0), pos2(c.x + s * 3.5, c.y), pos2(c.x - s * 3.5, c.y + 6.0)];
-    painter.add(egui::Shape::line(points, Stroke::new(1.75, ink)));
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip).clicked()
 }

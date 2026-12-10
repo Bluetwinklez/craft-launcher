@@ -1,4 +1,4 @@
-//! Lantern: install, update and open the app suite.
+//! Lantern: install, update and open your apps.
 //!
 //! The window can close to the tray (menu bar) and keep checking for updates, or quit entirely.
 
@@ -9,7 +9,6 @@ mod custom_icons;
 #[cfg(target_os = "macos")]
 mod hiding;
 mod logging;
-mod mock;
 mod motion;
 mod settings_file;
 #[cfg(target_os = "macos")]
@@ -50,20 +49,6 @@ fn main() -> ExitCode {
     for line in moved {
         log::info!("{line}");
     }
-    let cli: Vec<_> = std::env::args_os().skip(1).collect();
-    if cli.iter().any(|arg| arg == "--mock-state" || arg == "--mock-route" || arg == "--mock-capture") {
-        let result = mock::run_cli(cli);
-        return match result {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(message) => {
-                eprintln!("Lantern: {message}");
-                ExitCode::FAILURE
-            }
-        };
-    }
-    // Lantern offers the apps its catalog lists as community apps, not the bundled suite (the design
-    // preview above keeps the suite its fixture describes).
-    lantern_core::hosted_catalog::hide_suite();
     // A copy of the launcher finishing a self-update: no window, log file or single-instance claim.
     #[cfg(windows)]
     if let Some(done) = lantern_native::self_update::finish(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
@@ -967,17 +952,12 @@ impl Launcher {
         // `LauncherUi::new` sees defaults before the shell loads persisted settings. Filters
         // removed from the 0.6 toolbar must be cleared at this later load boundary too.
         settings.migrate();
-        // Every app is a community app here; hiding them would leave an empty window.
-        if lantern_core::hosted_catalog::suite_hidden() {
-            settings.hide_community_apps = false;
-        }
         self.ui.settings = settings;
     }
 
     /// Readies the launcher for a new window. Unless the launcher started in the tray, the first
     /// one brings the saved settings and the tray icon.
     fn open(&mut self, cc: &eframe::CreationContext<'_>, waker: &Arc<Waker>) -> Result<(), String> {
-        lantern_ui_egui::framework::install(&cc.egui_ctx, APP_ID)?;
         waker.set_window(Some(cc.egui_ctx.clone()));
         if !self.started {
             self.start(cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)), waker);
@@ -1267,11 +1247,9 @@ impl eframe::App for Shell<'_> {
                 OnClose::Quit => {}
             }
         }
-        lantern_ui_egui::framework::close_path(ctx);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        lantern_ui_egui::framework::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.launcher.ui.ui(ui, &mut self.launcher.host);
     }
 

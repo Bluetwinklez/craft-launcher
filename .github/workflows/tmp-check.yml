@@ -1,0 +1,23 @@
+name: tmp-check
+on:
+  push:
+    branches: [remove-suite]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tmp-check
+          cache-on-failure: true
+      - shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          cargo +stable clippy --workspace --all-targets --keep-going --message-format=short -- -D warnings 2>&1 | tee out.txt
+          exit ${PIPESTATUS[0]}

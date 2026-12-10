@@ -1,4 +1,4 @@
-//! Signed website catalog. The bundled catalog remains available without any network.
+//! Signed hosted catalog. The bundled seed remains available without any network.
 //!
 //! One bounded, immutable snapshot is activated per process. Its strings are interned only
 //! inside `OnceLock::get_or_init`, preserving the existing static app handles used by jobs.
@@ -12,8 +12,8 @@ use ed25519_dalek::{Signature, VerifyingKey, pkcs8::DecodePublicKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::catalog::{AppKind, LanternApp, SUITE};
-use crate::details::{AppDetails, Feature, Shot};
+use crate::catalog::{AppKind, LAUNCHER_ID, LanternApp};
+use crate::details::{AppDetails, Feature};
 
 pub const CHANNEL: &str = env!("LANTERN_CATALOG_CHANNEL");
 pub const CATALOG_URL: &str = env!("LANTERN_CATALOG_URL");
@@ -29,7 +29,7 @@ pub const MAX_SIGNATURE_BYTES: usize = 128;
 pub const MAX_ICON_BYTES: usize = 256 << 10;
 const MAX_APPS: usize = 64;
 
-// Hub and the nine official installers' checked-in Windows install policy.
+// Lantern's own installer and installers a catalog app must never take over.
 const RESERVED_UPGRADES: &[&str] = &[
     "799B7328-2EAB-4C1A-8D51-674CF7FB0753",
     "EA00C367-7270-4C50-9D8B-A7A5C88AD27F",
@@ -45,30 +45,12 @@ const RESERVED_UPGRADES: &[&str] = &[
 ];
 
 static ACTIVE: OnceLock<Snapshot> = OnceLock::new();
-/// Set once by the desktop launcher: the bundled suite is left out of [`apps`], so only the apps
-/// the catalog lists as community apps are offered, checked and opened.
-static SUITE_HIDDEN: OnceLock<()> = OnceLock::new();
-
-/// Leaves the bundled suite out of [`apps`] for the rest of the process. Call before anything reads
-/// the catalog.
-pub fn hide_suite() {
-    let _ = SUITE_HIDDEN.set(());
-}
-
-/// Whether [`hide_suite`] was called: the suite's pages (Developer Builds, fonts, extensions, AI
-/// agents) are left out too.
-pub fn suite_hidden() -> bool {
-    SUITE_HIDDEN.get().is_some()
-}
 
 struct Snapshot {
     apps: Vec<LanternApp>,
-    /// `apps` without the suite, for [`hide_suite`].
-    community: Vec<LanternApp>,
     details: Vec<AppDetails>,
     metadata: HashMap<String, Metadata>,
     icons: HashMap<String, Vec<u8>>,
-    nightly_icons: HashMap<String, Vec<u8>>,
     retired: HashSet<String>,
 }
 
@@ -77,7 +59,6 @@ pub struct Metadata {
     pub desktop_categories: String,
     pub startup_wm_class: String,
     pub icon_sha256: String,
-    pub nightly_icon_sha256: Option<String>,
     pub installation: Option<CommunityInstall>,
 }
 
@@ -97,6 +78,7 @@ pub struct CommunityInstall {
 struct Document {
     catalog_sequence: u64,
     launcher: Launcher,
+    #[serde(default)]
     apps: Vec<Record>,
 }
 
@@ -118,23 +100,11 @@ struct Record {
     ink_light: [u8; 3],
     ink_dark: [u8; 3],
     repo: String,
-    #[serde(default)]
-    former_ids: Vec<String>,
-    #[serde(default)]
-    former_names: Vec<String>,
-    #[serde(default)]
-    former_bundles: Vec<String>,
     kind: String,
     publisher: String,
     msi_publisher: Option<String>,
-    bundle: Option<String>,
-    site: Option<String>,
-    mac_team: Option<String>,
-    mac_bundle_name: Option<String>,
     icon_url: String,
     icon_sha256: String,
-    nightly_icon_url: Option<String>,
-    nightly_icon_sha256: Option<String>,
     #[serde(default)]
     desktop_categories: Vec<String>,
     #[serde(default)]
@@ -154,8 +124,6 @@ struct Page {
     platforms: String,
     #[serde(default)]
     features: Vec<PageFeature>,
-    #[serde(default)]
-    shots: Vec<PageShot>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -163,15 +131,6 @@ struct Page {
 struct PageFeature {
     title: String,
     text: String,
-}
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PageShot {
-    key: String,
-    caption: String,
-    #[serde(rename = "url")]
-    _url: String,
 }
 
 /// A verified, policy-checked catalog, not yet made visible to running jobs.
@@ -197,9 +156,14 @@ impl VerifiedCatalog {
 
     fn parse(bytes: &[u8]) -> Result<Self, String> {
         let text = std::str::from_utf8(bytes).map_err(|_| "catalog is not UTF-8")?;
-        let document: Document = toml::from_str(text).map_err(|e| format!("invalid catalog TOML: {e}"))?;
-        if document.apps.is_empty()
-            || document.apps.len() > MAX_APPS
+        let mut table: toml::Table = toml::from_str(text).map_err(|e| format!("invalid catalog TOML: {e}"))?;
+        // Catalogs cached by earlier releases also list the bundled apps they shipped with; those rows
+        // are dropped, so that the community apps they accepted stay manageable.
+        if let Some(toml::Value::Array(rows)) = table.get_mut("apps") {
+            rows.retain(|row| row.get("kind").and_then(toml::Value::as_str) != Some("official"));
+        }
+        let document: Document = table.try_into().map_err(|e| format!("invalid catalog TOML: {e}"))?;
+        if document.apps.len() > MAX_APPS
             || document.catalog_sequence == 0
             || document.catalog_sequence > i64::MAX as u64
             || document.launcher.id != "lantern"
@@ -209,7 +173,6 @@ impl VerifiedCatalog {
             return Err("invalid catalog count, sequence, or launcher identity".into());
         }
         let mut seen = HashSet::new();
-        let mut aliases = HashSet::new();
         let mut repos = HashSet::new();
         let mut icons = HashSet::new();
         let mut upgrades = HashSet::new();
@@ -219,13 +182,9 @@ impl VerifiedCatalog {
                 || !repos.insert(r.repo.to_ascii_lowercase())
                 || !icons.insert(r.icon_sha256.as_str())
                 || r.upgrade_code.as_deref().is_some_and(|code| !upgrades.insert(code))
-                || r.former_ids.iter().any(|id| !aliases.insert(id.as_str()))
             {
                 return Err(format!("invalid or duplicate catalog identity: {}", r.id));
             }
-        }
-        if !aliases.is_disjoint(&seen) || SUITE.iter().any(|app| !seen.contains(app.id)) {
-            return Err("the catalog must contain the nine official apps with unique aliases".into());
         }
         Ok(Self {
             records: document.apps,
@@ -283,39 +242,19 @@ impl VerifiedCatalog {
         self.records.iter().map(|r| (r.id.as_str(), r.icon_url.as_str(), r.icon_sha256.as_str()))
     }
 
-    /// Validated optional Developer Build (nightly) icon URLs and digests.
-    pub fn nightly_icons(&self) -> impl Iterator<Item = (&str, &str, &str)> {
-        self.records.iter().filter_map(|r| {
-            let url = r.nightly_icon_url.as_deref()?;
-            let digest = r.nightly_icon_sha256.as_deref()?;
-            Some((r.id.as_str(), url, digest))
-        })
-    }
-
-    /// Publishes once per process; omitted bundled apps stay manageable after a remote removal.
+    /// Publishes once per process; installed apps removed from the catalog stay manageable.
     pub fn activate(self, icons: HashMap<String, Vec<u8>>) {
-        self.activate_with_nightly_icons(icons, HashMap::new());
+        ACTIVE.get_or_init(|| self.into_snapshot(icons));
     }
 
-    /// Publishes once per process with optional hosted Developer Build icons.
-    pub fn activate_with_nightly_icons(self, icons: HashMap<String, Vec<u8>>, nightly_icons: HashMap<String, Vec<u8>>) {
-        ACTIVE.get_or_init(|| self.into_snapshot(icons, nightly_icons));
-    }
-
-    fn into_snapshot(self, icons: HashMap<String, Vec<u8>>, nightly_icons: HashMap<String, Vec<u8>>) -> Snapshot {
+    fn into_snapshot(self, icons: HashMap<String, Vec<u8>>) -> Snapshot {
         let mut apps = Vec::new();
         let mut details = Vec::new();
         let mut metadata = HashMap::new();
         let mut kept_icons = HashMap::new();
-        let mut kept_nightly_icons = HashMap::new();
         for record in self.records {
             if let Some(icon) = icons.get(&record.id).filter(|b| valid_icon(b, &record.icon_sha256)) {
                 kept_icons.insert(record.id.clone(), icon.clone());
-            }
-            if let Some(digest) = record.nightly_icon_sha256.as_deref()
-                && let Some(icon) = nightly_icons.get(&record.id).filter(|b| valid_icon(b, digest))
-            {
-                kept_nightly_icons.insert(record.id.clone(), icon.clone());
             }
             metadata.insert(
                 record.id.clone(),
@@ -323,7 +262,6 @@ impl VerifiedCatalog {
                     desktop_categories: record.desktop_categories.join(";") + ";",
                     startup_wm_class: record.startup_wm_class.clone(),
                     icon_sha256: record.icon_sha256.clone(),
-                    nightly_icon_sha256: record.nightly_icon_sha256.clone(),
                     installation: record.installation(),
                 },
             );
@@ -340,53 +278,50 @@ impl VerifiedCatalog {
                             .collect::<Vec<_>>()
                             .into_boxed_slice(),
                     ),
-                    shots: Box::leak(
-                        page.shots
-                            .into_iter()
-                            .map(|s| Shot { key: intern(s.key), caption: intern(s.caption) })
-                            .collect::<Vec<_>>()
-                            .into_boxed_slice(),
-                    ),
+                    shots: &[],
                 });
             }
-            // A pinned app keeps its compiled repos, whichever of them the website names.
-            let pinned = SUITE.iter().find(|a| a.id == record.id);
             apps.push(LanternApp {
-                repo: pinned.map_or_else(|| intern(record.repo), |a| a.repo),
-                former_repo: pinned.and_then(|a| a.former_repo),
+                repo: intern(record.repo),
+                former_repo: None,
                 id: intern(record.id),
                 name: intern(record.name),
                 tagline: intern(record.tagline),
                 color: record.color,
                 ink_light: record.ink_light,
                 ink_dark: record.ink_dark,
-                former_ids: intern_list(record.former_ids),
-                former_names: intern_list(record.former_names),
-                former_bundles: intern_list(record.former_bundles),
-                mac_bundle_name: record.mac_bundle_name.map(intern),
-                kind: if record.kind == "official" { AppKind::Official } else { AppKind::Community },
+                former_ids: &[],
+                former_names: &[],
+                former_bundles: &[],
+                mac_bundle_name: None,
+                kind: AppKind::Community,
                 publisher: intern(record.publisher),
                 msi_publisher: record.msi_publisher.map(intern),
-                bundle: record.bundle.map(intern),
-                site: record.site.map(intern),
-                mac_team: record.mac_team.map(intern),
+                bundle: None,
+                site: None,
+                mac_team: None,
             });
         }
-        let community = apps.iter().filter(|app| app.kind == AppKind::Community).copied().collect();
-        Snapshot { apps, community, details, metadata, icons: kept_icons, nightly_icons: kept_nightly_icons, retired: self.retired }
+        Snapshot { apps, details, metadata, icons: kept_icons, retired: self.retired }
     }
 }
 
-/// Runtime catalog, with the compiled suite as the offline/invalid-response fallback.
+/// The apps of the accepted catalog; empty until one has been activated.
 pub fn apps() -> &'static [LanternApp] {
-    match (ACTIVE.get(), suite_hidden()) {
-        (Some(snapshot), true) => snapshot.community.as_slice(),
-        (Some(snapshot), false) => snapshot.apps.as_slice(),
-        // The compiled fallback is the suite alone.
-        (None, true) => &[],
-        (None, false) => &SUITE,
-    }
+    ACTIVE.get().map_or_else(unloaded, |snapshot| snapshot.apps.as_slice())
 }
+
+#[cfg(not(any(test, feature = "test-support")))]
+fn unloaded() -> &'static [LanternApp] {
+    &[]
+}
+
+/// Tests that activate no catalog run against the fixture apps.
+#[cfg(any(test, feature = "test-support"))]
+fn unloaded() -> &'static [LanternApp] {
+    &crate::test_catalog::SUITE
+}
+
 pub fn is_retired(id: &str) -> bool {
     ACTIVE.get().is_some_and(|snapshot| snapshot.retired.contains(id))
 }
@@ -404,10 +339,6 @@ pub fn metadata(id: &str) -> Option<&'static Metadata> {
 pub fn icon(id: &str) -> Option<&'static [u8]> {
     ACTIVE.get()?.icons.get(id).map(Vec::as_slice)
 }
-pub fn nightly_icon(id: &str) -> Option<&'static [u8]> {
-    ACTIVE.get()?.nightly_icons.get(id).map(Vec::as_slice)
-}
-
 /// Bound decoded allocation before handing an authenticated PNG to an image loader.
 pub fn valid_icon(bytes: &[u8], digest: &str) -> bool {
     if bytes.len() > MAX_ICON_BYTES || bytes.get(..8) != Some(b"\x89PNG\r\n\x1a\n") || bytes.get(12..16) != Some(b"IHDR") {
@@ -463,64 +394,36 @@ fn upgrade_guid(value: &str) -> bool {
 fn valid_record(r: &Record) -> bool {
     if !identifier(&r.id)
         || r.id.as_bytes().first().is_none_or(|c| !c.is_ascii_lowercase())
-        || matches!(r.id.as_str(), "artcraft-launcher" | "craft-hub" | "lantern")
+        || r.id == LAUNCHER_ID
         || !r.id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         || !safe_text(&r.name, 128)
         || r.name.ends_with([' ', '.'])
         || r.name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
         || !safe_text(&r.tagline, 512)
-        || r.site.is_some()
-        || r.nightly_icon_url.is_some()
-        || r.nightly_icon_sha256.is_some()
         || r.icon_sha256.len() != 64
         || !r.icon_sha256.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
         || r.icon_url != format!("{ICON_BASE}/{}-{}.png", r.id, r.icon_sha256)
     {
         return false;
     }
-    let identity_valid = if let Some(pinned) = SUITE.iter().find(|a| a.id == r.id) {
-        r.kind == "official"
-            && r.repo == pinned.repo
-            && r.name == pinned.name
-            && r.publisher == pinned.publisher
-            && r.msi_publisher.as_deref() == pinned.msi_publisher
-            && r.bundle.as_deref() == pinned.bundle
-            && r.former_ids == pinned.former_ids
-            && r.former_names == pinned.former_names
-            && r.former_bundles == pinned.former_bundles
-            && r.mac_team.as_deref() == pinned.mac_team
-            && r.mac_bundle_name.as_deref() == pinned.mac_bundle_name
-            && r.upgrade_code.is_none()
-            && r.msi_asset.is_none()
-            && r.checksums.is_none()
-            && r.authenticode_subject.is_none()
-    } else {
-        let repo = r.repo.strip_prefix("Bluetwinklez/").unwrap_or_default();
-        r.kind == "community"
-            && (r.id != "craft-hub-test-app" || CHANNEL == "test")
-            && repo.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-            && repo.len() <= 100
-            && repo.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-            && safe_text(&r.publisher, 128)
-            && r.msi_publisher.as_deref().is_some_and(|s| safe_text(s, 128))
-            && r.former_ids.is_empty()
-            && r.former_names.is_empty()
-            && r.former_bundles.is_empty()
-            && r.bundle.is_none()
-            && r.mac_team.is_none()
-            && r.mac_bundle_name.is_none()
-            && r.installation().is_some_and(|identity| {
-                upgrade_guid(&identity.upgrade_code)
-                    && identity.authenticode_subject.as_deref().is_none_or(|subject| safe_text(subject, 512))
-                    && identity.msi_asset == format!("{}-{{version}}-windows-x64.msi", r.id)
-                    && identity.checksums == "SHA256SUMS.txt"
-            })
-    };
+    let repo = r.repo.strip_prefix("Bluetwinklez/").unwrap_or_default();
+    let identity_valid = r.kind == "community"
+        && repo.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && repo.len() <= 100
+        && repo.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        && safe_text(&r.publisher, 128)
+        && r.msi_publisher.as_deref().is_some_and(|s| safe_text(s, 128))
+        && r.installation().is_some_and(|identity| {
+            upgrade_guid(&identity.upgrade_code)
+                && identity.authenticode_subject.as_deref().is_none_or(|subject| safe_text(subject, 512))
+                && identity.msi_asset == format!("{}-{{version}}-windows-x64.msi", r.id)
+                && identity.checksums == "SHA256SUMS.txt"
+        });
     identity_valid
         && r.desktop_categories.len() <= 16
         && r.desktop_categories.iter().all(|c| identifier(c))
         && !r.startup_wm_class.chars().any(char::is_control)
-        && r.details.as_ref().is_none_or(|p| p.features.len() <= 16 && p.shots.is_empty())
+        && r.details.as_ref().is_none_or(|p| p.features.len() <= 16)
 }
 
 fn identifier(value: &str) -> bool {
@@ -528,9 +431,6 @@ fn identifier(value: &str) -> bool {
 }
 fn intern(value: String) -> &'static str {
     Box::leak(value.into_boxed_str())
-}
-fn intern_list(values: Vec<String>) -> &'static [&'static str] {
-    Box::leak(values.into_iter().map(intern).collect::<Vec<_>>().into_boxed_slice())
 }
 
 #[cfg(test)]
@@ -544,58 +444,52 @@ mod tests {
         VerifiedCatalog::verify_with_key(text.as_bytes(), signature.as_bytes(), &key.verifying_key())
     }
 
-    fn bundled() -> &'static str {
-        std::str::from_utf8(BUILD_CATALOG_TOML).unwrap()
+    fn catalog(sequence: u64, rows: &str) -> String {
+        format!("catalog_sequence = {sequence}\n\n[launcher]\nid = \"lantern\"\nname = \"Lantern\"\nrepo = \"Bluetwinklez/lantern\"\n{rows}")
     }
 
     fn community(owner: &str) -> String {
         format!(
             r#"
-
 [[apps]]
-id = "examplecraft"
-name = "ExampleCraft"
+id = "example-app"
+name = "Example App"
 tagline = "Catalog fixture"
 kind = "community"
 color = [1, 2, 3]
 ink_light = [1, 2, 3]
 ink_dark = [4, 5, 6]
-repo = "{owner}/examplecraft"
+repo = "{owner}/example-app"
 publisher = "Example Org"
 msi_publisher = "Example Org"
 authenticode_subject = "CN=Example Corp"
 upgrade_code = "E8E7E334-D5EE-40F7-98D3-0438B81E53C7"
-msi_asset = "examplecraft-{{version}}-windows-x64.msi"
+msi_asset = "example-app-{{version}}-windows-x64.msi"
 checksums = "SHA256SUMS.txt"
 icon_sha256 = "{hash}"
-icon_url = "{ICON_BASE}/examplecraft-{hash}.png"
+icon_url = "{ICON_BASE}/example-app-{hash}.png"
 "#,
             hash = "1".repeat(64)
         )
     }
 
+    const BUNDLED_ROW: &str = "\n[[apps]]\nid = \"old-bundled\"\nkind = \"official\"\nformer_ids = [\"older\"]\n";
+
     #[test]
-    fn signed_offline_seed_has_exactly_nine_official_apps() {
+    fn the_signed_seed_lists_only_community_apps() {
         let catalog = VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap();
-        assert_eq!(catalog.records.len(), 9);
-        assert_eq!(catalog.into_snapshot(HashMap::new(), HashMap::new()).apps.len(), 9);
+        let count = catalog.records.len();
+        let snapshot = catalog.into_snapshot(HashMap::new());
+        assert_eq!(snapshot.apps.len(), count);
+        assert!(snapshot.apps.iter().all(|a| a.kind == AppKind::Community && snapshot.metadata[a.id].installation.is_some()));
     }
 
     #[test]
-    fn release_fixture_adds_the_tenth_card_only_in_a_test_channel_build() {
-        let bytes = include_bytes!("../tests/fixtures/hosted-catalog.toml");
-        let signature = include_bytes!("../tests/fixtures/hosted-catalog.toml.sig");
-        let catalog = VerifiedCatalog::verify(bytes, signature);
-        if CHANNEL == "test" {
-            let catalog = catalog.unwrap();
-            catalog.admit_after(&VerifiedCatalog::verify(BUILD_CATALOG_TOML, BUILD_CATALOG_SIG).unwrap()).unwrap();
-            let snapshot = catalog.into_snapshot(HashMap::new(), HashMap::new());
-            assert_eq!(snapshot.apps.len(), 10);
-            let test_app = snapshot.apps.iter().find(|a| a.id == "craft-hub-test-app").unwrap();
-            assert_eq!(test_app.repo, "Bluetwinklez/craft-hub-test-app");
-        } else {
-            assert!(catalog.is_err());
-        }
+    fn bundled_rows_of_an_earlier_cache_are_dropped() {
+        let old = signed(&catalog(3, &format!("{BUNDLED_ROW}{}", community("Bluetwinklez")))).unwrap();
+        assert_eq!(old.records.len(), 1);
+        assert_eq!(old.records[0].id, "example-app");
+        assert!(signed(&catalog(3, BUNDLED_ROW)).unwrap().records.is_empty());
     }
 
     #[test]
@@ -611,39 +505,36 @@ icon_url = "{ICON_BASE}/examplecraft-{hash}.png"
     #[test]
     fn an_own_app_may_name_no_certificate() {
         let unsigned = community("Bluetwinklez").replace("authenticode_subject = \"CN=Example Corp\"\n", "");
-        let catalog = signed(&format!("{}{unsigned}", bundled().replace("catalog_sequence = 1", "catalog_sequence = 2"))).unwrap();
-        let snapshot = catalog.into_snapshot(HashMap::new(), HashMap::new());
-        let identity = snapshot.metadata["examplecraft"].installation.clone().unwrap();
+        let snapshot = signed(&catalog(2, &unsigned)).unwrap().into_snapshot(HashMap::new());
+        let identity = snapshot.metadata["example-app"].installation.clone().unwrap();
         assert_eq!(identity.authenticode_subject, None);
-        assert!(signed(&format!("{}{}", bundled(), community("Bluetwinklez").replace("CN=Example Corp", "CN=\u{7}"))).is_err());
+        assert!(signed(&catalog(2, &community("Bluetwinklez").replace("CN=Example Corp", "CN=\u{7}"))).is_err());
     }
 
     #[test]
     fn rejects_all_rows_if_a_single_entry_violates_policy() {
-        assert!(signed(&format!("{}{}", bundled(), community("unapproved"))).is_err());
+        assert!(signed(&catalog(2, &community("unapproved"))).is_err());
         let reserved = community("Bluetwinklez").replace("E8E7E334-D5EE-40F7-98D3-0438B81E53C7", RESERVED_UPGRADES[1]);
-        assert!(signed(&format!("{}{reserved}", bundled())).is_err());
-        assert!(signed(&bundled().replace("storytold/pdfcraft", "Bluetwinklez/pdfcraft")).is_err());
-        assert!(signed(&format!("{}\n[[apps]]\nid = 42\n", bundled())).is_err());
+        assert!(signed(&catalog(2, &reserved)).is_err());
+        assert!(signed(&catalog(2, &format!("{}\n[[apps]]\nid = 42\n", community("Bluetwinklez")))).is_err());
     }
 
     #[test]
-    fn accepts_approved_tenth_app_and_rejects_changed_or_rolled_back_identity() {
-        let baseline = signed(bundled()).unwrap();
-        let next = format!("{}{}", bundled().replace("catalog_sequence = 1", "catalog_sequence = 2"), community("Bluetwinklez"));
+    fn rejects_changed_or_rolled_back_identity_and_keeps_removed_installs() {
+        let baseline = signed(&catalog(1, "")).unwrap();
+        let next = catalog(2, &community("Bluetwinklez"));
         let accepted = signed(&next).unwrap();
         accepted.admit_after(&baseline).unwrap();
-        assert_eq!(accepted.records.len(), 10);
         assert!(baseline.admit_after(&accepted).is_err());
         assert!(signed(&(next.clone() + "\n")).unwrap().admit_after(&accepted).is_err());
-        let changed = next.replace("catalog_sequence = 2", "catalog_sequence = 3").replace("Bluetwinklez/examplecraft", "Bluetwinklez/replacement");
+        let changed = next.replace("catalog_sequence = 2", "catalog_sequence = 3").replace("Bluetwinklez/example-app", "Bluetwinklez/replacement");
         assert!(signed(&changed).unwrap().admit_after(&accepted).is_err());
-        let mut removed = signed(&bundled().replace("catalog_sequence = 1", "catalog_sequence = 3")).unwrap();
+        let mut removed = signed(&catalog(3, "")).unwrap();
         assert!(removed.has_removed_entries(&accepted));
         removed.admit_after(&accepted).unwrap();
         removed.retain_retired(&accepted, |_| true);
-        let snapshot = removed.into_snapshot(HashMap::new(), HashMap::new());
-        assert!(snapshot.retired.contains("examplecraft"));
-        assert!(snapshot.metadata["examplecraft"].installation.is_some());
+        let snapshot = removed.into_snapshot(HashMap::new());
+        assert!(snapshot.retired.contains("example-app"));
+        assert!(snapshot.metadata["example-app"].installation.is_some());
     }
 }

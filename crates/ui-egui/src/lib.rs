@@ -1,5 +1,5 @@
-//! Lantern's interface: the app suite as a grid of cards or a table, with
-//! install, update, open and remove, shared by the desktop and web builds.
+//! Lantern's interface: the apps as a grid of cards or a table, with
+//! install, update, open and remove.
 //!
 //! The UI is thin: it draws [`model::AppEntry`]s and sends
 //! [`Command`](lantern_core::protocol::Command)s to a
@@ -25,20 +25,12 @@ mod catalog_layout;
 mod cjk_font;
 mod details;
 mod dialogs;
-mod extensions;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod font_grid;
-#[cfg(not(target_arch = "wasm32"))]
-mod fonts;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod framework;
 pub mod i18n;
 pub mod icons;
 mod install_target;
 mod local_time;
 pub mod model;
 mod motion;
-mod nightly;
 mod notes;
 pub mod settings;
 mod settings_dialog;
@@ -48,9 +40,9 @@ mod versions;
 mod views;
 mod widgets;
 
-pub use app::{Host, LauncherUi, Page, TitleBar};
+pub use app::{Host, LauncherUi, TitleBar};
 pub use i18n::{
     Lang, LangInfo, current, detect_system_lang_in_background, fmt, has, lang_from_tag, message, msg, set_current, set_system_locales, system_lang,
     t, t_id, tn, tr, tr_ctx, tr_id, trn,
 };
-pub use settings::{FontSettings, Settings};
+pub use settings::Settings;

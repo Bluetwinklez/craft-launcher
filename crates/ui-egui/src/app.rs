@@ -81,17 +81,6 @@ pub trait Host {
     fn quit(&mut self) {}
 }
 
-/// The launcher's pages, switched by the toggle at the start of the toolbar.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page {
-    /// The app suite.
-    #[default]
-    Apps,
-    /// suite Font Manager (desktop only).
-    Fonts,
-    Extensions,
-}
-
 pub(crate) struct Toast {
     pub text: String,
     pub error: bool,
@@ -112,8 +101,6 @@ pub(crate) struct Toast {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum UiAction {
     Command(Command),
-    NightlyCommand(Command),
-    NightlyConsent(bool),
     /// [`Command::Launch`] with the app's launch flags, plus one launch-count increment.
     Launch(String),
     /// Re-run the manual update check, clearing the auto-update back-off.
@@ -181,7 +168,6 @@ pub struct LauncherUi {
     pub(crate) backend: Box<dyn Backend>,
     pub settings: Settings,
     pub(crate) entries: Vec<AppEntry>,
-    pub(crate) nightly: crate::nightly::NightlyState,
     pub(crate) caps: Capabilities,
     pub(crate) platform: Option<Platform>,
     pub(crate) checking: bool,
@@ -206,16 +192,13 @@ pub struct LauncherUi {
     pub(crate) bell_open: bool,
     /// Announcements that were unread when the panel opened: they keep a dot while it is open.
     pub(crate) bell_unread_only: bool,
-    pub(crate) notice_pages: std::collections::BTreeMap<String, Page>,
     pub(crate) bell_new: std::collections::BTreeSet<String>,
     /// Alerts from the signed notices file, shown as popups until acknowledged.
     pub(crate) alerts: Vec<lantern_core::notices::Notice>,
-    pub(crate) extensions: crate::extensions::Extensions,
     pub(crate) search: String,
     pub(crate) search_open: bool,
     pub(crate) search_focused: bool,
     pub(crate) search_index: usize,
-    pub(crate) origin_filter: Option<lantern_core::catalog::AppKind>,
     pub(crate) toasts: Vec<Toast>,
     pub(crate) dialog: Option<Dialog>,
     /// Release-note text scale for this session, independent of the main UI zoom.
@@ -227,14 +210,8 @@ pub struct LauncherUi {
     pub(crate) detail_catalog_navigation: bool,
     /// The app the drawer is drawn for: it outlives `detail` while the drawer slides out.
     pub(crate) detail_shown: Option<String>,
-    /// Which screenshot the drawer shows.
-    pub(crate) detail_shot: usize,
     pub(crate) settings_category: crate::settings_dialog::Category,
-    /// The screenshot is enlarged over the whole window.
-    pub(crate) detail_zoom: bool,
     pub(crate) detail_tab: crate::details::DetailTab,
-    /// The details pictures the backend has sent (or been asked for), by app and picture key.
-    pub(crate) pictures: std::collections::HashMap<(String, String), crate::details::Picture>,
     started: bool,
     applied_theme: Option<theme::ThemeChoice>,
     /// The OS asks for fewer animations: what the host last said, and the context's time to ask
@@ -260,11 +237,6 @@ pub struct LauncherUi {
     /// Versions of apps or the launcher already queued for auto-update during this session,
     /// preventing repeated install loops if an update fails or is in progress.
     pub(crate) auto_update_attempted: std::collections::BTreeSet<(String, String)>,
-    pub(crate) page: Page,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fonts: crate::fonts::FontsTab,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) framework: crate::framework::Framework,
     /// UI actions drawn in this pass, not sent yet.
     pending: Vec<UiAction>,
     /// The `egui::Context::cumulative_frame_nr` those actions belong to.
@@ -326,11 +298,11 @@ impl LauncherUi {
         let mut settings = settings;
         settings.migrate();
         let apps = backend.catalog_apps();
-        let nightly = crate::nightly::NightlyState::with_apps(backend.nightly_context(), platform, apps);
+        // The interface zoom keys are handled here (`zoom_input`).
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
         Self {
             backend,
             settings,
-            nightly,
             entries: apps.iter().filter(|a| platform.is_none_or(|p| a.runs_on(p.os))).map(AppEntry::new).collect(),
             caps,
             platform,
@@ -347,26 +319,20 @@ impl LauncherUi {
             announcements: Vec::new(),
             bell_open: false,
             bell_unread_only: true,
-            notice_pages: Default::default(),
             bell_new: std::collections::BTreeSet::new(),
             alerts: Vec::new(),
-            extensions: Default::default(),
             search: String::new(),
             search_open: false,
             search_focused: false,
             search_index: 0,
-            origin_filter: None,
             toasts: Vec::new(),
             dialog: None,
             notes_zoom: 1.0,
             detail: None,
             detail_catalog_navigation: false,
             detail_shown: None,
-            detail_shot: 0,
             settings_category: Default::default(),
-            detail_zoom: false,
             detail_tab: Default::default(),
-            pictures: std::collections::HashMap::new(),
             started: false,
             applied_theme: None,
             reduce_motion: false,
@@ -380,90 +346,12 @@ impl LauncherUi {
             last_detect: 0,
             was_focused: true,
             auto_update_attempted: std::collections::BTreeSet::new(),
-            page: Page::Apps,
-            #[cfg(not(target_arch = "wasm32"))]
-            fonts: crate::fonts::FontsTab::new(),
-            #[cfg(not(target_arch = "wasm32"))]
-            framework: crate::framework::Framework::new(),
             pending: Vec::new(),
             frame: None,
             flushed: Vec::new(),
             pending_toasts: Vec::new(),
             pin_dragging: None,
         }
-    }
-
-    /// Known in-launcher destinations attached to notices in the isolated preview.
-    pub fn preview_notice_pages(&mut self, pages: std::collections::BTreeMap<String, Page>) {
-        self.notice_pages = pages;
-    }
-    /// Limit a preview session to its fixture's app IDs and use a font catalogue without a system installer.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn use_preview_catalog(&mut self, ids: &[String]) {
-        use lantern_font_manager::{Catalog, FontEnv, Options, craft_font_catalog::Os, store::NoStore};
-        use std::sync::Arc;
-        self.entries.retain(|e| ids.iter().any(|id| id == e.app.id));
-        self.entries.sort_by_key(|e| ids.iter().position(|id| id == e.app.id));
-        let catalog = Catalog::new(FontEnv { os: Os::None, ..Default::default() }).with_font_service(false);
-        let index = lantern_font_manager::index::bundled().map_err(|error| error.to_string());
-        self.use_font_options(Options::new(Arc::new(catalog), Arc::new(NoStore), index));
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn preview_download_labels(&mut self, labels: &std::collections::BTreeMap<String, String>) {
-        for entry in &mut self.entries {
-            entry.downloads_label = labels.get(entry.app.id).cloned();
-        }
-    }
-
-    /// Select a documented visual-regression route in an isolated preview launcher.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn preview_route(&mut self, ctx: &egui::Context, route: &str) -> Result<(), String> {
-        use crate::settings_dialog::Category;
-        use crate::theme::ThemeChoice;
-        match route {
-            "/apps?theme=dark&view=medium" | "/apps?theme=light&view=medium" | "/apps?theme=dark&view=list" | "/apps?theme=light&view=list" => {
-                self.settings.theme = if route.contains("theme=light") { ThemeChoice::Light } else { ThemeChoice::Dark };
-                self.settings.view = if route.ends_with("view=list") { ViewMode::Table } else { ViewMode::Grid };
-            }
-            "/apps?origin=community" => self.origin_filter = Some(lantern_core::catalog::AppKind::Community),
-            "/apps?search=txtur" => {
-                self.search = "txtur".into();
-                self.search_open = true;
-            }
-            "/apps?popover=announcements" => {
-                self.bell_new = self.announcements.iter().filter(|n| !self.settings.read_notices.contains(&n.id)).map(|n| n.id.clone()).collect();
-                self.bell_open = true;
-            }
-            "/apps?menu=photocraft" => {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::unique("preview-menu"), "PhotoCraft".to_owned()));
-            }
-            "/apps/photocraft/overview" | "/apps/photocraft/downloading" => {
-                self.detail_catalog_navigation = false;
-                self.detail = Some("photocraft".into());
-                if route.ends_with("/downloading")
-                    && let Some(entry) = self.entry_mut("photocraft")
-                {
-                    entry.job = Some(lantern_core::protocol::JobPhase::Downloading { done: 127_926_272, total: 327_155_712 });
-                }
-            }
-            "/settings/appearance" | "/settings/advanced?modal=nightly-opt-in" => {
-                self.dialog = Some(Dialog::Settings);
-                self.settings_category = if route.ends_with("appearance") {
-                    Category::Appearance
-                } else {
-                    self.open_nightly_consent(egui::Id::unique("preview-nightly"));
-                    Category::Advanced
-                };
-            }
-            "/fonts?view=grid" => self.set_page(Page::Fonts),
-            "/extensions/discover" | "/extensions/installed" => {
-                self.set_page(Page::Extensions);
-                self.extensions.installed_only = route.ends_with("installed");
-            }
-            _ => return Err(format!("Unknown preview route {route}")),
-        }
-        Ok(())
     }
 
     /// Moves the UI to another window's context: fonts, image loaders, the theme and the animation
@@ -477,10 +365,7 @@ impl LauncherUi {
         self.applied_theme = None;
         self.applied_motion = None;
         self.motion_recheck = 0.0;
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.framework.zoom = None;
-        }
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
         self.toasts.clear();
         // Actions belong to the old context's frame; messages waiting to be shown do not.
         self.pending.clear();
@@ -489,14 +374,11 @@ impl LauncherUi {
     }
 
     /// Input on its way to egui (the shell's `raw_input_hook`): with fewer animations asked for,
-    /// a mouse wheel scrolls at once instead of gliding. The desktop's craft-ui runtime also gets the
-    /// coming frame's root values.
+    /// a mouse wheel scrolls at once instead of gliding.
     pub fn raw_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         if self.reduce_motion {
             motion::unsmooth_wheel(ctx, raw);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        self.framework.before_input(ctx, self.reduce_motion, drawable_lang(&self.settings.language, self.cjk_font).code());
     }
 
     /// The interface zoom.
@@ -507,21 +389,11 @@ impl LauncherUi {
     }
 
     pub(crate) fn zoom(&self, ctx: &egui::Context) -> f32 {
-        #[cfg(not(target_arch = "wasm32"))]
-        let zoom = self.framework.zoom.unwrap_or_else(|| ctx.zoom_factor());
-        #[cfg(target_arch = "wasm32")]
-        let zoom = ctx.zoom_factor();
-        zoom
+        ctx.zoom_factor()
     }
 
-    /// Sets the interface zoom: on the desktop the runtime writes it to the context as the next frame starts.
+    /// Sets the interface zoom.
     pub fn set_zoom(&mut self, ctx: &egui::Context, zoom: f32) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.framework.zoom = Some(zoom);
-            ctx.request_repaint();
-        }
-        #[cfg(target_arch = "wasm32")]
         ctx.set_zoom_factor(zoom);
     }
 
@@ -534,7 +406,7 @@ impl LauncherUi {
     /// Something is downloading or installing, the launcher's own update included: quitting now
     /// would cut it short.
     pub fn busy(&self) -> bool {
-        self.backend.has_active_jobs() || self.nightly.busy() || self.launcher_job.is_some() || self.entries.iter().any(|e| e.job.is_some())
+        self.backend.has_active_jobs() || self.launcher_job.is_some() || self.entries.iter().any(|e| e.job.is_some())
     }
 
     /// Looks for updates now (the tray's "Check for Updates").
@@ -594,20 +466,6 @@ impl LauncherUi {
             }
             match action {
                 UiAction::Command(command) => self.backend.send(command.clone()),
-                UiAction::NightlyCommand(command) => {
-                    if matches!(command, Command::CheckForUpdates { force: true }) {
-                        self.auto_update_attempted.retain(|(id, _)| !id.ends_with(":nightly"));
-                    }
-                    self.nightly.send(command.clone(), self.settings.nightly_enabled);
-                }
-                UiAction::NightlyConsent(enabled) => {
-                    self.settings.nightly_enabled = *enabled;
-                    self.nightly.consent_open = false;
-                    if *enabled {
-                        self.nightly.active = true;
-                    }
-                    self.nightly.configure(&self.settings);
-                }
                 UiAction::Launch(id) => {
                     let flags = self.settings.launch_flags.get(id).map_or("", String::as_str);
                     // The dialog only saves flags that split, but the settings file can be edited by hand.
@@ -671,7 +529,6 @@ impl LauncherUi {
         let options = BackendOptions {
             kinds: self.settings.preferred_kinds.clone(),
             prereleases: self.settings.prereleases,
-            nightly_enabled: false, // The stable backend never acquires nightly consent.
             versions: self.settings.versions.clone(),
             launcher_version: self.settings.launcher_version.clone(),
             simultaneous_downloads: self.settings.simultaneous_downloads,
@@ -761,9 +618,6 @@ impl LauncherUi {
         // actually show: English where the system has no CJK face for the preference.
         set_current(effective_lang(&self.settings.language));
         self.configure();
-        for error in self.nightly.logic(&self.settings) {
-            self.toast(error, true);
-        }
         // A kept version's card notes a newer release; that needs the app's published list.
         self.request_pinned_lists();
         if !self.started {
@@ -797,10 +651,6 @@ impl LauncherUi {
         }
         if changed && self.settings.auto_update {
             self.trigger_auto_updates();
-        } else {
-            // Nightly eligibility also changes when a verification hold expires,
-            // without any new backend event. Stable updates remain event-driven.
-            self.trigger_nightly_auto_updates();
         }
         if self.restart_requested {
             // The helper is waiting for this process to exit before it starts the new launcher.
@@ -835,10 +685,6 @@ impl LauncherUi {
                 self.version_requests.remove(&app);
                 self.version_lists.insert(app, result);
                 false
-            }
-            Event::Screenshot { app, key, result } => {
-                self.pictures.insert((app, key), crate::details::Picture::from_result(result));
-                true
             }
             Event::Detected { app, installed } => {
                 if let Some(e) = self.entry_mut(&app) {
@@ -900,12 +746,6 @@ impl LauncherUi {
                 self.on_notice(result);
                 true
             }
-            // Nightly never changes Stable scheduling or presentation.
-            Event::NightlyStatus { .. }
-            | Event::NightlyRevealFailed { .. }
-            | Event::NightlyJobFinished { .. }
-            | Event::NightlyJobRefused { .. }
-            | Event::NightlyScheduling { .. } => false,
             Event::LauncherUpdate(r) => self.on_launcher_update(r),
             Event::CheckStarted => {
                 self.checking = true;
@@ -1087,36 +927,16 @@ impl LauncherUi {
                 self.send(Command::UpdateLauncher);
             }
         }
-        self.trigger_nightly_auto_updates();
-    }
-
-    /// When auto-updates are enabled, automatically downloads and installs pending updates for
-    /// already-installed developer builds.
-    fn trigger_nightly_auto_updates(&mut self) {
-        if !self.caps.manage_apps || !self.settings.auto_update {
-            return;
-        }
-        let candidates = self.nightly.auto_update_candidates(&self.settings);
-        for (id, offer) in candidates {
-            let key = (format!("{id}:nightly"), offer.tag.clone());
-            if !self.auto_update_attempted.insert(key) {
-                continue;
-            }
-            log::info!("auto-update: queuing nightly update for {id} to {}", offer.tag);
-            self.nightly.send(Command::InstallOffer { app: id, offer: Box::new(offer) }, self.settings.nightly_enabled);
-        }
     }
 
     fn zoom_input(&mut self, ctx: &egui::Context) {
         use egui::gui_zoom::kb_shortcuts;
         let notes_open = matches!(self.dialog, Some(Dialog::Notes(_)));
-        // The interface's zoom keys are egui's own in the browser; the desktop's runtime turns those off.
-        let keys = notes_open || cfg!(not(target_arch = "wasm32"));
         let (delta, zoom_in, zoom_out, reset) = ctx.input_mut(|i| {
             let delta = i.zoom_delta();
-            let reset = keys && i.consume_shortcut(&kb_shortcuts::ZOOM_RESET);
-            let zoom_in = keys && (i.consume_shortcut(&kb_shortcuts::ZOOM_IN) || i.consume_shortcut(&kb_shortcuts::ZOOM_IN_SECONDARY));
-            let zoom_out = keys && i.consume_shortcut(&kb_shortcuts::ZOOM_OUT);
+            let reset = i.consume_shortcut(&kb_shortcuts::ZOOM_RESET);
+            let zoom_in = i.consume_shortcut(&kb_shortcuts::ZOOM_IN) || i.consume_shortcut(&kb_shortcuts::ZOOM_IN_SECONDARY);
+            let zoom_out = i.consume_shortcut(&kb_shortcuts::ZOOM_OUT);
             (delta, zoom_in, zoom_out, reset)
         });
         let delta = if delta.is_finite() && delta > 0.0 { delta } else { 1.0 };
@@ -1142,11 +962,6 @@ impl LauncherUi {
     pub fn ui(&mut self, ui: &mut egui::Ui, host: &mut dyn Host) {
         let ctx = ui.ctx().clone();
         self.begin_ui_frame(&ctx);
-        // The Fonts page's own sheet and prompt read their Escape from the runtime.
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.page != Page::Fonts || self.nightly.active || self.dialog.is_some() {
-            crate::framework::return_window_escape(&ctx);
-        }
         if host.title_bar() == TitleBar::MacOs && ctx.input_mut(|i| i.consume_key(egui::Modifiers::MAC_CMD, egui::Key::M)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
@@ -1194,8 +1009,8 @@ impl LauncherUi {
             .exact_size(crate::views::header_height(&ctx))
             .resizable(false)
             .show(ui, |ui| self.header(ui, host.title_bar()));
-        let footer_padding = if self.nightly.active && ui.available_width() < 360.0 { 8 } else { 20 };
-        let show_footer = !crate::views::wide_header(&ctx) || self.nightly.active || self.checking;
+        let footer_padding = 20;
+        let show_footer = !crate::views::wide_header(&ctx) || self.checking;
         let footer = show_footer
             .then(|| {
                 egui::Panel::bottom("footer")
@@ -1216,48 +1031,18 @@ impl LauncherUi {
                 if settings_page {
                     ui.add_space(20.0);
                     let dismiss = self.settings_categories(ui, host);
-                    if dismiss || (!self.nightly.consent_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))) {
+                    if dismiss || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                         self.dialog = None;
                     }
                     return;
                 }
-                // The Pre-Release channel has its own page; Apps and Fonts belong to Stable.
-                if self.nightly.active {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    self.fonts.hidden();
-                    egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 24, bottom: 0 }).show(ui, |ui| {
-                        ui.add_space(12.0);
-                        self.nightly_page(ui);
-                    });
-                    return;
-                }
-                let library_page = self.page != Page::Apps && crate::views::wide_header(ui.ctx());
-                if !library_page {
-                    egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 24, bottom: 0 }).show(ui, |ui| self.toolbar(ui));
-                }
-                #[cfg(not(target_arch = "wasm32"))]
-                if self.page == Page::Fonts {
-                    egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 24, bottom: 0 }).show(ui, |ui| {
-                        let language = drawable_lang(&self.settings.language, self.cjk_font).code();
-                        self.fonts.ui(ui, &self.framework.host, &mut self.settings.fonts, language);
-                    });
-                    return;
-                }
-                #[cfg(not(target_arch = "wasm32"))]
-                self.fonts.hidden();
-                ui.add_space(if library_page { 24.0 } else { 18.0 });
-                if self.page == Page::Extensions {
-                    self.extensions.show(ui, self.backend.as_ref());
-                } else {
-                    self.apps_page(ui);
-                }
+                egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 24, bottom: 0 }).show(ui, |ui| self.toolbar(ui));
+                ui.add_space(18.0);
+                self.apps_page(ui);
             });
         });
-        // Draw the popup over the page but let any modal that opened this frame take precedence.
-        self.nightly_check_details_popup(&ctx, footer);
         self.details_drawer(&ctx);
         self.dialogs(&ctx, host);
-        self.nightly_consent_modal(&ctx);
         self.flush_actions();
         self.draw_toasts(&ctx);
         if host.title_bar() == TitleBar::Custom {
@@ -1265,7 +1050,7 @@ impl LauncherUi {
         }
     }
 
-    /// The app suite as cards or a table, below the toolbar.
+    /// The apps as cards or a table, below the toolbar.
     fn apps_page(&mut self, ui: &mut egui::Ui) {
         let tokens = Tokens::get(ui.ctx());
         let ids = self.visible_ids();
@@ -1296,54 +1081,15 @@ impl LauncherUi {
         });
     }
 
-    /// The page the window shows.
-    pub fn page(&self) -> Page {
-        self.page
-    }
-
-    /// Supply a read-only local catalog and installed inventory for a deterministic preview.
-    pub fn preview_extensions(&mut self, catalog: lantern_core::extensions::CatalogPage, installed: Vec<String>) {
-        self.extensions.fixture(catalog, installed);
-    }
-
-    pub fn set_page(&mut self, page: Page) {
-        self.page = if cfg!(target_arch = "wasm32") && page == Page::Fonts { Page::Apps } else { page };
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn preview_font_library(&mut self, families: Vec<crate::font_grid::LibraryFamily>) {
-        self.settings.fonts.favourites = families.iter().filter(|f| f.favourite).map(|f| f.family.clone()).collect();
-        self.fonts.grid.fixture(families);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn preview_font_faces(&mut self, specimens: impl IntoIterator<Item = (&'static str, &'static [u8])>) {
-        self.fonts.grid.specimens = specimens.into_iter().map(|(family, bytes)| (family.to_string(), bytes)).collect();
-    }
-
-    /// Builds the Fonts page from `options` instead of the user's fonts and font store (tests).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn use_font_options(&mut self, options: lantern_font_manager::Options) {
-        self.fonts = crate::fonts::FontsTab::with_options(options);
-    }
-
-    /// The Fonts page's panel, once the page has shown.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn fonts_panel(&self) -> Option<&lantern_font_manager::FontsPanel> {
-        self.fonts.panel()
-    }
-
     /// Test hook for the filtered/sorted catalog ids currently shown.
     pub fn visible_ids_for_test(&self) -> Vec<&'static str> {
         self.visible_ids()
     }
 
     /// Whether search and the details drawer's catalog-wide navigation may offer `entry`: it runs
-    /// here, it is not a Nightly-only app outside the Hidden list, and it is not a community app
-    /// while community apps are hidden. The page's status and publisher filters do not apply.
+    /// here. The page's status filter does not apply.
     pub(crate) fn searchable(&self, entry: &AppEntry) -> bool {
         (self.in_filter(entry, Filter::All) || (self.settings.filter == Filter::Hidden && self.in_filter(entry, Filter::Hidden)))
-            && !(self.settings.hide_community_apps && entry.app.kind == lantern_core::catalog::AppKind::Community)
             && self.platform.is_none_or(|p| entry.app.runs_on(p.os))
     }
 
@@ -1390,8 +1136,6 @@ impl LauncherUi {
             .enumerate()
             .filter(|(_, e)| {
                 self.in_filter(e, self.settings.filter)
-                    && !(self.settings.hide_community_apps && e.app.kind == lantern_core::catalog::AppKind::Community)
-                    && (self.settings.hide_community_apps || self.origin_filter.is_none_or(|kind| kind == e.app.kind))
                     && self.platform.is_none_or(|p| e.app.runs_on(p.os))
                     && (needle.is_empty()
                         || crate::views::search_rank(e.app.name, &needle).is_some()
@@ -1487,19 +1231,9 @@ impl LauncherUi {
         }
     }
 
-    /// Whether `entry` has no stable release (and is not installed on Stable), so it is
-    /// Nightly-only and belongs in Developer Builds rather than the Stable tab.
-    pub(crate) fn is_nightly_only(&self, entry: &AppEntry) -> bool {
-        entry.is_nightly_only(self.platform, self.caps.manage_apps)
-    }
-
-    /// Whether `entry` belongs in `filter`. Hidden apps stay out of every list except Hidden,
-    /// and Nightly-only apps stay out of the Stable lists even when Developer Builds are enabled.
+    /// Whether `entry` belongs in `filter`. Hidden apps stay out of every list except Hidden.
     pub(crate) fn in_filter(&self, entry: &AppEntry, filter: Filter) -> bool {
         let hidden = self.settings.hidden.contains(entry.app.id);
-        if !hidden && self.is_nightly_only(entry) {
-            return false;
-        }
         let status = entry.status(self.platform, self.caps.manage_apps);
         match filter {
             Filter::Hidden => hidden,
@@ -1611,7 +1345,6 @@ mod tests {
         // A fixed language keeps `effective_lang` away from the machine's locale.
         let settings = Settings { language: "en".into(), notify: false, ..Settings::default() };
         let ctx = egui::Context::default();
-        crate::framework::install_headless(&ctx);
         (LauncherUi::new(&ctx, Box::new(backend), settings), sent, ctx)
     }
 
@@ -1894,29 +1627,24 @@ mod tests {
         let sent = Rc::new(RefCell::new(Vec::new()));
         let mut backend = Some(Recorder { sent });
         let settings = Settings { language: "en".into(), notify: false, ..Settings::default() };
-        Harness::builder()
-            .with_context_setup(crate::framework::install_headless)
-            .with_size(egui::vec2(1180.0, 900.0))
-            .with_theme(egui::Theme::Dark)
-            .allow_missing_glyphs()
-            .build_ui_state(
-                move |ui, state: &mut Option<LauncherUi>| {
-                    if state.is_none()
-                        && let Some(backend) = backend.take()
-                    {
-                        *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
-                    }
-                    if let Some(launcher) = state.as_mut() {
-                        launcher.logic(&ui.ctx().clone(), &mut NoHost);
-                        // The strict policy covers drawing passes only: translation is what asks the
-                        // fonts for glyphs. Logic may set the current language ahead of the gate, but
-                        // it draws nothing.
-                        let _strict = crate::i18n::StrictCjkDrawing::on(launcher.cjk_font);
-                        launcher.ui(ui, &mut NoHost);
-                    }
-                },
-                None,
-            )
+        Harness::builder().with_size(egui::vec2(1180.0, 900.0)).with_theme(egui::Theme::Dark).allow_missing_glyphs().build_ui_state(
+            move |ui, state: &mut Option<LauncherUi>| {
+                if state.is_none()
+                    && let Some(backend) = backend.take()
+                {
+                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
+                }
+                if let Some(launcher) = state.as_mut() {
+                    launcher.logic(&ui.ctx().clone(), &mut NoHost);
+                    // The strict policy covers drawing passes only: translation is what asks the
+                    // fonts for glyphs. Logic may set the current language ahead of the gate, but
+                    // it draws nothing.
+                    let _strict = crate::i18n::StrictCjkDrawing::on(launcher.cjk_font);
+                    launcher.ui(ui, &mut NoHost);
+                }
+            },
+            None,
+        )
     }
 
     /// Opens Settings and its language combo through visible labels, leaving the picker open for a
@@ -2023,99 +1751,6 @@ mod tests {
         assert!(update_check_due(Some(i64::MAX), NOW, EVERY));
         assert!(update_check_due(Some(i64::MIN), NOW, EVERY));
     }
-    #[test]
-    fn shared_selection_declined_consent_never_activates_a_new_destination() {
-        let (mut refused, _, _) = launcher();
-        refused.pending.push(UiAction::NightlyConsent(false));
-        refused.flush_actions();
-        assert!(!refused.settings.nightly_enabled && !refused.nightly.active);
-        let (mut accepted, _, _) = launcher();
-        accepted.pending.push(UiAction::NightlyConsent(true));
-        accepted.flush_actions();
-        assert!(accepted.settings.nightly_enabled && accepted.nightly.active);
-        let (mut retained, _, _) = launcher();
-        retained.nightly.active = true;
-        retained.pending.push(UiAction::NightlyConsent(false));
-        retained.flush_actions();
-        assert!(!retained.settings.nightly_enabled && retained.nightly.active, "OFF must not force an already open management destination away");
-    }
-
-    #[test]
-    /// An official app with no stable release stays hidden from the Stable list and download order
-    /// both while Developer Builds are off and after Developer Builds are enabled.
-    fn nightly_only_app_is_hidden_from_stable_even_when_developer_builds_are_enabled() {
-        let (mut ui, sent, _ctx) = launcher();
-        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap()));
-        assert!(ui.visible_ids().contains(&"soundcraft"));
-        ui.handle(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: lantern_core::protocol::Origin::UpstreamApi });
-        assert!(!ui.settings.nightly_enabled);
-        assert!(!ui.visible_ids().contains(&"soundcraft"), "nightly-only app should be hidden while Developer Builds are off");
-        ui.configure();
-        let order = last_order(&sent).expect("an order is sent");
-        assert!(!order.iter().any(|id| id == "soundcraft"), "nightly-only app should be left out of download order: {order:?}");
-
-        ui.settings.nightly_enabled = true;
-        assert!(!ui.visible_ids().contains(&"soundcraft"), "nightly-only app should stay hidden from Stable when Developer Builds are enabled");
-        ui.configure();
-        let order = last_order(&sent).expect("an order is sent");
-        assert!(!order.iter().any(|id| id == "soundcraft"), "nightly-only app should stay out of Stable download order: {order:?}");
-    }
-
-    #[test]
-    /// Apps stay visible while unchecked, when offline/errored, when already installed on Stable,
-    /// or when they are community apps without a separate Nightly channel.
-    fn nightly_only_app_stays_visible_when_unchecked_offline_installed_or_community() {
-        let (mut ui, _sent, _ctx) = launcher();
-        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap()));
-        ui.entries.push(AppEntry::new(lantern_core::test_catalog::app("solidcraft").unwrap()));
-        assert!(!ui.settings.nightly_enabled);
-
-        // Unchecked (latest == None) stays visible.
-        assert!(ui.visible_ids().contains(&"soundcraft"));
-
-        // Offline / failed check stays visible.
-        ui.handle(Event::Latest {
-            app: "soundcraft".into(),
-            latest: LatestRelease::Failed("offline".into()),
-            from: lantern_core::protocol::Origin::GitHub,
-        });
-        assert!(ui.visible_ids().contains(&"soundcraft"));
-
-        // Confirmed no stable release, but already installed on Stable -> stays visible.
-        ui.handle(Event::Detected {
-            app: "soundcraft".into(),
-            installed: Some(lantern_core::Installed {
-                version: lantern_core::version::parse("0.1.0"),
-                source: lantern_core::InstallSource::Launcher,
-                location: String::new(),
-                package: None,
-                externally_managed: false,
-                origin: None,
-                installation: None,
-            }),
-        });
-        ui.handle(Event::Latest { app: "soundcraft".into(), latest: LatestRelease::None, from: lantern_core::protocol::Origin::UpstreamApi });
-        assert!(ui.visible_ids().contains(&"soundcraft"));
-
-        let local = ui.entry("soundcraft").expect("installed app");
-        assert_eq!(crate::card_parts::strip_version(local, &AppStatus::Installed, None), vec![("No stable release".into(), false)]);
-        assert_eq!(local.installed_label().as_deref(), Some("0.1.0"));
-
-        // Community app without a separate Nightly channel stays visible as "Coming soon".
-        ui.handle(Event::Latest { app: "solidcraft".into(), latest: LatestRelease::None, from: lantern_core::protocol::Origin::UpstreamApi });
-        assert!(ui.visible_ids().contains(&"solidcraft"));
-    }
-
-    #[test]
-    /// Official apps with no stable release display as Nightly-only, while community apps keep
-    /// "Coming soon".
-    fn nightly_only_status_text_distinguishes_official_from_community() {
-        set_current(crate::i18n::Lang::EN);
-        let official = AppEntry::new(lantern_core::test_catalog::app("soundcraft").unwrap());
-        let community = AppEntry::new(lantern_core::test_catalog::app("solidcraft").unwrap());
-        assert_eq!(crate::model::entry_status_text(&official, &AppStatus::NoRelease, true), ("Nightly only".into(), crate::model::Tone::Info));
-        assert_eq!(crate::model::entry_status_text(&community, &AppStatus::NoRelease, true), ("Coming soon".into(), crate::model::Tone::Faint));
-    }
 
     #[test]
     /// An arrow key moves the keyboard focus to the selected search hit once. Tab then moves the
@@ -2124,24 +1759,20 @@ mod tests {
         let sent = Rc::new(RefCell::new(Vec::new()));
         let mut backend = Some(Recorder { sent });
         let settings = Settings { language: "en".into(), notify: false, ..Settings::default() };
-        let mut h = Harness::builder()
-            .with_context_setup(crate::framework::install_headless)
-            .with_size(egui::vec2(1180.0, 900.0))
-            .allow_missing_glyphs()
-            .build_ui_state(
-                move |ui, state: &mut Option<LauncherUi>| {
-                    if state.is_none()
-                        && let Some(backend) = backend.take()
-                    {
-                        *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
-                    }
-                    if let Some(launcher) = state.as_mut() {
-                        launcher.logic(&ui.ctx().clone(), &mut NoHost);
-                        launcher.ui(ui, &mut NoHost);
-                    }
-                },
-                None,
-            );
+        let mut h = Harness::builder().with_size(egui::vec2(1180.0, 900.0)).allow_missing_glyphs().build_ui_state(
+            move |ui, state: &mut Option<LauncherUi>| {
+                if state.is_none()
+                    && let Some(backend) = backend.take()
+                {
+                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
+                }
+                if let Some(launcher) = state.as_mut() {
+                    launcher.logic(&ui.ctx().clone(), &mut NoHost);
+                    launcher.ui(ui, &mut NoHost);
+                }
+            },
+            None,
+        );
         h.run_steps(2);
         {
             let launcher = h.state_mut().as_mut().expect("harness state");
@@ -2212,24 +1843,20 @@ mod tests {
         let sent = Rc::new(RefCell::new(Vec::new()));
         let mut backend = Some(Recorder { sent });
         let settings = Settings { language: "en".into(), notify: false, ..Settings::default() };
-        let mut h = Harness::builder()
-            .with_context_setup(crate::framework::install_headless)
-            .with_size(egui::vec2(1180.0, 900.0))
-            .allow_missing_glyphs()
-            .build_ui_state(
-                move |ui, state: &mut Option<LauncherUi>| {
-                    if state.is_none()
-                        && let Some(backend) = backend.take()
-                    {
-                        *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
-                    }
-                    if let Some(launcher) = state.as_mut() {
-                        launcher.logic(&ui.ctx().clone(), &mut NoHost);
-                        launcher.ui(ui, &mut NoHost);
-                    }
-                },
-                None,
-            );
+        let mut h = Harness::builder().with_size(egui::vec2(1180.0, 900.0)).allow_missing_glyphs().build_ui_state(
+            move |ui, state: &mut Option<LauncherUi>| {
+                if state.is_none()
+                    && let Some(backend) = backend.take()
+                {
+                    *state = Some(LauncherUi::new(ui.ctx(), Box::new(backend), settings.clone()));
+                }
+                if let Some(launcher) = state.as_mut() {
+                    launcher.logic(&ui.ctx().clone(), &mut NoHost);
+                    launcher.ui(ui, &mut NoHost);
+                }
+            },
+            None,
+        );
         h.run_steps(2);
         use egui_kittest::kittest::Queryable;
         let open_search = |h: &mut Harness<'_, Option<LauncherUi>>, downs: usize| {

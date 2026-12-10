@@ -126,20 +126,6 @@ impl AppEntry {
         status::status(self.installed.as_ref(), latest)
     }
 
-    /// Whether this app has a separate Nightly channel, is not installed on Stable, and the
-    /// release check confirmed there is no stable release available.
-    ///
-    /// Returns `false` before detection or release checking finishes, when offline or failed,
-    /// when a stable copy is already installed, or for community apps without a separate Nightly
-    /// channel.
-    pub fn is_nightly_only(&self, platform: Option<Platform>, manage_apps: bool) -> bool {
-        self.app.has_separate_nightly_channel() && self.status(platform, manage_apps) == AppStatus::NoRelease
-    }
-
-    pub fn installed_without_stable_release(&self) -> bool {
-        self.installed.is_some() && self.app.has_separate_nightly_channel() && matches!(self.latest, Some(LatestRelease::None))
-    }
-
     pub fn installed_label(&self) -> Option<String> {
         self.installed.as_ref().map(|i| i.version.as_ref().map(ToString::to_string).unwrap_or_else(|| t("Installed").to_string()))
     }
@@ -187,7 +173,6 @@ pub fn entry_status_text(e: &AppEntry, status: &AppStatus, manage_apps: bool) ->
         (Some(JobPhase::Downloading { .. }), _) => (t("Downloading…").to_string(), Tone::Info),
         (None, Some(_)) if status.is_installed() => (t("Update paused").to_string(), Tone::Warn),
         (None, Some(_)) => (t("Download paused").to_string(), Tone::Warn),
-        _ if *status == AppStatus::NoRelease && e.app.has_separate_nightly_channel() => (t("Nightly only").to_string(), Tone::Info),
         _ => status_text(status, manage_apps),
     }
 }

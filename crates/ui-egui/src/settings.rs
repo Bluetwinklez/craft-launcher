@@ -125,8 +125,6 @@ pub struct Settings {
     /// Show a system notification when an installed app has an update.
     pub notify: bool,
     pub prereleases: bool,
-    /// Explicit one-time consent for independent nightly copies. Disabling never removes data.
-    pub nightly_enabled: bool,
     /// Version track per app. Missing entries follow stable releases.
     pub versions: BTreeMap<String, lantern_core::protocol::VersionTrack>,
     pub launcher_version: lantern_core::protocol::VersionTrack,
@@ -146,8 +144,6 @@ pub struct Settings {
     pub notified: BTreeMap<String, String>,
     /// Unix seconds of the last finished check.
     pub last_check: Option<i64>,
-    /// Hide community apps from the catalog without changing their installation or update settings.
-    pub hide_community_apps: bool,
     /// Catalog ids of apps hidden from the main lists (`photocraft`, …).
     pub hidden: std::collections::BTreeSet<String>,
     /// The one-time notice that closing the window keeps the launcher in the tray has been shown.
@@ -159,28 +155,6 @@ pub struct Settings {
     /// Extra command-line flags each app is opened with (catalog id → the text as typed, split
     /// by [`args::split`](lantern_core::args::split) at launch).
     pub launch_flags: BTreeMap<String, String>,
-    /// The Fonts page's sample text and size.
-    pub fonts: FontSettings,
-}
-
-/// What the Fonts page keeps between runs.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct FontSettings {
-    pub favourites: std::collections::BTreeSet<String>,
-    /// The sample text; empty for the preset.
-    pub sample: String,
-    /// `sentence`, `alphabet` or `numerals`.
-    pub preset: String,
-    pub size: u16,
-    /// The note that font downloads are off was closed.
-    pub hide_download_note: bool,
-}
-
-impl Default for FontSettings {
-    fn default() -> Self {
-        FontSettings { favourites: Default::default(), sample: String::new(), preset: "sentence".into(), size: 28, hide_download_note: false }
-    }
 }
 
 impl Settings {
@@ -189,11 +163,6 @@ impl Settings {
 
     pub(crate) fn preferred_kinds_is_explicit(&self, inferred: &[PackageKind]) -> bool {
         self.preferred_kinds_explicit.unwrap_or(self.preferred_kinds != inferred)
-    }
-
-    /// Nightly has its own Flatpak-first automatic policy, independently of the stable host default.
-    pub(crate) fn nightly_preferred_kinds(&self) -> Vec<PackageKind> {
-        if self.preferred_kinds_is_explicit(&default_preferred_kinds()) { self.preferred_kinds.clone() } else { Vec::new() }
     }
 
     /// Forgets read and dismissed notice ids the feed no longer sends, so neither set grows
@@ -214,16 +183,10 @@ impl Settings {
         cfg!(target_os = "linux") || self.batch_updates
     }
 
-    /// Reconcile removed controls and ordinary tracks now owned by a separate channel.
-    /// This changes no consent, installed copies, profiles, data, or legacy app/Launcher choices.
+    /// Reconcile choices from controls that no longer exist.
     pub fn migrate(&mut self) {
         if !matches!(self.filter, Filter::All | Filter::Hidden) {
             self.filter = Filter::All;
-        }
-        self.versions
-            .retain(|id, track| lantern_core::LanternApp::by_id(id).is_none_or(|app| lantern_core::release::ordinary_track_allowed(app, track)));
-        if !lantern_core::release::ordinary_track_allowed(&lantern_core::catalog::LAUNCHER, &self.launcher_version) {
-            self.launcher_version = lantern_core::protocol::VersionTrack::Stable;
         }
     }
 
@@ -345,7 +308,6 @@ impl Default for Settings {
             batch_updates: false,
             notify: true,
             prereleases: false,
-            nightly_enabled: false,
             versions: BTreeMap::new(),
             launcher_version: Default::default(),
             simultaneous_downloads: 1,
@@ -355,13 +317,11 @@ impl Default for Settings {
             read_notices: std::collections::BTreeSet::new(),
             notified: BTreeMap::new(),
             last_check: None,
-            hide_community_apps: false,
             hidden: std::collections::BTreeSet::new(),
             tray_hint_shown: false,
             launches: BTreeMap::new(),
             pinned: Vec::new(),
             launch_flags: BTreeMap::new(),
-            fonts: FontSettings::default(),
         }
     }
 }
@@ -378,7 +338,7 @@ mod tests {
         s.preferred_kinds_explicit = Some(true);
         assert!(s.preferred_kinds_is_explicit(&[PackageKind::AppImage]));
         let loaded: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
-        assert_eq!(loaded.nightly_preferred_kinds(), vec![PackageKind::AppImage]);
+        assert_eq!(loaded.preferred_kinds, vec![PackageKind::AppImage]);
     }
 
     #[test]
@@ -459,31 +419,11 @@ mod tests {
         assert_eq!(s.pinned_neighbor("b", -1, live), Some(0));
     }
     #[test]
-    fn shared_selection_saved_tracks_migrate_only_separate_channel_apps() {
-        use lantern_core::protocol::VersionTrack;
-        for photo in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-dev.nightly.1".into())] {
-            for legacy in [VersionTrack::Nightly, VersionTrack::Pinned("v1.0.0-dev.nightly.1".into())] {
-                let mut original = Settings { nightly_enabled: false, prereleases: true, launcher_version: legacy.clone(), ..Default::default() };
-                original.versions.insert("photocraft".into(), photo.clone());
-                original.versions.insert("solidcraft".into(), legacy.clone());
-                original.versions.insert("filmcraft".into(), legacy.clone());
-                original.versions.insert("pdfcraft".into(), VersionTrack::Pinned("v0.7.0".into()));
-                original.launch_flags.insert("photocraft".into(), "--user-owned-flags".into());
-                let saved = serde_json::to_vec(&original).unwrap();
-                let mut loaded: Settings = serde_json::from_slice(&saved).unwrap();
-                loaded.migrate();
-                let mut expected = original.clone();
-                // Every app with its own Nightly channel migrates now, not just PhotoCraft.
-                expected.versions.remove("photocraft");
-                expected.versions.remove("filmcraft");
-                assert_eq!(
-                    loaded, expected,
-                    "invalid ordinary Nightly tracks of roster apps migrate; consent, Launcher, community apps, stable pins and unrelated settings survive"
-                );
-                let once = loaded.clone();
-                loaded.migrate();
-                assert_eq!(loaded, once);
-            }
-        }
+    fn settings_saved_with_removed_options_still_load() {
+        let saved = r#"{"view":"Table","nightly_enabled":true,"hide_community_apps":true,"fonts":{"size":28},"versions":{"example":"Nightly"},"filter":"Installed"}"#;
+        let mut s: Settings = serde_json::from_str(saved).expect("older settings");
+        s.migrate();
+        assert_eq!((s.view, s.filter), (ViewMode::Table, Filter::All));
+        assert_eq!(s.versions.get("example"), Some(&lantern_core::protocol::VersionTrack::Nightly));
     }
 }
