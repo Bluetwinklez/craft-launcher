@@ -1,4 +1,4 @@
-# Ukrainian (uk) catalog for ArtCraft Launcher.
+# Ukrainian (uk) catalog for Lantern.
 # Format: context<TAB>source<TAB>translation
 # Empty context = plain UI string (tl!, t).
 # @id = command-id keyed (tr_id).
@@ -6,14 +6,11 @@
 # @msg = status/error message template (message, msg).
 # Other context = disambiguation for tr_ctx.
 #
-# Clean-room: written from the meaning of ArtCraft Launcher's English labels in clear,
+# Clean-room: written from the meaning of Lantern's English labels in clear,
 # idiomatic Ukrainian for users of creative software.
 #
 # Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "ArtCraft Launcher" (and its "Launcher" tag), suite
-# app names (PhotoCraft, LightCraft, FilmCraft, DesignCraft, VectorCraft, PdfCraft, EffectCraft,
-# WordCraft, DeckCraft, GridCraft, CADCraft, SoundCraft, FigCraft, Craft Anything, TextureCraft,
-# MaterialCraft, SolidCraft), "GitHub" and "Discord".
+# Product names ("Lantern", "GitHub") stay in English.
 # Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
 # Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
 # {what}, {unit}, {real}, {e} must appear in translation.
@@ -384,16 +381,12 @@ filter	Installed	Встановлені
 	Apps	Застосунки
 # The font preview settings in Settings' Fonts box.
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
 	Stable	Stable
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
 
@@ -405,7 +398,6 @@ filter	Installed	Встановлені
 	Announcements	Оголошення
 	No announcements	Немає оголошень
 @plural	Announcements, {n} unread|Announcements, {n} unread	Оголошення, {n} непрочитане|Оголошення, {n} непрочитані|Оголошення, {n} непрочитаних
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back

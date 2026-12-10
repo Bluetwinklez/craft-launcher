@@ -20,4 +20,4 @@ The MSI is per-user (no UAC prompt), by default into `%LOCALAPPDATA%\Programs\Bl
 
 ## Signed catalog at build time
 
-For an offline or reproducible build, set `LANTERN_CATALOG_DIR` to a snapshot containing `launcher-catalog.toml`, its `.sig` and the icon files. The build verifies the signature and icon digests. The default build uses the network and a verified cache under the Cargo target directory.
+For an offline or reproducible build, set `LANTERN_CATALOG_DIR` to a snapshot containing `apps-catalog.toml`, its `.sig` and the icon files. The build verifies the signature and icon digests. The default build uses the network and a verified cache under the Cargo target directory.

@@ -1,4 +1,4 @@
-# Spanish (es) catalog for ArtCraft Launcher.
+# Spanish (es) catalog for Lantern.
 # Format: context<TAB>source<TAB>translation
 # Empty context = plain UI string (tl!, t).
 # @id = command-id keyed (tr_id).
@@ -6,15 +6,12 @@
 # @msg = status/error message template (message, msg).
 # Other context = disambiguation for tr_ctx.
 #
-# Clean-room: written from the meaning of ArtCraft Launcher's English labels, in neutral
+# Clean-room: written from the meaning of Lantern's English labels, in neutral
 # international Spanish for Spain and Latin America (the interface addresses the user as "tú";
 # no regional words such as "ordenador").
 #
 # Coverage: the whole interface: every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "ArtCraft Launcher" (and its "Launcher" tag), suite
-# name app names (PhotoCraft, LightCraft, FilmCraft,
-# DesignCraft, VectorCraft, PdfCraft, EffectCraft, WordCraft, DeckCraft, GridCraft, CADCraft,
-# SoundCraft, FigCraft), "GitHub", "Discord", "Finder", "makers".
+# Product names ("Lantern", "GitHub") stay in English.
 # Trailing "…" (U+2026) must be preserved. Placeholders must appear in the translation:
 # {ago}, {a}, {b}, {count}, {date}, {day}, {done}, {e}, {f}, {installed}, {latest}, {min},
 # {month}, {name}, {n}, {os}, {platform}, {sources}, {total}, {version}, {v}, {year}.
@@ -372,16 +369,12 @@ column	Author	Autor
 	Apps	Aplicaciones
 # The font preview settings in Settings' Fonts box.
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
 	Stable	Stable
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
 
@@ -393,7 +386,6 @@ column	Author	Autor
 	Announcements	Anuncios
 	No announcements	No hay anuncios
 @plural	Announcements, {n} unread|Announcements, {n} unread	Anuncios, {n} sin leer|Anuncios, {n} sin leer
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back

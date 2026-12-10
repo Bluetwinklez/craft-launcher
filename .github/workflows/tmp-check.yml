@@ -18,6 +18,6 @@ jobs:
           cache-on-failure: true
       - shell: bash
         run: |
-          rustup toolchain install stable --profile minimal --component clippy
-          cargo +stable clippy --workspace --all-targets --keep-going --message-format=short -- -D warnings 2>&1 | tee out.txt
+          rustup toolchain install stable --profile minimal
+          cargo +stable test --workspace --locked --no-fail-fast 2>&1 | tee out.txt
           exit ${PIPESTATUS[0]}

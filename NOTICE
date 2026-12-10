@@ -22,9 +22,8 @@ Figtree font (assets/fonts/Figtree-Variable.ttf) — SIL Open Font License 1.1. 
 Inter font (assets/fonts/Inter-Variable.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Inter.txt.
 Archivo font (assets/fonts/Archivo-Variable.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Archivo.txt.
 Geist Mono font (assets/fonts/GeistMono-Variable.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-GeistMono.txt.
-Bundled suite app icons (fetched at build time from the signed catalog) — from each app's
-repository (github.com/storytold/<app>), MIT OR Apache-2.0, Copyright (c) 2026 ArtCraft Team and
-the <App> contributors.
+Test fixtures under crates/core/tests/fixtures/ derive from the upstream app suite's catalog and
+release metadata, MIT OR Apache-2.0, Copyright (c) 2026 ArtCraft Team and each app's contributors.
 
 
 egui icon font subset (dependency asset)

@@ -16,8 +16,7 @@
 # "{version} sürümüne", "{name}, ... yüklendi".
 #
 # Coverage: the whole interface — every menu string and tl! literal (complete_menus = true).
-# Left in English on purpose: product name "Lantern" (and its "Launcher" tag), suite name
-# app names, "GitHub", "Discord".
+# Product names ("Lantern", "GitHub") stay in English.
 # Shortcut keys keep their key-cap names (Shift, Alt, Ctrl, Cmd, Esc).
 # Trailing "…" (U+2026) must be preserved. Placeholders {name}, {n}, {version}, {count}, {v},
 # {what}, {unit}, {real}, {e} must appear in translation.

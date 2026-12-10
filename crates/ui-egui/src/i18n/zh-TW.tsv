@@ -1,9 +1,6 @@
-# Traditional Chinese (Taiwan) catalog for ArtCraft Launcher.
+# Traditional Chinese (Taiwan) catalog for Lantern.
 # Format: context<TAB>English source<TAB>translation.
-# Original translations from the English UI. Product and app names (ArtCraft Launcher and its
-# Shown with the system's Traditional Chinese font (Noto Sans CJK TC, PingFang TC, Microsoft
-# JhengHei...: see cjk_font.rs). Chinese has one plural form. Placeholders and trailing ellipses
-# are preserved.
+# Product names ("Lantern", "GitHub") stay in English.
 
 	Launcher	Launcher
 	by {name}	由 {name} 製作
@@ -354,16 +351,12 @@ column	Version	版本
 	Apps	應用程式
 # The font preview settings in Settings' Fonts box.
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
 	Stable	Stable
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
 
@@ -375,7 +368,6 @@ column	Version	版本
 	Announcements	公告
 	No announcements	目前沒有公告
 @plural	Announcements, {n} unread|Announcements, {n} unread	公告，{n} 則未讀
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back

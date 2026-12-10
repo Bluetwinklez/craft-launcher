@@ -1,4 +1,4 @@
-# Czech (cs) catalog for ArtCraft Launcher.
+# Czech (cs) catalog for Lantern.
 # Format: context<TAB>source<TAB>translation
 # Empty context = plain UI string (tl!, t). @id = command-id keyed. @plural = one|few|other.
 # @msg = status/error message template. Other context = disambiguation for tr_ctx.
@@ -358,16 +358,12 @@ column	Author	Autor
 	Apps	Aplikace
 # The font preview settings in Settings' Fonts box.
 
-# New pre-release UI: explicit English fallback; translations are supplied through craft-i18n.
 	Stable	Stable
 
-# Nightly UI clarification (English fallback; translations are maintained in craft-i18n)
 
 # Availability-only Developer Builds destination. English fallback, except the channel paragraph:
-# its translation predates the rename to Developer Builds and is kept until storytold/craft-i18n updates it.
 
 # Approved consent Copy A: translated paragraphs. The translations predate the rename to Developer Builds
-# and are kept unchanged until storytold/craft-i18n updates their wording.
 
 # Nightly build calendar date (date-only, never publication time or a local timestamp).
 
@@ -379,7 +375,6 @@ column	Author	Autor
 	Announcements	Oznámení
 	No announcements	Žádná oznámení
 @plural	Announcements, {n} unread|Announcements, {n} unread	Oznámení, {n} nepřečtené|Oznámení, {n} nepřečtená|Oznámení, {n} nepřečtených
-# Going back from a copy whose version has no release of its own (English fallback; translations are maintained in craft-i18n).
 	Go back to {version}?	Go back to {version}?
 	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.	{app} {installed} isn't published, so if going back to {chosen} fails, the launcher reinstalls {fallback} instead. That's most likely the version you have.
 	Go back	Go back
