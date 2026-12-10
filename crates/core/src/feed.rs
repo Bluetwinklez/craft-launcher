@@ -1,11 +1,14 @@
-//! The release feed from the signed website catalog:
-//! `GET https://getartcraft.com/launcher-catalog.toml` and `.sig`.
+//! The signed release feed: `releases.toml` and `.sig` on the `feed` branch of
+//! `Bluetwinklez/lantern-catalog`.
 //!
-//! The website build statically generates each app's stable, prerelease, and nightly release
-//! metadata into `launcher-catalog.toml` and signs it with the pinned Ed25519 key, so the
-//! launcher doesn't have to poll GitHub (which allows 60 unauthenticated requests an hour).
-//! GitHub stays the fallback: for apps or channels the catalog doesn't list, entries older than
-//! [`MAX_AGE`], or when the catalog doesn't answer or fails signature verification.
+//! A scheduled workflow in the catalog repository writes each catalog app's stable, prerelease, and
+//! nightly release metadata into `releases.toml` and signs it with the release feed's own Ed25519
+//! key (pinned here; its private half lives only in that repository's secrets, never beside the
+//! catalog key), so the launcher doesn't have to poll GitHub (which allows 60 unauthenticated
+//! requests an hour). The feed only vouches for metadata: downloads are still held to each app's
+//! pinned repository and checksums. GitHub stays the fallback: for apps or channels the feed doesn't
+//! list, entries older than [`MAX_AGE`], or when the feed doesn't answer or fails signature
+//! verification.
 //!
 //! A developer can still serve a JSON feed and builds from their own machine instead (see
 //! [`Feed::parse`] and [`Feed::with_mirror`]): then links under the mirror are accepted too, and
@@ -14,21 +17,36 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ed25519_dalek::VerifyingKey;
+use ed25519_dalek::pkcs8::DecodePublicKey;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer};
 
-use crate::catalog::{LanternApp, GITHUB_OWNER};
-use crate::hosted_catalog::{CATALOG_URL, MAX_CATALOG_BYTES, SIGNATURE_URL, check_signature, pinned_key};
+use crate::catalog::{GITHUB_OWNER, LAUNCHER_ID, LanternApp};
+use crate::hosted_catalog::{MAX_CATALOG_BYTES, check_signature};
 use crate::release::{self, Asset, Release, truncate};
 use crate::time::parse_rfc3339;
 use crate::version;
 
-/// Where the signed release catalog lives.
-pub const FEED_URL: &str = CATALOG_URL;
+/// Where the signed release feed lives.
+pub const FEED_URL: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/feed/releases.toml";
 /// Detached Ed25519 signature over [`FEED_URL`].
-pub const FEED_SIGNATURE_URL: &str = SIGNATURE_URL;
+pub const FEED_SIGNATURE_URL: &str = "https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/feed/releases.toml.sig";
+/// The release feed's public key. Not the catalog's: the feed is signed in CI, the catalog never is.
+pub const FEED_PUBLIC_KEY_PEM: &str = include_str!("../assets/release-feed-public-key.pem");
 
-/// An app's entry is trusted for this long after storyteller-web fetched it.
+/// An empty, long-expired feed signed with the pinned key, for tests of the fetch path.
+#[doc(hidden)]
+pub const FIXTURE_FEED_TOML: &[u8] = include_bytes!("../assets/release-feed-fixture.toml");
+/// The fixture's detached signature.
+#[doc(hidden)]
+pub const FIXTURE_FEED_SIG: &[u8] = include_bytes!("../assets/release-feed-fixture.toml.sig");
+
+/// The pinned release feed key.
+pub fn feed_key() -> Result<VerifyingKey, String> {
+    VerifyingKey::from_public_key_pem(FEED_PUBLIC_KEY_PEM).map_err(|_| "invalid compiled release feed key".into())
+}
+
+/// An app's entry is trusted for this long after the feed was generated.
 pub const MAX_AGE: i64 = 24 * 3600;
 
 /// The feed, read leniently.
@@ -108,10 +126,10 @@ pub enum FeedAnswer {
 const MAX_TEXT: usize = 4000;
 
 impl Feed {
-    /// Verifies the detached Ed25519 signature over `launcher-catalog.toml` using the pinned
-    /// public key and extracts its static release channels.
+    /// Verifies the detached Ed25519 signature over `releases.toml` using the pinned release feed
+    /// key and extracts its release channels.
     pub fn parse_signed_catalog(catalog_bytes: &[u8], signature_bytes: &[u8]) -> Result<Self, String> {
-        Self::parse_signed_catalog_with_key(catalog_bytes, signature_bytes, &pinned_key()?)
+        Self::parse_signed_catalog_with_key(catalog_bytes, signature_bytes, &feed_key()?)
     }
 
     /// Like [`Self::parse_signed_catalog`], using an explicit verifying key (tests).
@@ -129,7 +147,9 @@ impl Feed {
         let mut nightly_absences = BTreeMap::new();
         let mut seen = BTreeSet::new();
         if let Some(launcher) = doc.launcher {
-            let id = launcher.id.unwrap_or_else(|| "artcraft-launcher".into()).to_lowercase();
+            // The launcher table always describes this launcher, whatever the catalog calls it
+            // (`lantern`): its releases are kept under the launcher's own key.
+            let id = LAUNCHER_ID.to_string();
             seen.insert(id.clone());
             if let Some(entry) = launcher.releases.and_then(|r| r.into_feed_app(launcher.repo, generated_at)) {
                 apps.insert(id, entry);
@@ -334,8 +354,6 @@ struct CatalogDocument {
 
 #[derive(Deserialize, Default)]
 struct CatalogLauncher {
-    #[serde(default)]
-    id: Option<String>,
     #[serde(default)]
     repo: Option<String>,
     #[serde(default)]
@@ -901,7 +919,7 @@ repo = "storytold/photocraft"
             r#"generated_at = "2026-10-09T13:00:00Z"
 
 [launcher]
-id = "artcraft-launcher"
+id = "lantern"
 repo = "Bluetwinklez/lantern"
 [launcher.releases.stable]
 tag = "v0.20.4"
@@ -991,5 +1009,30 @@ sha256 = "{HASH}"
             panic!("expected fresh nightly release");
         };
         assert_eq!(nightly.tag, "v0.1.0-nightly.20261009.1.1");
+    }
+
+    #[test]
+    fn the_feed_has_its_own_pinned_key_not_the_catalogs() {
+        let feed = feed_key().expect("the compiled release feed key parses");
+        let catalog = crate::hosted_catalog::pinned_key().expect("the compiled catalog key parses");
+        assert_ne!(feed, catalog, "the CI-signed feed must not share the catalog's offline key");
+        assert!(FEED_URL.starts_with("https://raw.githubusercontent.com/Bluetwinklez/lantern-catalog/"));
+        assert_eq!(FEED_SIGNATURE_URL, format!("{FEED_URL}.sig"));
+        assert_ne!(FEED_URL, crate::hosted_catalog::CATALOG_URL);
+        let fixture = Feed::parse_signed_catalog(FIXTURE_FEED_TOML, FIXTURE_FEED_SIG).expect("the fixture verifies with the pinned key");
+        assert!(fixture.apps.is_empty());
+        let now = jiff::Timestamp::now().as_second();
+        assert!(fixture.last_fetched.is_some_and(|t| t < now - MAX_AGE), "the signed fixture is long expired");
+    }
+
+    #[test]
+    fn a_feed_signed_with_another_key_is_refused_by_the_pinned_check() {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        use ed25519_dalek::{Signer as _, SigningKey};
+        let toml = "generated_at = \"2026-10-09T13:00:00Z\"
+";
+        let other = SigningKey::from_bytes(&[3; 32]);
+        let sig = STANDARD.encode(other.sign(toml.as_bytes()).to_bytes());
+        assert!(Feed::parse_signed_catalog(toml.as_bytes(), sig.as_bytes()).is_err());
     }
 }

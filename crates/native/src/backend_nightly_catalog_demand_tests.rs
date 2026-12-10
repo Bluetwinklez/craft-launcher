@@ -1,7 +1,9 @@
 //! Transport spies never contact GitHub or install/execute a synthetic program.
 use super::*;
 use crate::nightly_lookup::{self, Outcome};
-use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, SIGNATURE_URL};
+use lantern_core::feed::{
+    FEED_SIGNATURE_URL as SIGNATURE_URL, FEED_URL as CATALOG_URL, FIXTURE_FEED_SIG as BUILD_CATALOG_SIG, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML,
+};
 use std::sync::atomic::AtomicUsize;
 
 type Requests = Arc<Mutex<Vec<String>>>;

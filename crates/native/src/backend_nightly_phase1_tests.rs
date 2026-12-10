@@ -301,7 +301,9 @@ fn catalog_verified_nightly_publishes_the_same_install_gate_with_feed_origin() {
 
 #[test]
 fn nightly_catalog_fetches_one_signed_snapshot_and_reverifies_held_cache() {
-    use lantern_core::hosted_catalog::{BUILD_CATALOG_SIG, BUILD_CATALOG_TOML, CATALOG_URL, SIGNATURE_URL};
+    use lantern_core::feed::{
+        FEED_SIGNATURE_URL as SIGNATURE_URL, FEED_URL as CATALOG_URL, FIXTURE_FEED_SIG as BUILD_CATALOG_SIG, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML,
+    };
     let (_temp, _shared, paths, _) = fixture();
     let http = Http::new().unwrap();
     let throttle = Mutex::new(FeedThrottle::new());
@@ -327,7 +329,7 @@ fn nightly_catalog_fetches_one_signed_snapshot_and_reverifies_held_cache() {
 
 #[test]
 fn nightly_catalog_fetch_stops_before_signature_if_consent_is_withdrawn() {
-    use lantern_core::hosted_catalog::{BUILD_CATALOG_TOML, CATALOG_URL};
+    use lantern_core::feed::{FEED_URL as CATALOG_URL, FIXTURE_FEED_TOML as BUILD_CATALOG_TOML};
     let (_temp, _shared, paths, _) = fixture();
     let http = Http::new().unwrap();
     let throttle = Mutex::new(FeedThrottle::new());
